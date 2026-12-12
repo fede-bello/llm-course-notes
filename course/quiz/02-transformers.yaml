@@ -723,3 +723,24 @@ questions:
     answer: C
     explanation: |-
       **C.** The weights take $7 \times 10^9 \times 2$ bytes $= 14$ GB, and full fine-tuning needs about 4 times the weights because Adam also stores gradients and two optimizer states, so about 56 GB. 14 GB is the weights alone, 28 GB counts only one extra copy (the gradients), and 3.5 GB is the weights in INT4. (Section 8, Memory)
+  - id: 02-mlp-share-of-block-parameters
+    topic: |-
+      Where a block's parameters are
+    status: proposed
+    author: fede-bello
+    stem: |-
+      In a Transformer block with the usual MLP of hidden size $4 d_{\text{model}}$, roughly what share of the block's parameters (ignoring biases and norms) sits in the MLP?
+    options:
+      A: |-
+        About one third, since attention has the four projection matrices
+      B: |-
+        About two thirds, about $8 d_{\text{model}}^2$ against $4 d_{\text{model}}^2$
+      C: |-
+        About half, since both sublayers map $d_{\text{model}}$ back to itself
+      D: |-
+        It depends on the context length, since attention grows with it
+    answer: B
+    explanation: |-
+      **B.** The MLP has two matrices of size $d_{\text{model}} \times 4 d_{\text{model}}$, so about $8 d_{\text{model}}^2$ parameters, while attention has $W_q, W_k, W_v$ and the output projection, about $4 d_{\text{model}}^2$. A swaps the two. C forgets the factor 4 of the hidden layer. D confuses compute with parameters: the attention matrix grows with the context, but its weights do not.
+    source: |-
+      Summary 02, section 5 (Self-attention)
