@@ -6,7 +6,8 @@ import { visit } from 'unist-util-visit';
 import { isScalar, LineCounter, parseDocument, Scalar, type Document } from 'yaml';
 import { COURSE_DIR, QUIZ_DIR } from './paths';
 import { renderMarkdown, parseMarkdown } from './renderMarkdown';
-import { ID_MAX_LENGTH, ID_PATTERN, quizFileSchema, type QuestionSource, type QuizFile } from './schema';
+import type { z } from 'zod';
+import { ID_MAX_LENGTH, ID_PATTERN, questionSchema, quizHeaderSchema, type QuestionSource, type QuizFile } from './schema';
 import { LETTERS, type Letter, type QuestionData, type QuestionsPayload, type QuizSet, type SetId } from './types';
 
 export interface QuizLoadResult {
@@ -203,6 +204,18 @@ function checkQuestion(q: QuestionSource, i: number, set: SetId, rep: FileReport
   };
 }
 
+const ID_LINE = /^\s*-?\s*id:\s*["']?([^"'\s#]+)/;
+
+/** The id of the question whose `id:` line is closest above `line`, if any. */
+function nearestQuestionId(text: string, line: number): string | undefined {
+  const lines = text.split('\n');
+  for (let n = Math.min(line, lines.length) - 1; n >= 0; n--) {
+    const m = ID_LINE.exec(lines[n]);
+    if (m) return m[1];
+  }
+  return undefined;
+}
+
 export function relToRepo(file: string): string {
   return path.relative(path.dirname(COURSE_DIR), file).split(path.sep).join('/');
 }
@@ -217,31 +230,45 @@ export function loadQuizFile(
   const doc = parseDocument(text, { lineCounter: lines, prettyErrors: false });
   const rep = new FileReporter(relToRepo(file), doc, lines, errors, warnings);
   if (doc.errors.length > 0) {
-    for (const e of doc.errors) rep.error(lines.linePos(e.pos[0]).line, undefined, `YAML does not parse: ${e.message.split('\n')[0]}`);
+    for (const e of doc.errors) {
+      const line = lines.linePos(e.pos[0]).line;
+      rep.error(line, nearestQuestionId(text, line), `YAML does not parse: ${e.message.split('\n')[0]}`);
+    }
     return undefined;
   }
   const raw = doc.toJS();
-  const parsed = quizFileSchema.safeParse(raw);
-  if (!parsed.success) {
-    for (const issue of parsed.error.issues) {
-      const ip = issue.path as YamlPath;
-      const qid = ip[0] === 'questions' && typeof ip[1] === 'number' ? (raw?.questions?.[ip[1]]?.id as string | undefined) : undefined;
+  const reportIssues = (issues: z.core.$ZodIssue[], prefix: YamlPath, qid: string | undefined) => {
+    for (const issue of issues) {
+      const ip = [...prefix, ...(issue.path as YamlPath)];
       const where = ip.length > 0 ? ` (at ${ip.join('.')})` : '';
       let msg = issue.message;
       if (issue.code === 'unrecognized_keys' && !msg.startsWith('options')) msg = `unknown field ${issue.keys.map((k) => `"${k}"`).join(', ')}`;
       if (issue.code === 'invalid_type' && issue.input === undefined) msg = `missing field "${String(ip[ip.length - 1])}"`;
-      rep.error(rep.lineOf(ip), typeof qid === 'string' ? qid : undefined, `${msg}${where}`);
+      rep.error(rep.lineOf(ip), qid, `${msg}${where}`);
     }
-    return undefined;
-  }
-  const quiz = parsed.data;
+  };
+  const header = quizHeaderSchema.safeParse(raw);
+  if (!header.success) reportIssues(header.error.issues, [], undefined);
+  const rawQuestions: unknown[] = Array.isArray(raw?.questions) ? raw.questions : [];
+  const valid: { q: QuestionSource; i: number }[] = [];
+  rawQuestions.forEach((rq, i) => {
+    const parsedQ = questionSchema.safeParse(rq);
+    if (parsedQ.success) {
+      valid.push({ q: parsedQ.data, i });
+      return;
+    }
+    const rid = (rq as { id?: unknown } | null)?.id;
+    reportIssues(parsedQ.error.issues, ['questions', i], typeof rid === 'string' ? rid : undefined);
+  });
+  if (!header.success) return undefined;
+  const quiz: QuizFile = { ...header.data, questions: valid.map((v) => v.q) };
   const set = quiz.set as SetId;
   const prefix = path.basename(file).slice(0, 2);
   if (prefix !== set) rep.error(rep.lineOf(['set']), undefined, `set "${set}" does not match the file name prefix "${prefix}"`);
 
   const flags = { longCorrect: false };
-  const questions = quiz.questions.map((q, i) => checkQuestion(q, i, set, rep, flags));
-  const idLines = new Map(quiz.questions.map((q, i) => [q.id, rep.lineOf(['questions', i, 'id'])]));
+  const questions = valid.map(({ q, i }) => checkQuestion(q, i, set, rep, flags));
+  const idLines = new Map(valid.map(({ q, i }) => [q.id, rep.lineOf(['questions', i, 'id'])]));
 
   const published = quiz.questions.filter((q) => q.status === 'published');
   if (published.length >= 8) {

@@ -43,6 +43,9 @@ export const quizFileSchema = z
   })
   .strict();
 
+/** The file without per-question checks, so each question can be validated on its own. */
+export const quizHeaderSchema = quizFileSchema.extend({ questions: z.array(z.unknown()) });
+
 export type QuestionSource = z.infer<typeof questionSchema>;
 export type QuizFile = z.infer<typeof quizFileSchema>;
 

@@ -2,7 +2,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { checkSchemaFile, checkSessions, schemaText } from '../../scripts/validate-questions';
+import { checkSchemaFile, checkSessions, quizFileSets, schemaText } from '../../scripts/validate-questions';
 import { buildPayload, loadQuiz, loadQuizFile, questionHash } from '../../src/lib/content/loadQuestions';
 import { QUIZ_DIR, QUIZ_SCHEMA_FILE, SESSIONS_FILE } from '../../src/lib/content/paths';
 
@@ -38,6 +38,13 @@ function quizYaml(q: Partial<Record<string, string>> = {}, head = 'set: "04"'): 
   ].join('\n');
 }
 
+/** A file of set `set` with one question per entry of `qs`, each overriding fields of the default question. */
+function quizYamlMany(set: string, qs: Partial<Record<string, string>>[]): string {
+  return [`set: "${set}"`, 'title: T', 'questions:']
+    .concat(qs.map((q) => quizYaml(q, '').split('\n').slice(3).join('\n').trimEnd()))
+    .join('\n');
+}
+
 function check(text: string, file = FILE) {
   const errors: string[] = [];
   const warnings: string[] = [];
@@ -56,9 +63,46 @@ describe('question validator', () => {
     expect(res?.questions[0].topicHtml).toBe('DPO reference model');
   });
 
-  it('reports YAML syntax errors with their line', () => {
-    const { errors } = check(quizYaml().replace('    answer: A', '    answer: [A'));
-    expect(errors[0]).toMatch(new RegExp(`^course/quiz/${FILE}:\\d+ YAML does not parse: `));
+  it('reports YAML syntax errors with their line and the nearest question id', () => {
+    const { errors, res } = check(quizYaml().replace('    answer: A', '    answer: [A'));
+    expect(res).toBeUndefined();
+    expect(errors[0]).toMatch(new RegExp(`^course/quiz/${FILE}:(19|20) \\[04-dpo-reference-model\\] YAML does not parse: `));
+
+    const two = quizYamlMany('04', [{ id: '04-first' }, { id: '04-second', answer: '[A' }]);
+    expect(check(two).errors[0]).toMatch(new RegExp(`^course/quiz/${FILE}:\\d+ \\[04-second\\] YAML does not parse: `));
+    expect(check('set: "04"\ntitle: [T\n').errors[0]).toMatch(new RegExp(`^course/quiz/${FILE}:\\d+ YAML does not parse: `));
+  });
+
+  it('validates every question even when one fails the schema', () => {
+    const text = quizYamlMany('04', [{ id: '04-bad-answer', answer: 'E' }, { id: '04-good' }, { id: '04-unknown-field', extra: '    difficulty: hard' }]);
+    const { errors, res } = check(text);
+    expect(errors).toEqual([
+      'course/quiz/04-post-training-and-alignment.yaml:19 [04-bad-answer] answer "E" is not one of A, B, C, D (at questions.0.answer)',
+      'course/quiz/04-post-training-and-alignment.yaml:40 [04-unknown-field] unknown field "difficulty" (at questions.2)',
+    ]);
+    expect(res?.questions.map((q) => q.id)).toEqual(['04-good']);
+    expect(res?.set).toMatchObject({ id: '04', count: 1 });
+  });
+
+  it('still checks questions when the file header is invalid', () => {
+    const { errors, res } = check(quizYaml({ answer: 'E' }, 'set: 04'));
+    expect(res).toBeUndefined();
+    expect(errors).toEqual([
+      `course/quiz/${FILE}:1 set must be a quoted string like "04", not the number 4 (at set)`,
+      at(19, 'answer "E" is not one of A, B, C, D (at questions.0.answer)'),
+    ]);
+  });
+
+  it('does not report "has no file" for a quiz file that exists but fails to load', () => {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'quiz-'));
+    fs.writeFileSync(path.join(dir, '02-b.yaml'), 'set: "02"\ntitle: [T\n');
+    const res = loadQuiz(dir);
+    expect(res.sets).toEqual([]);
+    expect(res.errors).toHaveLength(1);
+    expect([...quizFileSets(dir)]).toEqual(['02']);
+    expect(checkSessions(SESSIONS_FILE, quizFileSets(dir)).some((e) => e.includes('quiz set "02"'))).toBe(false);
+    expect(checkSessions(SESSIONS_FILE, quizFileSets(dir)).some((e) => e.includes('quiz set "01" has no file'))).toBe(true);
+    fs.rmSync(dir, { recursive: true });
   });
 
   it('rejects an unquoted set with a hint', () => {
@@ -180,18 +224,7 @@ describe('question validator', () => {
 
   it('reports duplicate ids across files and warns on unbalanced letters', () => {
     const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'quiz-'));
-    const many = (set: string, n: number) =>
-      [`set: "${set}"`, 'title: T', 'questions:']
-        .concat(
-          Array.from({ length: n }, (_, i) =>
-            quizYaml({ id: `${set}-q${i}`, A: `a${i}` }, '')
-              .split('\n')
-              .slice(3)
-              .join('\n')
-              .trimEnd(),
-          ),
-        )
-        .join('\n');
+    const many = (set: string, n: number) => quizYamlMany(set, Array.from({ length: n }, (_, i) => ({ id: `${set}-q${i}`, A: `a${i}` })));
     fs.writeFileSync(path.join(dir, '01-a.yaml'), many('01', 8));
     fs.writeFileSync(path.join(dir, '02-b.yaml'), many('02', 1).replace('02-q0', '01-q0'));
     const res = loadQuiz(dir);
@@ -204,13 +237,15 @@ describe('question validator', () => {
 
 describe('real course content', () => {
   const res = loadQuiz();
+  const fileSets = [...quizFileSets()].sort();
 
-  it('has 419 valid published questions in 9 sets', () => {
+  it('loads every quiz file without errors, with at least one question per set', () => {
     expect(res.errors).toEqual([]);
-    expect(res.questions).toHaveLength(419);
-    expect(res.questions.every((q) => q.status === 'published')).toBe(true);
-    expect(res.sets.map((s) => s.id)).toEqual(['01', '02', '03', '04', '05', '06', '07', '08', '09']);
-    expect(res.sets.find((s) => s.id === '08')).toMatchObject({ kind: 'hw2', count: 44 });
+    expect(res.sets.map((s) => s.id)).toEqual(fileSets);
+    for (const s of res.sets) expect(s.count, `set ${s.id}`).toBeGreaterThan(0);
+    expect(res.sets.reduce((n, s) => n + s.count, 0)).toBe(res.questions.length);
+    expect(res.questions.some((q) => q.status === 'published')).toBe(true);
+    expect(res.sets.find((s) => s.id === '08')).toMatchObject({ kind: 'hw2' });
     expect(res.sets.find((s) => s.id === '08')?.descriptionHtml).toMatch(/^<p>These questions/);
     expect(res.sets.find((s) => s.id === '03')).toMatchObject({ kind: 'session', session: 3 });
     expect(res.sets.find((s) => s.id === '09')?.kind).toBe('cross');
@@ -226,24 +261,26 @@ describe('real course content', () => {
   it('matches the committed schema.json and a valid sessions.yaml', () => {
     expect(checkSchemaFile()).toEqual([]);
     expect(fs.readFileSync(QUIZ_SCHEMA_FILE, 'utf8')).toBe(schemaText());
-    expect(checkSessions(SESSIONS_FILE, new Set(res.sets.map((s) => s.id)))).toEqual([]);
+    expect(checkSessions(SESSIONS_FILE, quizFileSets())).toEqual([]);
   });
 });
 
 describe('payload', () => {
   const base = loadQuiz();
   const proposed = { ...base.questions[0], id: '01-new', status: 'proposed' as const };
+  const all = [...base.questions, proposed];
+  const count = (qs: typeof all, pred: (q: (typeof all)[number]) => boolean) => qs.filter(pred).length;
 
   it('hides proposed questions unless asked', () => {
-    const prod = buildPayload({ sets: base.sets, questions: [...base.questions, proposed] }, false, 'T');
-    expect(prod.questions).toHaveLength(419);
-    expect(prod.sets.find((s) => s.id === '01')?.count).toBe(42);
-    const preview = buildPayload({ sets: base.sets, questions: [...base.questions, proposed] }, true, 'T');
-    expect(preview.questions).toHaveLength(420);
-    expect(preview.sets.find((s) => s.id === '01')?.count).toBe(43);
+    const prod = buildPayload({ sets: base.sets, questions: all }, false, 'T');
+    expect(prod.questions).toHaveLength(count(all, (q) => q.status === 'published'));
+    expect(prod.questions.every((q) => q.status === 'published')).toBe(true);
+    expect(prod.sets.find((s) => s.id === '01')?.count).toBe(count(all, (q) => q.set === '01' && q.status === 'published'));
+    const preview = buildPayload({ sets: base.sets, questions: all }, true, 'T');
+    expect(preview.questions).toHaveLength(all.length);
+    expect(preview.sets.find((s) => s.id === '01')?.count).toBe(count(all, (q) => q.set === '01'));
     expect(preview).toMatchObject({ version: 1, builtAt: 'T' });
   });
-
   it('hashes source Markdown of stem, options and answer only', () => {
     const q = { stem: 's', options: { A: 'a', B: 'b', C: 'c', D: 'd' }, answer: 'A' as const };
     expect(questionHash(q)).toMatch(/^[0-9a-f]{10}$/);

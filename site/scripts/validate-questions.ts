@@ -7,7 +7,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { LineCounter, parseDocument } from 'yaml';
-import { loadQuiz, relToRepo } from '../src/lib/content/loadQuestions';
+import { loadQuiz, quizFiles, relToRepo } from '../src/lib/content/loadQuestions';
 import { COURSE_DIR, QUIZ_DIR, QUIZ_SCHEMA_FILE, SESSIONS_FILE } from '../src/lib/content/paths';
 import { quizJsonSchema, sessionsFileSchema } from '../src/lib/content/schema';
 
@@ -21,7 +21,12 @@ export function checkSchemaFile(file = QUIZ_SCHEMA_FILE): string[] {
   return fs.readFileSync(file, 'utf8') === schemaText() ? [] : [`${rel}:1 differs from the zod schema; run npm run schema`];
 }
 
-export function checkSessions(file = SESSIONS_FILE, quizSets?: Set<string>): string[] {
+/** Set ids that have a quiz file, whether or not it loads; a broken file is reported by the loader. */
+export function quizFileSets(dir = QUIZ_DIR): Set<string> {
+  return new Set(quizFiles(dir).map((f) => path.basename(f).slice(0, 2)));
+}
+
+export function checkSessions(file = SESSIONS_FILE, quizSets: Set<string> = quizFileSets()): string[] {
   const rel = relToRepo(file);
   const lines = new LineCounter();
   const doc = parseDocument(fs.readFileSync(file, 'utf8'), { lineCounter: lines });
@@ -52,7 +57,7 @@ export function checkSessions(file = SESSIONS_FILE, quizSets?: Set<string>): str
       if (value !== `${folder}/${s.slug}.md`) errors.push(`${rel}:${lineOf([i, key])} ${key} must be "${folder}/${s.slug}.md" (the page route comes from the file name)`);
       else if (!fs.existsSync(path.join(COURSE_DIR, value))) errors.push(`${rel}:${lineOf([i, key])} ${key} file ${value} does not exist`);
     }
-    if (s.quizSet !== null && quizSets && !quizSets.has(s.quizSet)) {
+    if (s.quizSet !== null && !quizSets.has(s.quizSet)) {
       errors.push(`${rel}:${lineOf([i, 'quizSet'])} quiz set "${s.quizSet}" has no file in course/quiz/`);
     }
   });
@@ -66,7 +71,7 @@ function main(): void {
     return;
   }
   const res = loadQuiz(QUIZ_DIR);
-  const errors = [...res.errors, ...checkSchemaFile(), ...checkSessions(SESSIONS_FILE, new Set(res.sets.map((s) => s.id)))];
+  const errors = [...res.errors, ...checkSchemaFile(), ...checkSessions(SESSIONS_FILE, quizFileSets(QUIZ_DIR))];
   for (const w of res.warnings) console.warn(`warning: ${w}`);
   for (const e of errors) console.error(`error: ${e}`);
   const proposed = res.questions.filter((q) => q.status === 'proposed').length;
