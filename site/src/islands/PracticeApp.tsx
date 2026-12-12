@@ -15,7 +15,7 @@ import { KEYS, type Progress, QuizStore, recordAnswer, recordReveal } from '../l
 import { ConfirmDialog } from './ConfirmDialog';
 import { QuestionCard } from './QuestionCard';
 import { IconArrowLeft, IconArrowRight, IconGithub, IconSearch, IconShuffle } from './icons';
-import { plural, reportUrl, suggestUrl } from './links';
+import { plural, practiceUrl, reportUrl, suggestUrl } from './links';
 import { useQuestions } from './useQuestions';
 import './quiz.css';
 
@@ -51,6 +51,7 @@ export default function PracticeApp({ sets, repoUrl }: Props) {
   const [confirmReset, setConfirmReset] = useState(false);
   const [moreOpen, setMoreOpen] = useState(false);
   const listTop = useRef<HTMLDivElement>(null);
+  const searchRef = useRef<HTMLInputElement>(null);
 
   const questions = data.status === 'ready' ? data.payload.questions : null;
 
@@ -61,7 +62,8 @@ export default function PracticeApp({ sets, repoUrl }: Props) {
     const fromUrl = parseFilterParams(new URLSearchParams(location.search));
     const fromPrefs = filtersFromPrefs(store.loadPrefs().practice);
     const seed = fromPrefs.seed ?? randomSeed();
-    setFilters({ ...DEFAULT_FILTERS, ...(fromUrl ?? fromPrefs), seed });
+    const typed = searchRef.current?.value ?? '';
+    setFilters({ ...DEFAULT_FILTERS, ...(fromUrl ?? fromPrefs), ...(typed ? { query: typed } : {}), seed });
     setRestored(true);
     if (matchMedia('(min-width: 1000px)').matches) setMoreOpen(true);
     const onStorage = (e: StorageEvent) => {
@@ -143,11 +145,18 @@ export default function PracticeApp({ sets, repoUrl }: Props) {
 
   return (
     <div class="practice-layout">
-      <aside class="filter-bar" aria-label="Filters">
+      <aside class="filter-bar" aria-label="Filters" aria-busy={!restored}>
         <fieldset class="filter-group">
           <legend>Sets</legend>
           <div class="chip-row chip-row--scroll">
-            {sets.map((s) => (
+            {sets.map((s) =>
+              // Before hydration a chip is a plain link, so a click still selects the set.
+              !restored ? (
+                <a key={s.id} class="chip" href={practiceUrl({ set: s.id })} title={s.title}>
+                  {setLabel(s.id)}
+                  <span class="chip__count">{s.count}</span>
+                </a>
+              ) : (
               <button
                 key={s.id}
                 class="chip"
@@ -159,24 +168,27 @@ export default function PracticeApp({ sets, repoUrl }: Props) {
                 {setLabel(s.id)}
                 <span class="chip__count">{s.count}</span>
               </button>
-            ))}
+              ),
+            )}
           </div>
         </fieldset>
         <div class="filter-group">
           <label class="filter-label" for="q-search">
             Search
           </label>
-          <div class="search">
+          <form class="search" action="/practice/" method="get" role="search" onSubmit={(e) => e.preventDefault()}>
             <IconSearch />
             <input
+              ref={searchRef}
               class="input"
               id="q-search"
+              name="q"
               type="search"
               placeholder="Topic or words in the question"
               value={filters.query}
               onInput={(e) => update({ query: e.currentTarget.value })}
             />
-          </div>
+          </form>
         </div>
         <details class="filter-more" open={moreOpen} onToggle={(e) => setMoreOpen(e.currentTarget.open)}>
           <summary>
@@ -190,15 +202,15 @@ export default function PracticeApp({ sets, repoUrl }: Props) {
             <div class="filter-group">
               <label class="switch">
                 Only wrong
-                <input type="checkbox" checked={filters.only === 'wrong'} onChange={(e) => setOnly('wrong', e.currentTarget.checked)} />
+                <input type="checkbox" disabled={!restored} checked={filters.only === 'wrong'} onChange={(e) => setOnly('wrong', e.currentTarget.checked)} />
               </label>
               <label class="switch">
                 Only unseen
-                <input type="checkbox" checked={filters.only === 'unseen'} onChange={(e) => setOnly('unseen', e.currentTarget.checked)} />
+                <input type="checkbox" disabled={!restored} checked={filters.only === 'unseen'} onChange={(e) => setOnly('unseen', e.currentTarget.checked)} />
               </label>
               <label class="switch">
                 Shuffle
-                <input type="checkbox" checked={filters.shuffle} onChange={(e) => update({ shuffle: e.currentTarget.checked })} />
+                <input type="checkbox" disabled={!restored} checked={filters.shuffle} onChange={(e) => update({ shuffle: e.currentTarget.checked })} />
               </label>
             </div>
             <div class="filter-group">
@@ -225,12 +237,12 @@ export default function PracticeApp({ sets, repoUrl }: Props) {
               <button
                 class="link-btn"
                 type="button"
-                disabled={!filters.shuffle}
+                disabled={!restored || !filters.shuffle}
                 onClick={() => update({ seed: randomSeed() })}
               >
                 <IconShuffle /> Reshuffle
               </button>
-              <button class="link-btn link-btn--danger" type="button" onClick={() => setConfirmReset(true)}>
+              <button class="link-btn link-btn--danger" type="button" disabled={!restored} onClick={() => setConfirmReset(true)}>
                 Reset progress
               </button>
             </div>

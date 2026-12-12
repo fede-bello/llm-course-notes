@@ -46,3 +46,13 @@ test('no horizontal page scroll at 390px', async ({ browser }) => {
   }
   await ctx.close();
 });
+
+test('session meta line: a separator never starts a wrapped line at 390px', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto('/sessions/04-post-training-and-alignment/');
+  const items = await page.locator('.session-header__meta > span').evaluateAll((els) =>
+    els.map((el) => ({ top: el.getBoundingClientRect().top, before: getComputedStyle(el, '::before').content })),
+  );
+  expect(items.length).toBeGreaterThan(1);
+  for (const it of items) expect(it.before).toBe('none');
+});

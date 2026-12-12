@@ -90,7 +90,7 @@
 .session-header__eyebrow { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2) var(--space-3); }
 .session-header__title { margin: var(--space-2) 0 var(--space-2); font: 800 var(--step-4)/1.15 var(--font-ui); color: var(--text-strong); letter-spacing: -0.01em; max-width: 30ch; }
 .session-header__meta { margin: 0; color: var(--muted); font-size: var(--step-0); }
-.session-header__meta span + span::before { content: "·"; margin: 0 var(--space-2); }
+.session-header__meta > span:not(:last-child)::after { content: "·"; margin: 0 var(--space-2); }
 
 .tabs { display: flex; align-items: end; gap: var(--space-1); margin-top: var(--space-6); border-bottom: 1px solid var(--border); overflow-x: auto; scrollbar-width: none; }
 .tab {

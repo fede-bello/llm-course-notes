@@ -137,3 +137,64 @@ test('header: distinct nav landmarks and a theme toggle that reports its state',
   await expect(toggle).toHaveAttribute('aria-pressed', before === 'true' ? 'false' : 'true');
   await expect(page.locator('html')).toHaveClass(before === 'true' ? /light/ : /dark/);
 });
+
+/** Slows the CPU and holds the island scripts, so the page is interactive before Preact hydrates. */
+async function holdHydration(page: import('@playwright/test').Page) {
+  const cdp = await page.context().newCDPSession(page);
+  await cdp.send('Emulation.setCPUThrottlingRate', { rate: 4 });
+  let release!: () => void;
+  const gate = new Promise<void>((r) => (release = r));
+  await page.route(/\/_astro\/.*\.js$/, async (route) => {
+    await gate;
+    await route.continue().catch(() => {});
+  });
+  return async () => {
+    release();
+    await page.unroute(/\/_astro\/.*\.js$/);
+    await cdp.send('Emulation.setCPUThrottlingRate', { rate: 1 });
+  };
+}
+
+test('practice: a set chip clicked before hydration still selects the set', async ({ page }) => {
+  const done = await holdHydration(page);
+  await page.goto('/practice/', { waitUntil: 'commit' });
+  const chip = page.locator('.chip-row .chip', { hasText: /^06/ });
+  await chip.click();
+  await done();
+  await expect(page).toHaveURL(/\/practice\/\?set=06$/);
+  await expect(page.locator('.chip-row button.chip', { hasText: /^06/ })).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.locator('.q-card').first()).toBeVisible();
+  await expect(page.locator('.q-card__set').first()).toContainText('Set 06');
+});
+
+test('practice: a search submitted before hydration is applied', async ({ page }) => {
+  const done = await holdHydration(page);
+  await page.goto('/practice/', { waitUntil: 'commit' });
+  await page.locator('#q-search').fill('dpo');
+  await page.locator('#q-search').press('Enter');
+  await done();
+  await expect(page).toHaveURL(/\/practice\/\?q=dpo$/);
+  await expect(page.locator('.chip-row button.chip').first()).toBeVisible();
+  await expect(page.locator('#q-search')).toHaveValue('dpo');
+  await expect(page.locator('.q-card').first()).toBeVisible();
+});
+
+test('practice: text typed in the search before hydration is kept and applied', async ({ page }) => {
+  const done = await holdHydration(page);
+  await page.goto('/practice/', { waitUntil: 'commit' });
+  await page.locator('#q-search').fill('dpo');
+  await done();
+  await expect(page.locator('.chip-row button.chip').first()).toBeVisible();
+  await expect(page.locator('#q-search')).toHaveValue('dpo');
+  await expect(page).toHaveURL(/\/practice\/\?q=dpo$/);
+});
+
+test('exam: the submit dialog keeps a side margin on a narrow screen', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto('/exam/?n=4&minutes=5&seed=3');
+  await expect(page.locator('.exam-header')).toBeVisible();
+  await page.locator('.exam-header__submit, .exam-bottom-bar .btn--primary').filter({ visible: true }).first().click();
+  const box = (await page.locator('dialog.dialog[open]').boundingBox())!;
+  expect(box.x).toBeGreaterThanOrEqual(12);
+  expect(390 - (box.x + box.width)).toBeGreaterThanOrEqual(12);
+});
