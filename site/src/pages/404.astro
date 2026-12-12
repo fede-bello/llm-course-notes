@@ -1,0 +1,17 @@
+---
+import BaseLayout from '../layouts/BaseLayout.astro';
+import '../styles/prose.css';
+---
+<BaseLayout title="Page not found" nav={null}>
+  <div class="container">
+    <header class="page-head page-narrow">
+      <p class="eyebrow">Error 404</p>
+      <h1 class="page-head__title">Page not found</h1>
+      <p class="page-head__lede">This page does not exist, or it moved. The sessions, the question bank and the mock exam are all one click away.</p>
+    </header>
+    <div class="hero__actions">
+      <a class="btn btn--primary" href="/#sessions">All sessions</a>
+      <a class="btn btn--outline" href="/practice/">Practice questions</a>
+    </div>
+  </div>
+</BaseLayout>

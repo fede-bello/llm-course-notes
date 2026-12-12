@@ -1,0 +1,82 @@
+---
+import Icon from './Icon.astro';
+import type { TocItem } from './site';
+
+interface Props {
+  items: TocItem[];
+  practiceHref?: string;
+  practiceLabel?: string;
+  editHref?: string;
+}
+
+const { items, practiceHref, practiceLabel, editHref } = Astro.props;
+---
+<aside class="reading__aside" aria-label="On this page">
+  <nav class="toc toc--desktop" aria-labelledby="toc-title">
+    <p class="toc__title" id="toc-title">On this page</p>
+    <ol>
+      {items.map((h) => (
+        <li>
+          <a href={`#${h.slug}`}>{h.text}</a>
+          {h.children.length > 0 && <ol>{h.children.map((c) => <li><a href={`#${c.slug}`}>{c.text}</a></li>)}</ol>}
+        </li>
+      ))}
+    </ol>
+    {(practiceHref || editHref) && (
+      <div class="toc__actions">
+        {practiceHref && <a href={practiceHref}><Icon name="list" />{practiceLabel}</a>}
+        {editHref && <a href={editHref}><Icon name="pencil" />Suggest a fix</a>}
+      </div>
+    )}
+  </nav>
+  <details class="toc-mobile">
+    <summary>On this page</summary>
+    <nav class="toc" aria-label="On this page">
+      <ol>
+        {items.map((h) => (
+          <li>
+            <a href={`#${h.slug}`}>{h.text}</a>
+            {h.children.length > 0 && <ol>{h.children.map((c) => <li><a href={`#${c.slug}`}>{c.text}</a></li>)}</ol>}
+          </li>
+        ))}
+      </ol>
+    </nav>
+  </details>
+</aside>
+<script>
+  const links = [...document.querySelectorAll<HTMLAnchorElement>('.toc a[href^="#"]')];
+  const ids = [...new Set(links.map((a) => decodeURIComponent(a.hash.slice(1))))];
+  const headings = ids.map((id) => document.getElementById(id)).filter((h): h is HTMLElement => h !== null);
+  const visible = new Set<string>();
+  let current = '';
+  const mark = (id: string) => {
+    if (id === current) return;
+    current = id;
+    for (const a of links) {
+      if (decodeURIComponent(a.hash.slice(1)) === id) a.setAttribute('aria-current', 'true');
+      else a.removeAttribute('aria-current');
+    }
+  };
+  const update = () => {
+    const first = headings.find((h) => visible.has(h.id));
+    if (first) return mark(first.id);
+    const above = headings.filter((h) => h.getBoundingClientRect().top < 120);
+    mark(above.length ? above[above.length - 1].id : '');
+  };
+  if (headings.length && 'IntersectionObserver' in window) {
+    const io = new IntersectionObserver(
+      (entries) => {
+        for (const e of entries) {
+          if (e.isIntersecting) visible.add(e.target.id);
+          else visible.delete(e.target.id);
+        }
+        update();
+      },
+      { rootMargin: '-72px 0px -60% 0px' },
+    );
+    headings.forEach((h) => io.observe(h));
+  }
+  document.querySelector('.toc-mobile')?.addEventListener('click', (e) => {
+    if ((e.target as Element).closest('a')) (e.currentTarget as HTMLDetailsElement).open = false;
+  });
+</script>

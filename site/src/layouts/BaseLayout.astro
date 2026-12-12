@@ -1,0 +1,67 @@
+---
+import '@fontsource-variable/raleway';
+import '@fontsource-variable/raleway/wght-italic.css';
+import '@fontsource-variable/source-serif-4';
+import '@fontsource-variable/source-serif-4/wght-italic.css';
+import '@fontsource-variable/jetbrains-mono';
+import 'katex/dist/katex.min.css';
+import '../styles/tokens.css';
+import '../styles/base.css';
+import ralewayLatin from '@fontsource-variable/raleway/files/raleway-latin-wght-normal.woff2?url';
+import serifLatin from '@fontsource-variable/source-serif-4/files/source-serif-4-latin-wght-normal.woff2?url';
+import SiteFooter from '../components/SiteFooter.astro';
+import SiteHeader from '../components/SiteHeader.astro';
+import { type NavKey, SITE_NAME } from '../components/site';
+
+interface Props {
+  /** Page title; the site name is appended. Omit it on the home page. */
+  title?: string;
+  description?: string;
+  /** Extra class on <body>, e.g. "page-exam". */
+  bodyClass?: string;
+  /** Highlighted nav entry; derived from the URL when omitted, `null` for none. */
+  nav?: NavKey | null;
+}
+
+const { title, description = 'Unofficial study notes, cheat sheets, practice questions and mock exams for the Foundations of Large Language Models course.', bodyClass, nav } = Astro.props;
+const fullTitle = title ? `${title} · ${SITE_NAME}` : SITE_NAME;
+
+function navFromPath(path: string): NavKey | null {
+  if (path === '/' || path.startsWith('/sessions/')) return 'sessions';
+  if (path.startsWith('/practice')) return 'practice';
+  if (path.startsWith('/exam')) return 'exam';
+  if (path.startsWith('/about')) return 'about';
+  return null;
+}
+const current = nav === undefined ? navFromPath(Astro.url.pathname) : nav;
+---
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="robots" content="noindex, nofollow" />
+    <title>{fullTitle}</title>
+    <meta name="description" content={description} />
+    <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+    <script is:inline>
+      (function () {
+        try {
+          var t = JSON.parse(localStorage.getItem('llmnotes:v1:prefs') || '{}').theme;
+          if (t === 'dark' || t === 'light') document.documentElement.classList.add(t);
+        } catch (e) {}
+      })();
+    </script>
+    <link rel="preload" href={ralewayLatin} as="font" type="font/woff2" crossorigin />
+    <link rel="preload" href={serifLatin} as="font" type="font/woff2" crossorigin />
+    <slot name="head" />
+  </head>
+  <body class={bodyClass}>
+    <a class="skip-link" href="#main">Skip to content</a>
+    <SiteHeader current={current} />
+    <main id="main">
+      <slot />
+    </main>
+    <SiteFooter />
+  </body>
+</html>

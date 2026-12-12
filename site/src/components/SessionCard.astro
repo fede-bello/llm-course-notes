@@ -1,0 +1,31 @@
+---
+import type { SessionInfo } from './sessions';
+import { isoDate, pad2, shortDate } from './site';
+
+interface Props {
+  info: SessionInfo;
+}
+
+const { session: s, questionCount, readMinutes } = Astro.props.info;
+const href = `/sessions/${s.slug}/`;
+const soon = s.status === 'coming-soon';
+---
+<li class:list={['session-card', { 'session-card--soon': soon }]}>
+  <div class="session-card__top">
+    <span class="session-card__num">{pad2(s.number)}</span>
+    {soon ? <span class="badge badge--soon">Coming soon</span>
+      : s.materialsNote ? <span class="badge badge--neutral">{s.materialsNote}</span>
+      : readMinutes ? <span class="muted session-card__time">{readMinutes} min read</span> : null}
+  </div>
+  <h3 class="session-card__title"><a href={href}>{s.title}</a></h3>
+  <p class="session-card__meta"><time datetime={isoDate(s.date)}>{shortDate(s.date)}</time> · {s.lecturer}</p>
+  {soon ? (
+    <p class="session-card__meta">Notes will be added once the material is published.</p>
+  ) : (
+    <div class="session-card__links">
+      <a href={href}>Summary</a>
+      {s.cheatsheet && <a href={`${href}cheatsheet/`}>Cheat sheet</a>}
+      {s.quizSet && questionCount > 0 && <a href={`/practice/?set=${s.quizSet}`}>{questionCount} questions</a>}
+    </div>
+  )}
+</li>

@@ -1,0 +1,338 @@
+import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
+import type { QuizSet, SetId } from '../lib/content/types';
+import {
+  DEFAULT_FILTERS,
+  type OnlyFilter,
+  type PracticeFilters,
+  filterQuestions,
+  parseFilterParams,
+  progressStats,
+  serializeFilterParams,
+} from '../lib/quiz/filters';
+import { randomSeed } from '../lib/quiz/prng';
+import { numberInSet, parseSetParam, setLabel, setPrefix } from '../lib/quiz/sets';
+import { KEYS, type Progress, QuizStore, recordAnswer, recordReveal } from '../lib/quiz/storage';
+import { ConfirmDialog } from './ConfirmDialog';
+import { QuestionCard } from './QuestionCard';
+import { IconArrowLeft, IconArrowRight, IconGithub, IconSearch, IconShuffle } from './icons';
+import { plural, reportUrl, suggestUrl } from './links';
+import { useQuestions } from './useQuestions';
+import './quiz.css';
+
+const PAGE_SIZE = 20;
+
+interface Props {
+  sets: QuizSet[];
+  repoUrl: string;
+}
+
+function filtersFromPrefs(raw: unknown): Partial<PracticeFilters> {
+  if (typeof raw !== 'object' || raw === null) return {};
+  const p = raw as Record<string, unknown>;
+  const out: Partial<PracticeFilters> = {};
+  if (Array.isArray(p.sets)) out.sets = p.sets.map((s) => parseSetParam(String(s))).filter((s): s is SetId => s !== null);
+  if (typeof p.query === 'string') out.query = p.query;
+  if (p.only === 'wrong' || p.only === 'unseen' || p.only === 'all') out.only = p.only;
+  if (typeof p.shuffle === 'boolean') out.shuffle = p.shuffle;
+  if (typeof p.seed === 'number' && Number.isFinite(p.seed)) out.seed = p.seed;
+  return out;
+}
+
+export default function PracticeApp({ sets, repoUrl }: Props) {
+  const data = useQuestions();
+  const storeRef = useRef<QuizStore | null>(null);
+  const [filters, setFilters] = useState<PracticeFilters>(DEFAULT_FILTERS);
+  const [restored, setRestored] = useState(false);
+  const [progress, setProgress] = useState<Progress>({});
+  /** Progress as of the last filter change, so answering a card does not make it vanish under "Only unseen". */
+  const [snapshot, setSnapshot] = useState<Progress>({});
+  const [page, setPage] = useState(1);
+  const [persistent, setPersistent] = useState(true);
+  const [confirmReset, setConfirmReset] = useState(false);
+  const [moreOpen, setMoreOpen] = useState(false);
+  const listTop = useRef<HTMLDivElement>(null);
+
+  const questions = data.status === 'ready' ? data.payload.questions : null;
+
+  useEffect(() => {
+    const store = new QuizStore();
+    storeRef.current = store;
+    setPersistent(store.persistent);
+    const fromUrl = parseFilterParams(new URLSearchParams(location.search));
+    const fromPrefs = filtersFromPrefs(store.loadPrefs().practice);
+    const seed = fromPrefs.seed ?? randomSeed();
+    setFilters({ ...DEFAULT_FILTERS, ...(fromUrl ?? fromPrefs), seed });
+    setRestored(true);
+    if (matchMedia('(min-width: 1000px)').matches) setMoreOpen(true);
+    const onStorage = (e: StorageEvent) => {
+      if (e.key === KEYS.progress || e.key === null) setProgress(store.loadProgress(questionsRef.current ?? undefined));
+    };
+    addEventListener('storage', onStorage);
+    return () => removeEventListener('storage', onStorage);
+  }, []);
+
+  const questionsRef = useRef(questions);
+  questionsRef.current = questions;
+
+  useEffect(() => {
+    if (!questions || !storeRef.current) return;
+    const p = storeRef.current.loadProgress(questions);
+    setProgress(p);
+    setSnapshot(p);
+  }, [questions]);
+
+  useEffect(() => {
+    if (!restored || !storeRef.current) return;
+    const qs = serializeFilterParams(filters);
+    history.replaceState(history.state, '', `${location.pathname}${qs ? `?${qs}` : ''}${location.hash}`);
+    storeRef.current.updatePrefs({ practice: { ...filters } });
+  }, [filters, restored]);
+
+  const update = (patch: Partial<PracticeFilters>) => {
+    setFilters((f) => ({ ...f, ...patch }));
+    setSnapshot(progress);
+    setPage(1);
+  };
+
+  const toggleSet = (id: SetId) =>
+    update({ sets: filters.sets.includes(id) ? filters.sets.filter((s) => s !== id) : [...filters.sets, id].sort() });
+
+  const setOnly = (only: OnlyFilter, on: boolean) => update({ only: on ? only : 'all' });
+
+  const numbers = useMemo(() => (questions ? numberInSet(questions) : new Map<string, number>()), [questions]);
+  const matching = useMemo(
+    () => (questions ? filterQuestions(questions, filters, snapshot) : []),
+    [questions, filters, snapshot],
+  );
+  const inScope = useMemo(
+    () => (questions ? questions.filter((q) => filters.sets.length === 0 || filters.sets.includes(q.set)) : []),
+    [questions, filters.sets],
+  );
+  const stats = progressStats(inScope, progress);
+  const pages = Math.max(1, Math.ceil(matching.length / PAGE_SIZE));
+  const current = Math.min(page, pages);
+  const shown = matching.slice((current - 1) * PAGE_SIZE, current * PAGE_SIZE);
+
+  const save = (fn: (p: Progress) => Progress) => {
+    const store = storeRef.current;
+    if (!store) return;
+    setProgress(store.updateProgress(fn));
+    setPersistent(store.persistent);
+  };
+
+  const goTo = (p: number) => {
+    setPage(p);
+    listTop.current?.scrollIntoView({ block: 'start' });
+    listTop.current?.focus({ preventScroll: true });
+  };
+
+  const statsLabel =
+    filters.sets.length === 0
+      ? 'Progress, all sets'
+      : filters.sets.length === 1
+        ? `${setPrefix(filters.sets[0])} progress`
+        : `Progress, ${filters.sets.length} sets`;
+
+  const describe: string[] = [];
+  if (filters.sets.length > 0) describe.push(`${filters.sets.length === 1 ? 'set' : 'sets'} ${filters.sets.map(setLabel).join(', ')}`);
+  if (filters.query.trim()) describe.push(`"${filters.query.trim()}"`);
+  if (filters.only === 'wrong') describe.push('only wrong');
+  if (filters.only === 'unseen') describe.push('only unseen');
+
+  const singleSet = filters.sets.length === 1 ? sets.find((s) => s.id === filters.sets[0]) : undefined;
+
+  return (
+    <div class="practice-layout">
+      <aside class="filter-bar" aria-label="Filters">
+        <fieldset class="filter-group">
+          <legend>Sets</legend>
+          <div class="chip-row chip-row--scroll">
+            {sets.map((s) => (
+              <button
+                key={s.id}
+                class="chip"
+                type="button"
+                aria-pressed={filters.sets.includes(s.id)}
+                title={s.title}
+                onClick={() => toggleSet(s.id)}
+              >
+                {setLabel(s.id)}
+                <span class="chip__count">{s.count}</span>
+              </button>
+            ))}
+          </div>
+        </fieldset>
+        <div class="filter-group">
+          <label class="filter-label" for="q-search">
+            Search
+          </label>
+          <div class="search">
+            <IconSearch />
+            <input
+              class="input"
+              id="q-search"
+              type="search"
+              placeholder="Topic or words in the question"
+              value={filters.query}
+              onInput={(e) => update({ query: e.currentTarget.value })}
+            />
+          </div>
+        </div>
+        <details class="filter-more" open={moreOpen} onToggle={(e) => setMoreOpen(e.currentTarget.open)}>
+          <summary>
+            <span>Options and progress</span>
+            <span class="muted">
+              {filters.shuffle ? 'Shuffle on · ' : ''}
+              {stats.answered}/{stats.total} answered
+            </span>
+          </summary>
+          <div class="filter-more__body">
+            <div class="filter-group">
+              <label class="switch">
+                Only wrong
+                <input type="checkbox" checked={filters.only === 'wrong'} onChange={(e) => setOnly('wrong', e.currentTarget.checked)} />
+              </label>
+              <label class="switch">
+                Only unseen
+                <input type="checkbox" checked={filters.only === 'unseen'} onChange={(e) => setOnly('unseen', e.currentTarget.checked)} />
+              </label>
+              <label class="switch">
+                Shuffle
+                <input type="checkbox" checked={filters.shuffle} onChange={(e) => update({ shuffle: e.currentTarget.checked })} />
+              </label>
+            </div>
+            <div class="filter-group">
+              <span class="filter-label">{statsLabel}</span>
+              <div class="stats">
+                <div class="stat">
+                  <div class="stat__value">
+                    {stats.answered}
+                    <span class="stat__of">/{stats.total}</span>
+                  </div>
+                  <div class="stat__label">Answered</div>
+                </div>
+                <div class="stat stat--ok">
+                  <div class="stat__value">{stats.right}</div>
+                  <div class="stat__label">Right</div>
+                </div>
+                <div class="stat stat--bad">
+                  <div class="stat__value">{stats.missed}</div>
+                  <div class="stat__label">Missed</div>
+                </div>
+              </div>
+            </div>
+            <div class="filter-actions">
+              <button
+                class="link-btn"
+                type="button"
+                disabled={!filters.shuffle}
+                onClick={() => update({ seed: randomSeed() })}
+              >
+                <IconShuffle /> Reshuffle
+              </button>
+              <button class="link-btn link-btn--danger" type="button" onClick={() => setConfirmReset(true)}>
+                Reset progress
+              </button>
+            </div>
+            {!persistent && (
+              <p class="form-row__hint">This browser does not let the site save data, so progress is lost when you leave.</p>
+            )}
+          </div>
+        </details>
+      </aside>
+      <section aria-label="Questions">
+        <div class="results-bar" ref={listTop} tabIndex={-1}>
+          <span role="status">
+            {questions ? (
+              <>
+                <strong>{plural(matching.length, 'question')}</strong> match
+                {describe.length > 0 ? ` · ${describe.join(', ')}` : ''}
+                {pages > 1 ? ` · page ${current} of ${pages}` : ''}
+              </>
+            ) : data.status === 'error' ? (
+              'Could not load the questions.'
+            ) : (
+              'Loading questions…'
+            )}
+          </span>
+          <a href={suggestUrl(repoUrl)} target="_blank" rel="noopener">
+            <IconGithub /> Suggest a question
+          </a>
+        </div>
+        {singleSet?.descriptionHtml && (
+          <div class="notice notice--info set-note" dangerouslySetInnerHTML={{ __html: singleSet.descriptionHtml }} />
+        )}
+        {data.status === 'error' && (
+          <div class="notice">
+            <span>
+              The question bank did not load. Check your connection and{' '}
+              <button class="link-btn" type="button" onClick={() => location.reload()}>
+                reload the page
+              </button>
+              .
+            </span>
+          </div>
+        )}
+        {questions && matching.length === 0 && (
+          <div class="panel empty-state">
+            <p class="panel__title">No questions match</p>
+            <p>
+              {filters.only === 'wrong'
+                ? 'Nothing answered wrong in this selection yet.'
+                : filters.only === 'unseen'
+                  ? 'You have seen every question in this selection.'
+                  : 'Try other words or fewer filters.'}
+            </p>
+            <button class="btn btn--outline" type="button" onClick={() => update({ sets: [], query: '', only: 'all' })}>
+              Reset filters
+            </button>
+          </div>
+        )}
+        {!questions && data.status === 'loading' && <div class="q-skeleton" aria-hidden="true" />}
+        <ol class="q-list">
+          {shown.map((q) => (
+            <QuestionCard
+              key={q.id}
+              q={q}
+              label={`${setPrefix(q.set)} · Q${numbers.get(q.id)}`}
+              reportHref={reportUrl(repoUrl, q)}
+              mode={{
+                kind: 'practice',
+                entry: progress[q.id],
+                onCheck: (choice) => save((p) => recordAnswer(p, q, choice)),
+                onReveal: () => save((p) => recordReveal(p, q)),
+              }}
+            />
+          ))}
+        </ol>
+        {pages > 1 && (
+          <nav class="pager" aria-label="Pages">
+            <button class="btn btn--outline btn--sm" type="button" disabled={current <= 1} onClick={() => goTo(current - 1)}>
+              <IconArrowLeft /> Previous
+            </button>
+            <span>
+              Page {current} of {pages}
+            </span>
+            <button class="btn btn--outline btn--sm" type="button" disabled={current >= pages} onClick={() => goTo(current + 1)}>
+              Next <IconArrowRight />
+            </button>
+          </nav>
+        )}
+      </section>
+      <ConfirmDialog
+        open={confirmReset}
+        title="Reset your practice progress?"
+        confirmLabel="Reset progress"
+        onCancel={() => setConfirmReset(false)}
+        onConfirm={() => {
+          storeRef.current?.resetProgress();
+          setProgress({});
+          setSnapshot({});
+          setConfirmReset(false);
+        }}
+      >
+        <p>This clears every answer saved in this browser, for all sets. Exam history is kept.</p>
+      </ConfirmDialog>
+    </div>
+  );
+}

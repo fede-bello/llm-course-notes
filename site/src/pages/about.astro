@@ -1,0 +1,35 @@
+---
+import { COURSE_SITE_URL, REPO_URL } from '../components/site';
+import { totalQuestions } from '../components/sessions';
+import BaseLayout from '../layouts/BaseLayout.astro';
+import '../styles/prose.css';
+
+const total = await totalQuestions();
+---
+<BaseLayout title="About" description="What these unofficial notes are, how they were made and checked, the license, and how to contribute.">
+  <div class="container">
+    <header class="page-head">
+      <p class="eyebrow">About</p>
+      <h1 class="page-head__title">About these notes</h1>
+      <p class="page-head__lede">Unofficial study material for the Foundations of LLMs course (MVA 2026/27), written by students for students.</p>
+    </header>
+    <div class="prose">
+      <h2 id="unofficial">Unofficial</h2>
+      <p>This site is not affiliated with or endorsed by the MVA, ENS Paris-Saclay or the lecturers, David Louapre and Nathanaël Fijalkow. The official course page, with the slides, lecture notes, notebooks and recordings, is the <a href={COURSE_SITE_URL}>course site</a>. This site only links to those materials and never hosts copies of them. When the notes and the official material disagree, the official material wins.</p>
+
+      <h2 id="how">How the notes were made and checked</h2>
+      <p>Each session summary was written from the official materials of that session, then checked by a second, independent pass against the same materials, which also verified every outside source and link. Anything that did not come from the course is marked with a <strong>Beyond the course</strong> block and cites its source. Each cheat sheet is a dense one-page revision sheet derived from its summary.</p>
+      <p>The {total} practice questions follow the format of the final exam: four options, exactly one correct answer, and an explanation of why each distractor is wrong. Questions marked as proposed come from contributors and have not been reviewed yet; they only show on preview builds.</p>
+      <p>Mistakes are still possible. If something looks wrong, use the "Suggest a fix" link on any session page or the "Report a problem" link on a question.</p>
+
+      <h2 id="exam">The mock exam</h2>
+      <p>The real exam is on paper with multiple choice questions only, 75% on the course (any session) and 25% on HW2, with no negative marking, for 10 points. The mock exam reproduces that split and scores you out of 10. Your progress and exam history stay in this browser; nothing is sent anywhere.</p>
+
+      <h2 id="license">License</h2>
+      <p>The notes, cheat sheets and questions are under <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>. The site's code is under the MIT license. The official course materials belong to their authors and are not covered by these licenses.</p>
+
+      <h2 id="contribute">Contribute</h2>
+      <p>Anyone can propose a question or a fix through a pull request on <a href={REPO_URL}>GitHub</a>. Questions are plain YAML files, one per session; the <a href={`${REPO_URL}/blob/main/CONTRIBUTING.md`}>contributing guide</a> explains the format and the review. Proposed questions appear on the pull request's preview build and go live once reviewed and merged.</p>
+    </div>
+  </div>
+</BaseLayout>

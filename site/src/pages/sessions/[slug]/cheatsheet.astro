@@ -1,0 +1,24 @@
+---
+import { render } from 'astro:content';
+import { loadSessions, type SessionInfo } from '../../../components/sessions';
+import ProseLayout from '../../../layouts/ProseLayout.astro';
+
+export async function getStaticPaths() {
+  const all = await loadSessions();
+  return all.flatMap((info, i) =>
+    info.cheatsheet ? [{ params: { slug: info.session.slug }, props: { info, prev: all[i - 1], next: all[i + 1] } }] : [],
+  );
+}
+
+interface Props {
+  info: SessionInfo;
+  prev?: SessionInfo;
+  next?: SessionInfo;
+}
+
+const { info, prev, next } = Astro.props;
+const { Content, headings } = await render(info.cheatsheet!);
+---
+<ProseLayout info={info} view="cheatsheet" headings={headings} prev={prev} next={next}>
+  <Content />
+</ProseLayout>

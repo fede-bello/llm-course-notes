@@ -1,0 +1,39 @@
+---
+import { render } from 'astro:content';
+import ComingSoon from '../../../components/ComingSoon.astro';
+import SessionHeader from '../../../components/SessionHeader.astro';
+import { loadSessions, type SessionInfo } from '../../../components/sessions';
+import BaseLayout from '../../../layouts/BaseLayout.astro';
+import ProseLayout from '../../../layouts/ProseLayout.astro';
+import '../../../styles/prose.css';
+
+export async function getStaticPaths() {
+  const all = await loadSessions();
+  return all.map((info, i) => ({
+    params: { slug: info.session.slug },
+    props: { info, prev: all[i - 1], next: all[i + 1] },
+  }));
+}
+
+interface Props {
+  info: SessionInfo;
+  prev?: SessionInfo;
+  next?: SessionInfo;
+}
+
+const { info, prev, next } = Astro.props;
+const rendered = info.summary ? await render(info.summary) : null;
+const Content = rendered?.Content;
+---
+{rendered && Content ? (
+  <ProseLayout info={info} view="summary" headings={rendered.headings} prev={prev} next={next}>
+    <Content />
+  </ProseLayout>
+) : (
+  <BaseLayout title={info.session.title}>
+    <div class="container">
+      <SessionHeader info={info} />
+      <ComingSoon session={info.session} />
+    </div>
+  </BaseLayout>
+)}

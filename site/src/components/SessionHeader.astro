@@ -1,0 +1,36 @@
+---
+import Icon from './Icon.astro';
+import type { SessionInfo } from './sessions';
+import { isoDate, longDate, pad2 } from './site';
+
+interface Props {
+  info: SessionInfo;
+  view?: 'summary' | 'cheatsheet' | null;
+  /** Reading time shown in the meta line. */
+  minutes?: number;
+}
+
+const { info, view = null, minutes } = Astro.props;
+const s = info.session;
+const base = `/sessions/${s.slug}/`;
+---
+<nav class="breadcrumb" aria-label="Breadcrumb"><a href="/#sessions">Sessions</a> / Session {s.number}</nav>
+<header class="session-header">
+  <div class="session-header__eyebrow">
+    <span class="eyebrow">Session {pad2(s.number)}</span>
+    {s.status === 'coming-soon' && <span class="badge badge--soon">Coming soon</span>}
+  </div>
+  <h1 class="session-header__title">{s.title}</h1>
+  <p class="session-header__meta">
+    <span>{s.lecturer}</span><span><time datetime={isoDate(s.date)}>{longDate(s.date)}</time></span>{minutes && <span>{minutes} min read</span>}
+  </p>
+</header>
+{view && (
+  <nav class="tabs" aria-label="Session views">
+    <a class="tab" href={base} aria-current={view === 'summary' ? 'page' : undefined}>Summary</a>
+    {info.cheatsheet && <a class="tab" href={`${base}cheatsheet/`} aria-current={view === 'cheatsheet' ? 'page' : undefined}>Cheat sheet</a>}
+    {s.quizSet && info.questionCount > 0 && (
+      <a class="tab tab--aside" href={`/practice/?set=${s.quizSet}`}><span>Practice<span class="tab__extra">, {info.questionCount} questions</span></span><Icon name="arrow" /></a>
+    )}
+  </nav>
+)}

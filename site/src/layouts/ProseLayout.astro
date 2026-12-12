@@ -1,0 +1,78 @@
+---
+import type { MarkdownHeading } from 'astro';
+import '../styles/prose.css';
+import Icon from '../components/Icon.astro';
+import MaterialsPanel from '../components/MaterialsPanel.astro';
+import SessionHeader from '../components/SessionHeader.astro';
+import type { SessionInfo } from '../components/sessions';
+import { REPO_URL, type TocItem, pad2 } from '../components/site';
+import Toc from '../components/Toc.astro';
+import BaseLayout from './BaseLayout.astro';
+
+interface Props {
+  info: SessionInfo;
+  view: 'summary' | 'cheatsheet';
+  headings: MarkdownHeading[];
+  prev?: SessionInfo;
+  next?: SessionInfo;
+}
+
+const { info, view, headings, prev, next } = Astro.props;
+const s = info.session;
+const maxDepth = view === 'summary' ? 3 : 2;
+// Heading text collected from the HTML repeats KaTeX output (MathML plus HTML), so the TOC uses the
+// Markdown source of each heading instead, matched from the end (the summary preamble is stripped).
+const entry = view === 'summary' ? info.summary : info.cheatsheet;
+const sourceHeadings: string[] = [];
+let inFence = false;
+for (const line of (entry?.body ?? '').split('\n')) {
+  if (/^\s*(```|~~~)/.test(line)) inFence = !inFence;
+  const m = !inFence && /^(#{2,6})\s+(.*?)\s*#*\s*$/.exec(line);
+  if (m) sourceHeadings.push(m[2]);
+}
+const offset = sourceHeadings.length - headings.filter((h) => h.depth >= 2).length;
+const plain = (md: string) => md.replace(/\$([^$]+)\$/g, '$1').replace(/`([^`]+)`/g, '$1').replace(/\*\*?([^*]+)\*\*?/g, '$1');
+let k = 0;
+const tocText = (h: MarkdownHeading) => {
+  const src = h.depth >= 2 && offset >= 0 ? sourceHeadings[offset + k++] : undefined;
+  return src ? plain(src) : h.text;
+};
+const toc: TocItem[] = [];
+for (const raw of headings) {
+  const h = { ...raw, text: tocText(raw) };
+  if (h.depth === 2) toc.push({ slug: h.slug, text: h.text, children: [] });
+  else if (h.depth <= maxDepth && toc.length) toc[toc.length - 1].children.push({ slug: h.slug, text: h.text });
+}
+const practiceHref = s.quizSet && info.questionCount > 0 ? `/practice/?set=${s.quizSet}` : undefined;
+const source = view === 'summary' ? s.summary : s.cheatsheet;
+const editHref = source ? `${REPO_URL}/edit/main/course/${source}` : undefined;
+const minutes = view === 'summary' ? info.readMinutes : info.cheatsheetMinutes;
+const title = view === 'summary' ? s.title : `Cheat sheet: ${s.title}`;
+const sessionHref = (x: SessionInfo) => `/sessions/${x.session.slug}/${view === 'cheatsheet' && x.cheatsheet ? 'cheatsheet/' : ''}`;
+---
+<BaseLayout title={title} description={`Session ${s.number} of the Foundations of LLMs course, ${view === 'summary' ? 'full summary' : 'cheat sheet'}: ${s.title}.`}>
+  <div class="container">
+    <SessionHeader info={info} view={view} minutes={minutes} />
+    <MaterialsPanel session={s} />
+    <div class="reading">
+      <Toc items={toc} practiceHref={practiceHref} practiceLabel={`Practice session ${s.number}`} editHref={editHref} />
+      <article class="reading__main">
+        <div class={view === 'summary' ? 'prose' : 'cheatsheet'}>
+          <slot />
+        </div>
+        {practiceHref && (
+          <div class="practice-strip">
+            <p>{info.questionCount} practice questions on this session.</p>
+            <a class="btn btn--primary btn--sm" href={practiceHref}>Practice session {s.number} <Icon name="arrow" /></a>
+          </div>
+        )}
+        {(prev || next) && (
+          <nav class="prev-next" aria-label="Sessions">
+            {prev ? <a href={sessionHref(prev)}><small>Previous session</small><span>{pad2(prev.session.number)} · {prev.session.title}</span></a> : <span />}
+            {next && <a href={sessionHref(next)}><small>Next session</small><span>{pad2(next.session.number)} · {next.session.title}</span></a>}
+          </nav>
+        )}
+      </article>
+    </div>
+  </div>
+</BaseLayout>

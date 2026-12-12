@@ -1,0 +1,93 @@
+import { describe, expect, it } from 'vitest';
+import {
+  DEFAULT_FILTERS,
+  filterQuestions,
+  matchesQuery,
+  parseFilterParams,
+  progressStats,
+  serializeFilterParams,
+  statusOf,
+} from '../../src/lib/quiz/filters';
+import { numberInSet, parseSetParam, setLabel } from '../../src/lib/quiz/sets';
+import { recordAnswer, recordReveal } from '../../src/lib/quiz/storage';
+import fixture from '../fixtures/questions.json';
+import type { QuestionsPayload } from '../../src/lib/content/types';
+import { makeBank } from './quizHelpers';
+
+const payload = fixture as unknown as QuestionsPayload;
+
+describe('text filter', () => {
+  it('matches every term in topic or stem, ignoring case and accents', () => {
+    const q = { topicText: 'DPO reference model', stemText: 'What role does $\\pi_{\\text{ref}}$ play? Nathanaël' };
+    expect(matchesQuery(q, 'dpo')).toBe(true);
+    expect(matchesQuery(q, 'DPO role')).toBe(true);
+    expect(matchesQuery(q, 'pi_')).toBe(true);
+    expect(matchesQuery(q, 'nathanael')).toBe(true);
+    expect(matchesQuery(q, 'dpo grpo')).toBe(false);
+    expect(matchesQuery(q, '   ')).toBe(true);
+  });
+  it('works on the fixture', () => {
+    const hits = filterQuestions(payload.questions, { ...DEFAULT_FILTERS, query: 'codon' }, {});
+    expect(hits.map((q) => q.id)).toContain('08-finding-the-codon-length');
+  });
+});
+
+describe('filterQuestions', () => {
+  const bank = makeBank({ '01': 5, '04': 5, '08': 5 });
+  const byId = new Map(bank.map((q) => [q.id, q]));
+  let progress = recordAnswer({}, byId.get('01-q1')!, byId.get('01-q1')!.answer);
+  progress = recordAnswer(progress, byId.get('01-q2')!, byId.get('01-q2')!.answer === 'A' ? 'B' : 'A');
+  progress = recordReveal(progress, byId.get('04-q1')!);
+
+  it('filters by sets', () => {
+    expect(filterQuestions(bank, { ...DEFAULT_FILTERS, sets: ['01', '08'] }, {})).toHaveLength(10);
+    expect(filterQuestions(bank, DEFAULT_FILTERS, {})).toHaveLength(15);
+  });
+  it('only wrong includes revealed; only unseen excludes anything answered', () => {
+    expect(filterQuestions(bank, { ...DEFAULT_FILTERS, only: 'wrong' }, progress).map((q) => q.id)).toEqual(['01-q2', '04-q1']);
+    expect(filterQuestions(bank, { ...DEFAULT_FILTERS, only: 'unseen' }, progress)).toHaveLength(12);
+  });
+  it('shuffles deterministically and keeps relative order when narrowing', () => {
+    const a = filterQuestions(bank, { ...DEFAULT_FILTERS, shuffle: true, seed: 3 }, {});
+    const b = filterQuestions(bank, { ...DEFAULT_FILTERS, shuffle: true, seed: 3 }, {});
+    expect(a.map((q) => q.id)).toEqual(b.map((q) => q.id));
+    expect(a.map((q) => q.id)).not.toEqual(bank.map((q) => q.id));
+    const narrowed = filterQuestions(bank, { ...DEFAULT_FILTERS, shuffle: true, seed: 3, sets: ['04'] }, {});
+    expect(narrowed.map((q) => q.id)).toEqual(a.filter((q) => q.set === '04').map((q) => q.id));
+  });
+  it('never touches the options', () => {
+    const a = filterQuestions(bank, { ...DEFAULT_FILTERS, shuffle: true, seed: 9 }, {});
+    for (const q of a) expect(q.options.map((o) => o.key)).toEqual(['A', 'B', 'C', 'D']);
+  });
+  it('computes stats and statuses', () => {
+    expect(progressStats(bank, progress)).toEqual({ total: 15, answered: 3, right: 1, missed: 2 });
+    expect(statusOf(progress['01-q1'])).toBe('correct');
+    expect(statusOf(progress['01-q2'])).toBe('wrong');
+    expect(statusOf(progress['04-q1'])).toBe('revealed');
+    expect(statusOf(undefined)).toBe('unseen');
+  });
+});
+
+describe('query string', () => {
+  it('parses and serializes', () => {
+    expect(parseFilterParams(new URLSearchParams(''))).toBeNull();
+    expect(parseFilterParams(new URLSearchParams('set=04&only=wrong'))).toEqual({ sets: ['04'], only: 'wrong' });
+    expect(parseFilterParams(new URLSearchParams('set=8,hw2,cross,4,99&q=dpo&shuffle=1'))).toEqual({
+      sets: ['04', '08', '09'],
+      query: 'dpo',
+      shuffle: true,
+    });
+    expect(serializeFilterParams({ sets: ['08', '04'], query: ' dpo ', only: 'unseen', shuffle: true, seed: 4 })).toBe(
+      'set=04,08&q=dpo&only=unseen&shuffle=1',
+    );
+    expect(serializeFilterParams(DEFAULT_FILTERS)).toBe('');
+  });
+  it('labels and numbers sets', () => {
+    expect(setLabel('08')).toBe('HW2');
+    expect(setLabel('09')).toBe('Cross');
+    expect(setLabel('04')).toBe('04');
+    expect(parseSetParam('x')).toBeNull();
+    const nums = numberInSet(payload.questions);
+    expect(nums.get('08-a-tempting-but-wrong-criterion')).toBe(2);
+  });
+});

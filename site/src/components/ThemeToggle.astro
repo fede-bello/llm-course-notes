@@ -1,0 +1,29 @@
+---
+import Icon from './Icon.astro';
+---
+<button class="theme-toggle" type="button" aria-label="Dark mode" aria-pressed="false" data-theme-toggle>
+  <Icon name="moon" class="icon-moon" /><Icon name="sun" class="icon-sun" />
+</button>
+<script>
+  const KEY = 'llmnotes:v1:prefs';
+  const root = document.documentElement;
+  const isDark = () => root.classList.contains('dark') || (!root.classList.contains('light') && matchMedia('(prefers-color-scheme: dark)').matches);
+  const buttons = [...document.querySelectorAll<HTMLButtonElement>('[data-theme-toggle]')];
+  const sync = () => buttons.forEach((b) => b.setAttribute('aria-pressed', String(isDark())));
+  sync();
+  matchMedia('(prefers-color-scheme: dark)').addEventListener('change', sync);
+  for (const btn of buttons) {
+    btn.addEventListener('click', () => {
+      const next = isDark() ? 'light' : 'dark';
+      root.classList.remove('dark', 'light');
+      root.classList.add(next);
+      sync();
+      try {
+        const prefs = JSON.parse(localStorage.getItem(KEY) || '{}');
+        localStorage.setItem(KEY, JSON.stringify({ ...(prefs && typeof prefs === 'object' ? prefs : {}), theme: next }));
+      } catch {
+        /* storage unavailable: the choice lasts for this page only */
+      }
+    });
+  }
+</script>

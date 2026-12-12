@@ -1,0 +1,106 @@
+name: Suggest a question
+description: Propose a practice question without editing YAML. The maintainer adds it to the bank.
+title: "Question: "
+labels: ["question-proposal"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for contributing. Write in English and keep it short. Math goes in `$...$` (e.g. `$\pi_{\text{ref}}$`), tokens like `<eos>` in backticks. Please avoid em dashes. See [CONTRIBUTING.md](https://github.com/fede-bello/llm-course-notes/blob/main/CONTRIBUTING.md) for what makes a good question.
+  - type: dropdown
+    id: set
+    attributes:
+      label: Set
+      description: Which session or set the question belongs to.
+      options:
+        - "01: Language models, intro and tokenizers"
+        - "02: Transformers (and perspectives on generative AI)"
+        - "03: Pre-training, scaling laws, data selection and preparation"
+        - "04: Post-training and alignment"
+        - "05: Decoding and inference optimization"
+        - "06: Advanced architectures"
+        - "07: Agents"
+        - "08: HW2, the alien genome (setup and methods only)"
+        - "09: Cross-session (links several sessions)"
+    validations:
+      required: true
+  - type: input
+    id: topic
+    attributes:
+      label: Topic
+      description: A short label, a few words.
+      placeholder: What beta does in DPO
+    validations:
+      required: true
+  - type: textarea
+    id: stem
+    attributes:
+      label: Question
+      description: The question itself.
+      placeholder: In the DPO loss, what happens when you increase $\beta$?
+    validations:
+      required: true
+  - type: input
+    id: option-a
+    attributes:
+      label: Option A
+    validations:
+      required: true
+  - type: input
+    id: option-b
+    attributes:
+      label: Option B
+    validations:
+      required: true
+  - type: input
+    id: option-c
+    attributes:
+      label: Option C
+    validations:
+      required: true
+  - type: input
+    id: option-d
+    attributes:
+      label: Option D
+    validations:
+      required: true
+  - type: dropdown
+    id: answer
+    attributes:
+      label: Correct answer
+      description: Exactly one option is correct.
+      options:
+        - A
+        - B
+        - C
+        - D
+    validations:
+      required: true
+  - type: textarea
+    id: explanation
+    attributes:
+      label: Explanation
+      description: Why the correct option is right and why each of the others is wrong.
+      placeholder: A high $\beta$ keeps the policy close to the reference, because... A is wrong because...
+    validations:
+      required: true
+  - type: input
+    id: source
+    attributes:
+      label: Source
+      description: The summary section (or slides) the question comes from.
+      placeholder: Summary 04, section 4 (Direct preference optimization)
+    validations:
+      required: true
+  - type: input
+    id: author
+    attributes:
+      label: Credit
+      description: Optional. The name or GitHub handle to show with the question. Leave empty for no credit.
+  - type: checkboxes
+    id: license
+    attributes:
+      label: License
+      options:
+        - label: I agree to release this question under CC BY 4.0, like the rest of the course content.
+          required: true

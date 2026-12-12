@@ -1,0 +1,24 @@
+---
+import { getCollection } from 'astro:content';
+import { REPO_URL } from '../components/site';
+import PracticeApp from '../islands/PracticeApp';
+import BaseLayout from '../layouts/BaseLayout.astro';
+import '../islands/quiz.css';
+
+const sets = (await getCollection('quizSets')).map((e) => e.data).sort((a, b) => a.id.localeCompare(b.id));
+const total = sets.reduce((n, s) => n + s.count, 0);
+const lastSession = Math.max(0, ...sets.map((s) => s.session ?? 0));
+---
+<BaseLayout title="Practice" description="Multiple choice practice questions for the Foundations of LLMs course, with explanations.">
+  <div class="container">
+    <header class="page-head">
+      <p class="eyebrow">Question bank</p>
+      <h1 class="page-head__title">Practice</h1>
+      <p class="page-head__lede">
+        {total} multiple choice questions on sessions 1 to {lastSession}, HW2 and links between sessions. Pick an option,
+        press Check, and read why the others are wrong. Your progress stays in this browser.
+      </p>
+    </header>
+    <PracticeApp client:load sets={sets} repoUrl={REPO_URL} />
+  </div>
+</BaseLayout>

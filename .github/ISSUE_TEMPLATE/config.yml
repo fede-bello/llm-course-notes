@@ -1,0 +1,8 @@
+blank_issues_enabled: true
+contact_links:
+  - name: Contribution guide
+    url: https://github.com/fede-bello/llm-course-notes/blob/main/CONTRIBUTING.md
+    about: How to add or fix a question yourself, from the browser.
+  - name: Official course site
+    url: https://nathanael-fijalkow.github.io/LLM-Course/
+    about: Slides, notes and notebooks of the course. This repository is unofficial student notes.

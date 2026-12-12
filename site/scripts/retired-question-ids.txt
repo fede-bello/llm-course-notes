@@ -1,0 +1,2 @@
+# Question ids deleted on purpose after being published, one per line, never to be reused.
+# check-id-stability.ts accepts their removal; see CONTRIBUTING.md.

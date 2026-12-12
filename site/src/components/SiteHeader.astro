@@ -1,0 +1,52 @@
+---
+import Icon from './Icon.astro';
+import ThemeToggle from './ThemeToggle.astro';
+import { type NavKey, SITE_NAME } from './site';
+
+interface Props {
+  current?: NavKey | null;
+}
+
+const { current = null } = Astro.props;
+const links: { key: NavKey; href: string; label: string }[] = [
+  { key: 'sessions', href: '/#sessions', label: 'Sessions' },
+  { key: 'practice', href: '/practice/', label: 'Practice' },
+  { key: 'exam', href: '/exam/', label: 'Exam' },
+  { key: 'about', href: '/about/', label: 'About' },
+];
+---
+<header class="site-header">
+  <div class="container site-header__inner">
+    <a class="brand" href="/"><span class="brand__mark" aria-hidden="true">L</span>{SITE_NAME}</a>
+    <nav class="site-nav" aria-label="Main">
+      {links.map((l) => <a class="nav-link" href={l.href} aria-current={l.key === current ? 'page' : undefined}>{l.label}</a>)}
+    </nav>
+    <ThemeToggle />
+    <button class="menu-toggle" type="button" aria-expanded="false" aria-controls="mobile-menu"><Icon name="menu" />Menu</button>
+  </div>
+  <nav class="mobile-menu" id="mobile-menu" aria-label="Main (mobile)" hidden>
+    <div class="container mobile-menu__inner">
+      {links.map((l) => <a class="mobile-menu__link" href={l.href} aria-current={l.key === current ? 'page' : undefined}>{l.label}</a>)}
+    </div>
+  </nav>
+</header>
+<script>
+  const btn = document.querySelector<HTMLButtonElement>('.menu-toggle');
+  const menu = document.getElementById('mobile-menu');
+  if (btn && menu) {
+    const setMenu = (open: boolean) => {
+      menu.hidden = !open;
+      btn.setAttribute('aria-expanded', String(open));
+    };
+    btn.addEventListener('click', () => setMenu(Boolean(menu.hidden)));
+    menu.addEventListener('click', (e) => {
+      if ((e.target as Element).closest('a')) setMenu(false);
+    });
+    document.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape' && !menu.hidden) {
+        setMenu(false);
+        btn.focus();
+      }
+    });
+  }
+</script>

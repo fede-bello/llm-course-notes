@@ -1,0 +1,26 @@
+---
+import Icon from './Icon.astro';
+import type { Session } from './sessions';
+import { COURSE_SITE_URL, longDate } from './site';
+
+interface Props {
+  session: Session;
+  /** Repeat the session title and meta, for use without a SessionHeader above. */
+  standalone?: boolean;
+}
+
+const { session: s, standalone = false } = Astro.props;
+---
+<section class="panel panel--soon" aria-labelledby="soon-title">
+  {standalone ? (
+    <>
+      <span class="badge badge--soon">Coming soon</span>
+      <h2 id="soon-title">Session {s.number}: {s.title}</h2>
+      <p class="muted">{longDate(s.date)} · {s.lecturer}</p>
+    </>
+  ) : (
+    <h2 id="soon-title">Not published yet</h2>
+  )}
+  <p class="panel__body">No material has been published for this session yet. The summary, cheat sheet and questions will appear here once it is on the course site.</p>
+  <a class="btn btn--outline btn--sm" href={COURSE_SITE_URL}>Check the course site <Icon name="external" /></a>
+</section>
