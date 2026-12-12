@@ -4,7 +4,7 @@ Thanks for helping. The most useful contributions are new practice questions and
 
 There are three ways in, from easiest to most involved:
 
-1. **Fill in a form** (no YAML): [suggest a question](https://github.com/fede-bello/llm-course-notes/issues/new?template=new-question.yml) or [report a problem](https://github.com/fede-bello/llm-course-notes/issues/new). The maintainer turns it into a question.
+1. **Fill in a form** (no YAML): [suggest a question](https://github.com/fede-bello/llm-course-notes/issues/new?template=new-question.yml) or report a problem with an existing one (the "Report a problem" link under each answered question opens an issue with its id filled in; [this link](https://github.com/fede-bello/llm-course-notes/issues/new?title=Problem%20with%20question%20%3Cid%3E&body=Question%20id%20or%20set%20and%20topic%3A%0A%0AWhat%20is%20wrong%3A%0A%0A%0AWhere%20the%20course%20says%20otherwise%20%28summary%20section%20or%20slide%29%2C%20if%20it%20applies%3A%0A) does the same by hand). The maintainer turns it into a question or a fix.
 2. **Edit in the browser**: add your question to the YAML file on GitHub and propose the change. This opens a pull request for you.
 3. **Work locally**: clone, edit, run the checks, open a pull request.
 
@@ -23,6 +23,7 @@ There are three ways in, from easiest to most involved:
 | 01 to 07 | `course/quiz/0N-<name>.yaml` | sessions 1 to 7 |
 | 08 | `course/quiz/08-hw2-alien-genome.yaml` | HW2 setup and methods |
 | 09 | `course/quiz/09-cross-session.yaml` | questions that link several sessions |
+| 10 | `course/quiz/10-<slug>.yaml` once published | session 8 (not open yet: its material is not out) |
 
 Add new questions **at the end** of the file.
 
@@ -61,12 +62,12 @@ What each field is:
 | `id` | A unique name: the set number, a dash, a few words in lowercase joined by dashes. At most 60 characters. Search the file first to make sure nobody used it. It never changes after it is published (people's progress is stored under it). |
 | `topic` | A short label, a few words. |
 | `status` | Always `proposed`. The maintainer changes it to `published` when merging. |
-| `author` | Optional. Your GitHub handle or name, shown with the question. Delete the line if you prefer. |
+| `author` | Optional. Your GitHub handle or name, shown as "Contributed by ..." under the explanation, next to the source. Delete the line if you prefer. |
 | `stem` | The question itself. |
 | `options` | Exactly four, `A` to `D`, one correct. Try to keep the correct one about as long as the others, otherwise its length gives it away. |
 | `answer` | The letter of the correct option, no quotes. |
 | `explanation` | Starts with the correct letter in bold and a dot, like `**B.**`, then says why it is right and why the others are wrong. |
-| `source` | Where in the course this comes from, e.g. `Summary 04, section 4 (Direct preference optimization)`. Required. |
+| `source` | Where in the course this comes from, e.g. `Summary 04, section 4 (Direct preference optimization)`. Required for new (`proposed`) questions and shown under the explanation. Most existing questions have no `source` field: they name the section inside the explanation instead, so do not add one when you fix them. |
 
 ### The `|-` rule
 
@@ -88,13 +89,13 @@ Every text field is written as `|-` followed by the text on the next lines, inde
 4. Click "Commit changes...", write a short message like `Add question on DPO beta`, choose "Create a new branch" if asked, and click "Propose changes".
 5. On the next page click "Create pull request". Fill in the checklist and submit.
 
-The checks then run on your pull request (on your first pull request they wait until the maintainer approves them). A red cross means the validator found something: click "Details" on the failing check and look for lines starting with `error:`, for example
+The checks then run on your pull request (on your first pull request they wait until the maintainer approves them): the validator, the unit tests, a build of the site and end-to-end tests. A well-formed proposed question passes all of them. A red cross means the validator found something: click "Details" on the failing check and look for lines starting with `error:`, for example
 
 ```
 error: course/quiz/04-post-training-and-alignment.yaml:1121 [04-dpo-beta-effect] explanation must start with "**C.**" (the answer)
 ```
 
-That is the file, the line, the question id and what to fix. Edit the file again in your fork (same pencil icon, on your branch) and commit: the pull request updates by itself. Once the maintainer approves the preview build, a link to a preview of the site appears in the pull request, where your question shows with a "Proposed" badge.
+That is the file, the line, the question id and what to fix. Edit the file again in your fork (same pencil icon, on your branch) and commit: the pull request updates by itself. The preview of the site comes from Vercel. Pull requests from a fork need the maintainer to authorize the build first; then the Vercel bot posts a comment on the pull request with a "Preview" link (it also shows under the checks as "Vercel"). Open it, go to Practice and pick your set: your question shows with a "Proposed" badge. The live site never shows proposed questions.
 
 ## Path 2: work locally
 
@@ -109,8 +110,10 @@ git switch -c add-dpo-question
 cd site
 npm ci
 npm run validate     # checks every question; must print 0 error(s)
+npm test             # optional: the unit tests CI runs
 npm run dev          # http://localhost:4321/practice/ shows your question with its badge
-git commit -am "Add question on DPO beta"
+git add -A ..        # needed for new files, e.g. a new 10-<slug>.yaml
+git commit -m "Add question on DPO beta"
 git push -u origin add-dpo-question
 ```
 
@@ -133,7 +136,7 @@ The maintainer may edit your question before merging (wording, a distractor, the
 
 ## Fixing an existing question
 
-Edit it in place, in the browser or locally, and **keep its `id`**. Explain the fix in the pull request (what was wrong, and where the course says otherwise). If you would rather not edit, use [report a problem](https://github.com/fede-bello/llm-course-notes/issues/new) and include the question id, which is shown on each card.
+Edit it in place, in the browser or locally, and **keep its `id`**. Explain the fix in the pull request (what was wrong, and where the course says otherwise). If you would rather not edit, use the "Report a problem" link under the question once you have answered it: it opens an issue with the question id filled in. From here, [report a problem](https://github.com/fede-bello/llm-course-notes/issues/new?title=Problem%20with%20question%20%3Cid%3E&body=Question%20id%20or%20set%20and%20topic%3A%0A%0AWhat%20is%20wrong%3A%0A%0A%0AWhere%20the%20course%20says%20otherwise%20%28summary%20section%20or%20slide%29%2C%20if%20it%20applies%3A%0A) and give the set and the topic shown on the card.
 
 A check fails the pull request if a published id disappears or stops being published, since progress and exam history are stored under it. To retire a question on purpose (the maintainer decides), delete it and add its id to [`site/scripts/retired-question-ids.txt`](site/scripts/retired-question-ids.txt) in the same pull request; a retired id is never reused.
 

@@ -11,8 +11,9 @@ body:
     id: set
     attributes:
       label: Set
-      description: Which session or set the question belongs to.
+      description: Which session or set the question belongs to. Replace "Choose a set" with the right one.
       options:
+        - "Choose a set"
         - "01: Language models, intro and tokenizers"
         - "02: Transformers (and perspectives on generative AI)"
         - "03: Pre-training, scaling laws, data selection and preparation"
@@ -68,8 +69,9 @@ body:
     id: answer
     attributes:
       label: Correct answer
-      description: Exactly one option is correct.
+      description: Exactly one option is correct. Replace "Choose the answer" with the right letter.
       options:
+        - "Choose the answer"
         - A
         - B
         - C

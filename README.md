@@ -46,7 +46,7 @@ Everything on the site is built from `course/` at build time; there is no databa
 - `course/sessions.yaml` lists the sessions. Each published session gets a page at `/sessions/<slug>/` built from `summaries/<slug>.md`, and a cheat sheet at `/sessions/<slug>/cheatsheet/` from `cheatsheets/<slug>.md`.
 - `course/quiz/*.yaml` holds the questions. The validator checks them (schema, ids, answers, LaTeX, no raw HTML), then each field is rendered from Markdown and KaTeX to HTML and the whole bank is written to `/data/questions.json`, which the practice and exam pages load.
 - Questions with `status: proposed` show only in development and on Vercel preview deployments, with a "Proposed" badge. Production shows only `status: published`, and exam mode never samples proposed questions.
-- Every push to `main` redeploys the site on Vercel. Every pull request gets CI (validate, unit tests, build, checks on the build, end-to-end tests) and a preview deployment.
+- Every push to `main` redeploys the site on Vercel. Every pull request gets CI (validate, published id stability, unit tests, build, checks on the build, end-to-end tests; on a first-time contributor's pull request it starts once the maintainer approves it) and a Vercel preview deployment, linked from the Vercel bot comment on the pull request (for pull requests from forks, after the maintainer authorizes the build). CI derives question counts from the files, so a pull request that adds a well-formed proposed question passes.
 
 Progress in practice and exam mode is stored in your browser (`localStorage`) and never leaves it.
 

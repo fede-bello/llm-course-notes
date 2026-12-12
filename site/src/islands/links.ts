@@ -1,8 +1,17 @@
 import type { QuestionData } from '../lib/content/types';
 
-export function reportUrl(repoUrl: string, q: Pick<QuestionData, 'id' | 'set'>): string {
+export function reportUrl(repoUrl: string, q: Pick<QuestionData, 'id' | 'set' | 'topicText'>): string {
   const title = `Problem with question ${q.id}`;
-  const body = `Question id: \`${q.id}\` (set ${q.set})\n\nWhat is wrong:\n\n`;
+  const body = [
+    `Question id: \`${q.id}\` (set ${q.set}, topic: ${q.topicText})`,
+    '',
+    'What is wrong (wrong answer, ambiguous stem, two correct options, typo, LaTeX that does not render):',
+    '',
+    '',
+    'Where the course says otherwise (summary section or slide), if it applies:',
+    '',
+    '',
+  ].join('\n');
   return `${repoUrl}/issues/new?title=${encodeURIComponent(title)}&body=${encodeURIComponent(body)}`;
 }
 

@@ -15,8 +15,7 @@ These sets mimic that format: conceptual questions with four options and one cor
 | [07](07-agents.yaml) | Agents, workflows, RAG, tool calling, harness, safety, evaluation | 40 |
 | [08](08-hw2-alien-genome.yaml) | HW2, the alien genome (setup and methods) | 44 |
 | [09](09-cross-session.yaml) | Questions that connect several sessions | 47 |
-
-Session 8 (advanced topics) is not covered yet, since its material is not published. Its questions will go in `10-<slug>.yaml`.
+| 10 | Session 8 (advanced topics): `10-<slug>.yaml` once its material is published | none yet |
 
 ## Format
 
@@ -49,9 +48,9 @@ questions:
       Summary 04, section 5 (DPO)
 ```
 
-Text is Markdown: `$...$` for math (rendered with KaTeX, so it must parse), `\$` for a literal dollar sign, backticks for code and tokens like `<eos>`. Raw HTML, images and non-http links are rejected. The explanation starts with `**<answer>.**`. New questions need a `source` and come in as `status: proposed`; they show on pull request previews with a "Proposed" badge and the reviewer publishes them at merge.
+Text is Markdown: `$...$` for math (rendered with KaTeX, so it must parse), `\$` for a literal dollar sign, backticks for code and tokens like `<eos>`. Raw HTML, images and non-http links are rejected. The explanation starts with `**<answer>.**`. New questions come in as `status: proposed` and need a `source`, shown under the explanation together with `author` ("Contributed by ..."). Most existing questions have no `source` field and name the summary section inside the explanation instead. Proposed questions show on the Vercel preview of a pull request (linked from the Vercel bot comment) with a "Proposed" badge, never on the live site, and the reviewer publishes them at merge.
 
-Run `cd site && npm ci && npm run validate` to check every file; errors point to `file:line [id]`. See [CONTRIBUTING.md](../../CONTRIBUTING.md) for the full contribution flow.
+Run `cd site && npm ci && npm run validate` to check every file; errors point to `file:line [id]`. CI runs the same validator plus the unit tests, the build and the end-to-end tests on every pull request. See [CONTRIBUTING.md](../../CONTRIBUTING.md) for the full contribution flow.
 
 ## How these were made and checked
 
