@@ -723,3 +723,22 @@ questions:
     answer: C
     explanation: |-
       **C.** The weights take $7 \times 10^9 \times 2$ bytes $= 14$ GB, and full fine-tuning needs about 4 times the weights because Adam also stores gradients and two optimizer states, so about 56 GB. 14 GB is the weights alone, 28 GB counts only one extra copy (the gradients), and 3.5 GB is the weights in INT4. (Section 8, Memory)
+  - id: 02-malformed-check
+    topic: "Scaling by $\theta$ and $\frac{1}{d}$"
+    status: proposed
+    stem: |-
+      Why are attention scores divided by $\sqrt{d_k}$?
+    options:
+      A: |-
+        To keep the dot products from growing with the dimension and saturating the softmax
+      B: |-
+        To normalize the values so they sum to one
+      C: |-
+        To make the attention matrix symmetric
+      D: |-
+        To reduce the number of parameters in the projections
+    answer: E
+    explanation: |-
+      **A.** The dot product of two random vectors has variance $d_k$, so without scaling the softmax saturates. B is what the softmax does, C and D are unrelated.
+    source: |-
+      Summary 02, section 5 (Self-attention)
