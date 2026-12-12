@@ -723,3 +723,24 @@ questions:
     answer: C
     explanation: |-
       **C.** The weights take $7 \times 10^9 \times 2$ bytes $= 14$ GB, and full fine-tuning needs about 4 times the weights because Adam also stores gradients and two optimizer states, so about 56 GB. 14 GB is the weights alone, 28 GB counts only one extra copy (the gradients), and 3.5 GB is the weights in INT4. (Section 8, Memory)
+  - id: 02-causal-mask-at-training
+    topic: |-
+      Why the causal mask matters in training
+    status: proposed
+    author: fede-bello
+    stem: |-
+      During training of a decoder-only Transformer, why is the causal mask applied to the attention scores $QK^\top / \sqrt{d_k}$?
+    options:
+      A: |-
+        It lowers the cost of attention from $O(n^2)$ to $O(n)$ in the sequence length
+      B: |-
+        It lets every position be trained in parallel without seeing the tokens it must predict
+      C: |-
+        It keeps the softmax numerically stable when the scores become very large
+      D: |-
+        It replaces the positional embeddings by encoding the order of the tokens
+    answer: B
+    explanation: |-
+      **B.** Setting the scores above the diagonal to $-\infty$ means position $t$ only attends to $x_{\le t}$, so one forward pass gives a next-token loss at every position without leaking the target. The full $n \times n$ score matrix is still computed, so the cost stays quadratic (A). Stability comes from the $\sqrt{d_k}$ scaling and the max trick, not the mask (C). The mask breaks permutation symmetry only partly and does not replace positional information (D).
+    source: |-
+      Summary 02, section 5 (Self-attention)
