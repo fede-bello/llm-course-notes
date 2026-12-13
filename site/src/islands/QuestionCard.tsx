@@ -1,9 +1,9 @@
 import type { Ref } from 'preact';
 import { useId, useState } from 'preact/hooks';
-import type { Letter, QuestionData } from '../lib/content/types';
+import type { Letter, QuestionData, RefLink } from '../lib/content/types';
 import { type QuestionStatus, statusOf } from '../lib/quiz/filters';
 import type { ProgressEntry } from '../lib/quiz/storage';
-import { IconCheck, IconEye, IconX } from './icons';
+import { IconCheck, IconExternal, IconEye, IconX } from './icons';
 
 type Mode =
   | {
@@ -54,6 +54,35 @@ function StatusBadge({ status }: { status: QuestionStatus | 'blank' }) {
     );
   if (status === 'blank') return <span class="badge badge--neutral q-card__status">Blank</span>;
   return null;
+}
+
+function Refs({ refs }: { refs: RefLink[] }) {
+  const lastUnlinked = refs.findLastIndex((r) => !r.href);
+  return (
+    <div class="q-explanation__refs">
+      Go deeper:{' '}
+      <ul role="list">
+        {refs.map((r, i) => (
+          <li key={i}>
+            {r.href ? (
+              <a href={r.href} target="_blank" rel="noopener">
+                {r.text.slice(0, r.text.lastIndexOf(' ') + 1)}
+                {/* The icon never wraps away from the last word. */}
+                <span class="q-explanation__refs-end">
+                  {r.text.slice(r.text.lastIndexOf(' ') + 1)}
+                  <IconExternal />
+                </span>
+                <span class="sr-only"> (opens in a new tab)</span>
+              </a>
+            ) : (
+              r.text
+            )}
+            {i === lastUnlinked && ' (not published online)'}
+          </li>
+        ))}
+      </ul>
+    </div>
+  );
 }
 
 export function QuestionCard({ q, label, reportHref, mode, as = 'li', headingLevel = 2, headingRef }: Props) {
@@ -169,6 +198,7 @@ export function QuestionCard({ q, label, reportHref, mode, as = 'li', headingLev
         <div class="q-explanation">
           <p class="q-explanation__label">Explanation</p>
           <div class="q-explanation__body" dangerouslySetInnerHTML={html(q.explanationHtml)} />
+          {q.refs && q.refs.length > 0 && <Refs refs={q.refs} />}
           {(q.sourceHtml || q.author) && (
             <p class="q-explanation__source">
               {q.sourceHtml && (

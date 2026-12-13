@@ -4,6 +4,14 @@
 .q-explanation__body > p { margin: 0; }
 .q-card__stem > p + p,
 .q-explanation__body > p + p { margin-top: var(--space-3); }
+/* Links under the explanation: official material first, then our summary */
+.q-explanation__refs { margin-top: var(--space-3); font: 500 var(--step--1)/1.7 var(--font-ui); color: var(--muted); overflow-wrap: anywhere; }
+.q-explanation__refs ul, .q-explanation__refs li { display: inline; margin: 0; padding: 0; }
+.q-explanation__refs li:not(:last-child)::after { content: " · "; }
+.q-explanation__refs a { font-weight: 600; }
+.q-explanation__refs-end { white-space: nowrap; }
+.q-explanation__refs .icon { display: inline-block; width: 0.75em; height: 0.75em; margin-left: 0.25em; opacity: 0.7; vertical-align: baseline; }
+.q-explanation__refs + .q-explanation__source { margin-top: var(--space-1) !important; line-height: 1.7; }
 .q-card__topic p { display: inline; margin: 0; }
 .q-option input:disabled { cursor: default; }
 

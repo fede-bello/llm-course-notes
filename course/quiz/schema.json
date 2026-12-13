@@ -86,6 +86,50 @@
           },
           "source": {
             "type": "string"
+          },
+          "refs": {
+            "minItems": 1,
+            "maxItems": 4,
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "material": {
+                  "type": "string",
+                  "enum": [
+                    "01-slides",
+                    "02-perspectives",
+                    "02-slides",
+                    "02-notes",
+                    "02-notebook",
+                    "03-slides-1",
+                    "03-slides-2",
+                    "04-slides",
+                    "04-notes",
+                    "04-notebook",
+                    "05-slides",
+                    "06-slides",
+                    "06-notes",
+                    "06-notebook",
+                    "07-slides",
+                    "08-statement"
+                  ]
+                },
+                "pages": {
+                  "type": "string"
+                },
+                "anchor": {
+                  "type": "string"
+                },
+                "label": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "material"
+              ],
+              "additionalProperties": false
+            }
           }
         },
         "required": [
@@ -95,7 +139,9 @@
           "stem",
           "options",
           "answer",
-          "explanation"
+          "explanation",
+          "source",
+          "refs"
         ],
         "additionalProperties": false
       }

@@ -1,5 +1,14 @@
 # One entry per session. `slug` is the page URL and must match the summary and cheat sheet file names.
-# Materials are links to the official course site, never copies.
+# Materials are links to the official course site, never copies. Each one has:
+#   id     never renamed: quiz questions point to it in `refs`
+#   label  the text of the link on the session page
+#   url    null while the course site does not have it; questions then show it as plain text
+#   file   only when url is null: its file name in a local copy of the materials (npm run check-refs)
+#   cite   how a question points into it; without it, questions cannot cite the material
+#            pages: PDF page ("22" or "40-42")   slide: id of a slide in an HTML deck
+#            section: id of a heading in HTML notes   label: no links inside it, only a section name
+#   name   with cite: the short name shown under an explanation
+# After adding or removing a citable material, run `npm run schema` in site/. Homework statements are in homework.yaml.
 - slug: 01-language-models-and-tokenizers
   number: 1
   date: 2026-10-01
@@ -10,8 +19,8 @@
   cheatsheet: cheatsheets/01-language-models-and-tokenizers.md
   quizSet: "01"
   materials:
-    - { kind: slides, label: Slides (PDF), url: "https://nathanael-fijalkow.github.io/LLM-Course/david/lecture01.pdf" }
-    - { kind: post, label: "Optional reading: NLP before LLMs (Hugging Face Space)", url: "https://huggingface.co/spaces/dlouapre/nlp-before-llms" }
+    - { id: 01-slides, kind: slides, label: Slides (PDF), url: "https://nathanael-fijalkow.github.io/LLM-Course/david/lecture01.pdf", cite: pages, name: "Lecture 1 slides" }
+    - { id: 01-post, kind: post, label: "Optional reading: NLP before LLMs (Hugging Face Space)", url: "https://huggingface.co/spaces/dlouapre/nlp-before-llms" }
   materialsNote: null
 - slug: 02-transformers
   number: 2
@@ -23,10 +32,10 @@
   cheatsheet: cheatsheets/02-transformers.md
   quizSet: "02"
   materials:
-    - { kind: slides, label: "Slides: perspectives on generative AI", url: "https://nathanael-fijalkow.github.io/LLM-Course/slides/00_perspectives.html" }
-    - { kind: slides, label: "Slides: Transformers 101", url: "https://nathanael-fijalkow.github.io/LLM-Course/slides/01_transformers_101.html" }
-    - { kind: notes, label: Lecture notes, url: "https://nathanael-fijalkow.github.io/LLM-Course/notes/01_transformers_101.html" }
-    - { kind: notebook, label: Notebook, url: "https://nathanael-fijalkow.github.io/LLM-Course/notebooks/01_transformers_101.ipynb" }
+    - { id: 02-perspectives, kind: slides, label: "Slides: perspectives on generative AI", url: "https://nathanael-fijalkow.github.io/LLM-Course/slides/00_perspectives.html", cite: slide, name: "Lecture 2 slides, perspectives" }
+    - { id: 02-slides, kind: slides, label: "Slides: Transformers 101", url: "https://nathanael-fijalkow.github.io/LLM-Course/slides/01_transformers_101.html", cite: slide, name: "Lecture 2 slides" }
+    - { id: 02-notes, kind: notes, label: Lecture notes, url: "https://nathanael-fijalkow.github.io/LLM-Course/notes/01_transformers_101.html", cite: section, name: "Lecture 2 notes" }
+    - { id: 02-notebook, kind: notebook, label: Notebook, url: "https://nathanael-fijalkow.github.io/LLM-Course/notebooks/01_transformers_101.ipynb", cite: label, name: "Lecture 2 notebook" }
   materialsNote: null
 - slug: 03-pretraining-and-scaling-laws
   number: 3
@@ -38,8 +47,8 @@
   cheatsheet: cheatsheets/03-pretraining-and-scaling-laws.md
   quizSet: "03"
   materials:
-    - { kind: slides, label: "Slides, part 1 (PDF)", url: "https://nathanael-fijalkow.github.io/LLM-Course/david/lecture03_part1.pdf" }
-    - { kind: slides, label: "Slides, part 2 (PDF)", url: "https://nathanael-fijalkow.github.io/LLM-Course/david/lecture03_part2.pdf" }
+    - { id: 03-slides-1, kind: slides, label: "Slides, part 1 (PDF)", url: "https://nathanael-fijalkow.github.io/LLM-Course/david/lecture03_part1.pdf", cite: pages, name: "Lecture 3 slides, part 1" }
+    - { id: 03-slides-2, kind: slides, label: "Slides, part 2 (PDF)", url: "https://nathanael-fijalkow.github.io/LLM-Course/david/lecture03_part2.pdf", cite: pages, name: "Lecture 3 slides, part 2" }
   materialsNote: null
 - slug: 04-post-training-and-alignment
   number: 4
@@ -51,10 +60,10 @@
   cheatsheet: cheatsheets/04-post-training-and-alignment.md
   quizSet: "04"
   materials:
-    - { kind: slides, label: Slides, url: "https://nathanael-fijalkow.github.io/LLM-Course/slides/05_post_training.html" }
-    - { kind: notes, label: Lecture notes, url: "https://nathanael-fijalkow.github.io/LLM-Course/notes/05_post_training.html" }
-    - { kind: notebook, label: Notebook, url: "https://nathanael-fijalkow.github.io/LLM-Course/notebooks/05_post_training.ipynb" }
-    - { kind: recording, label: Recording (linked from the course site), url: "https://nathanael-fijalkow.github.io/LLM-Course/#sessions" }
+    - { id: 04-slides, kind: slides, label: Slides, url: "https://nathanael-fijalkow.github.io/LLM-Course/slides/05_post_training.html", cite: slide, name: "Lecture 4 slides" }
+    - { id: 04-notes, kind: notes, label: Lecture notes, url: "https://nathanael-fijalkow.github.io/LLM-Course/notes/05_post_training.html", cite: section, name: "Lecture 4 notes" }
+    - { id: 04-notebook, kind: notebook, label: Notebook, url: "https://nathanael-fijalkow.github.io/LLM-Course/notebooks/05_post_training.ipynb", cite: label, name: "Lecture 4 notebook" }
+    - { id: 04-recording, kind: recording, label: Recording (linked from the course site), url: "https://nathanael-fijalkow.github.io/LLM-Course/#sessions" }
   materialsNote: null
 - slug: 05-inference
   number: 5
@@ -66,7 +75,7 @@
   cheatsheet: cheatsheets/05-inference.md
   quizSet: "05"
   materials:
-    - { kind: slides, label: Slides (PDF), url: "https://nathanael-fijalkow.github.io/LLM-Course/david/lecture05_inference.pdf" }
+    - { id: 05-slides, kind: slides, label: Slides (PDF), url: "https://nathanael-fijalkow.github.io/LLM-Course/david/lecture05_inference.pdf", cite: pages, name: "Lecture 5 slides" }
   materialsNote: null
 - slug: 06-advanced-architectures
   number: 6
@@ -78,9 +87,9 @@
   cheatsheet: cheatsheets/06-advanced-architectures.md
   quizSet: "06"
   materials:
-    - { kind: slides, label: Slides, url: "https://nathanael-fijalkow.github.io/LLM-Course/slides/02_advanced_architectures.html" }
-    - { kind: notes, label: Lecture notes, url: "https://nathanael-fijalkow.github.io/LLM-Course/notes/02_advanced_architectures.html" }
-    - { kind: notebook, label: Notebook, url: "https://nathanael-fijalkow.github.io/LLM-Course/notebooks/02_advanced_architectures.ipynb" }
+    - { id: 06-slides, kind: slides, label: Slides, url: "https://nathanael-fijalkow.github.io/LLM-Course/slides/02_advanced_architectures.html", cite: slide, name: "Lecture 6 slides" }
+    - { id: 06-notes, kind: notes, label: Lecture notes, url: "https://nathanael-fijalkow.github.io/LLM-Course/notes/02_advanced_architectures.html", cite: section, name: "Lecture 6 notes" }
+    - { id: 06-notebook, kind: notebook, label: Notebook, url: "https://nathanael-fijalkow.github.io/LLM-Course/notebooks/02_advanced_architectures.ipynb", cite: label, name: "Lecture 6 notebook" }
   materialsNote: null
 - slug: 07-agents
   number: 7
@@ -91,7 +100,8 @@
   summary: summaries/07-agents.md
   cheatsheet: cheatsheets/07-agents.md
   quizSet: "07"
-  materials: []
+  materials:
+    - { id: 07-slides, kind: slides, label: Slides (PDF), url: null, file: lecture07_agents.pdf, cite: pages, name: "Lecture 7 slides" }
   materialsNote: Slides not published yet
 - slug: 08-advanced-topics
   number: 8

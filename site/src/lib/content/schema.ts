@@ -17,6 +17,26 @@ export const letterSchema = z.enum(['A', 'B', 'C', 'D'], {
   error: (issue) => `answer ${JSON.stringify(issue.input)} is not one of A, B, C, D`,
 });
 
+export const REFS_MAX = 4;
+
+const quoted = (key: string, example: string) =>
+  z.string({
+    error: (issue) =>
+      issue.input === undefined ? undefined : `${key} must be a quoted string like ${example}, not ${JSON.stringify(issue.input)}`,
+  });
+
+const refExample = '- { material: 01-slides, pages: "22" }';
+
+/** Which of pages, anchor and label a ref needs depends on its material: see checkRef in refs.ts. */
+export const refSchema = z.strictObject({
+  material: z.string({ error: (issue) => (issue.input === undefined ? undefined : 'material must be an id like 01-slides') }),
+  pages: quoted('pages', '"22" or "40-42"').optional(),
+  anchor: quoted('anchor', '"the-dpo-loss"').optional(),
+  label: quoted('label', '"The DPO loss"').optional(),
+}, { error: (issue) => (issue.code === 'invalid_type' ? `each ref must look like ${refExample}` : undefined) });
+
+const refsMessage = `refs must have 1 to ${REFS_MAX} items`;
+
 export const questionSchema = z
   .object({
     id: z.string(),
@@ -30,7 +50,10 @@ export const questionSchema = z
     ),
     answer: letterSchema,
     explanation: text,
-    source: text.optional(),
+    source: text,
+    refs: z
+      .array(refSchema, { error: (issue) => (issue.input === undefined ? undefined : `refs must be a list, with each line like ${refExample}`) })
+      .min(1, refsMessage).max(REFS_MAX, refsMessage),
   })
   .strict();
 
@@ -48,14 +71,23 @@ export const quizHeaderSchema = quizFileSchema.extend({ questions: z.array(z.unk
 
 export type QuestionSource = z.infer<typeof questionSchema>;
 export type QuizFile = z.infer<typeof quizFileSchema>;
+export type RefSource = z.infer<typeof refSchema>;
 
 export const materialSchema = z
   .object({
-    kind: z.enum(['slides', 'notes', 'notebook', 'recording', 'post', 'page']),
+    id: z.string().regex(ID_PATTERN),
+    kind: z.enum(['slides', 'notes', 'notebook', 'statement', 'recording', 'post', 'page']),
     label: z.string().min(1),
-    url: z.url({ protocol: /^https?$/ }),
+    url: z.url({ protocol: /^https?$/ }).nullable(),
+    file: z.string().min(1).optional(),
+    cite: z.enum(['pages', 'slide', 'section', 'label']).optional(),
+    name: z.string().min(1).optional(),
   })
-  .strict();
+  .strict()
+  .refine((m) => (m.cite === undefined) === (m.name === undefined), { message: 'cite and name go together: set both, or neither' });
+
+export const homeworkFileSchema = z.array(materialSchema);
+export type Material = z.infer<typeof materialSchema>;
 
 export const sessionSchema = z
   .object({
@@ -76,7 +108,9 @@ export const sessionSchema = z
 export const sessionsFileSchema = z.array(sessionSchema);
 export type SessionSource = z.infer<typeof sessionSchema>;
 
-/** JSON Schema written to course/quiz/schema.json for editor completion. */
-export function quizJsonSchema(): object {
-  return z.toJSONSchema(quizFileSchema, { target: 'draft-2020-12', io: 'input' });
+/** JSON Schema written to course/quiz/schema.json for editor completion, with the ids a ref may use. */
+export function quizJsonSchema(citableIds: string[]): object {
+  const ref = refSchema.extend({ material: z.enum(citableIds) });
+  const question = questionSchema.extend({ refs: z.array(ref).min(1).max(REFS_MAX) });
+  return z.toJSONSchema(quizFileSchema.extend({ questions: z.array(question) }), { target: 'draft-2020-12', io: 'input' });
 }

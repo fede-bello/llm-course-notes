@@ -22,7 +22,11 @@ questions:
         With the true length, aligned chunks take few distinct values, while wrong lengths straddle codon boundaries and give many more.
     answer: D
     explanation: |-
-      **D.** If you cut lines at multiples of the true $L$, every chunk is a real codon, and there are at most a tenth of the $5^L$ possible strings. With a wrong length the chunks straddle codon boundaries, combining pieces of different codons, so many more distinct strings show up. Nothing in the statement says codons are equally frequent (C) or never repeat (B, they repeat constantly). (Statement, Part 1)
+      **D.** If you cut lines at multiples of the true $L$, every chunk is a real codon, so you see at most a tenth of the $5^L$ possible strings. With a wrong length, chunks straddle codon boundaries and combine pieces of different codons, so many more distinct strings show up. Having few codons says nothing about how often each one is used, so equal frequencies (C) or balanced letters (A) do not follow. B goes the wrong way, since a small set of codons makes repetitions more likely.
+    source: |-
+      HW2 statement, Part 1
+    refs:
+      - { material: 08-statement, label: "Part 1, Reading the genome" }
   - id: 08-a-tempting-but-wrong-criterion
     topic: |-
       A tempting but wrong criterion
@@ -40,7 +44,11 @@ questions:
         It fails only when the corpus is too small to contain every codon of the genome at least once.
     answer: A
     explanation: |-
-      **A.** At a multiple $2L$ the chunks are pairs of codons, so their share of $5^{2L}$ is about the square of the share at $L$, and once $5^\ell$ exceeds the number of chunks in the corpus any $\ell$ looks sparse, so the argmin drifts to long candidates instead of $L$. A criterion has to account for this instead of just minimizing the ratio. At $\ell = 1$ the ratio is 1, the largest possible value, so C is backwards. (Statement, Part 1 and the docstring of `find_codon_length`)
+      **A.** At length $2L$ the chunks are pairs of codons. If a fraction $r$ of the strings of length $L$ are codons, at most a fraction $r^2$ of the strings of length $2L$ can appear, so the ratio is smaller there than at $L$. Also, once $5^\ell$ exceeds the number of chunks in the corpus, any $\ell$ looks sparse. So the minimum drifts to long candidates, and a larger corpus does not remove the $r^2$ effect (D). At $\ell = 1$ the ratio is 1 when all five letters are used, the largest possible value, so C is backwards.
+    source: |-
+      HW2 statement, Part 1
+    refs:
+      - { material: 08-statement, label: "Part 1, Reading the genome" }
   - id: 08-bpe-on-the-genome
     topic: |-
       BPE on the genome
@@ -58,13 +66,19 @@ questions:
         BPE cannot give a single token to a string that appears in many different contexts.
     answer: B
     explanation: |-
-      **B.** BPE counts adjacent pairs and merges the most frequent one, with no notion of where words end. In text, real tokenizers pre-split on spaces and punctuation so that merges like "a c" never form, but the genome has no separator to split on. BPE can start from any base set (A) and merges build on merges to make long tokens (C is false). (Session 1, §5.3 and §5.4; statement, Part 1)
+      **B.** BPE counts adjacent pairs and merges the most frequent one, with no notion of where words end. In ordinary text, tokenizers first split on spaces and punctuation so that a merge like "a c" in "a cat, a car" never forms, but the genome has no separator to split on. A pair made of the end of one codon and the start of the next can therefore be merged, and later merges build on it. BPE can start from any base set, five letters included (A), and merging already merged tokens gives tokens longer than two letters (C).
+    source: |-
+      HW2 statement, Part 1; Summary 01, section 5.3 (Byte pair encoding); Summary 01, section 5.4 (Some technicalities)
+    refs:
+      - { material: 08-statement, label: "Part 1, Questions to think about" }
+      - { material: 01-slides, pages: "70" }
+      - { material: 01-slides, pages: "72" }
   - id: 08-bpe-versus-unigram
     topic: |-
       BPE versus Unigram
     status: published
     stem: |-
-      How do the two tokenizer algorithms mentioned in Part 1 build their vocabulary?
+      How do BPE and Unigram build their vocabulary?
     options:
       A: |-
         BPE adds merges of the most frequent pair, while Unigram prunes a large candidate set by likelihood.
@@ -76,7 +90,13 @@ questions:
         BPE merges the pair with the highest score $\mathrm{freq}(ab)/(\mathrm{freq}(a)\,\mathrm{freq}(b))$, while Unigram merges the most frequent pair.
     answer: A
     explanation: |-
-      **A.** BPE grows the vocabulary bottom-up by merges, Unigram goes top-down by pruning a big candidate set under a probabilistic model of segmentations. B swaps the two. D describes WordPiece, not BPE. Because they build vocabularies so differently, they need not fail on the genome in the same way, which is the point of the question in Part 1. (Statement, Part 1)
+      **A.** BPE grows its vocabulary from the bottom up: it starts from single symbols and repeatedly adds the merge of the most frequent adjacent pair. Unigram goes from the top down: it starts from many candidate substrings, fits a probability to each, and removes those whose loss hurts the likelihood of the corpus least. B swaps the two, and C misses that Unigram does not merge at all. The score in D, which divides by the frequencies of the parts, is the one of WordPiece.
+    source: |-
+      HW2 statement, Part 1; Summary 01, section 5.5 (Language imbalance and other effects)
+    refs:
+      - { material: 08-statement, label: "Part 1, Questions to think about" }
+      - { material: 01-slides, pages: "70" }
+      - { material: 01-slides, pages: "74" }
   - id: 08-why-sorted-vocabulary-ids
     topic: |-
       Why sorted vocabulary ids
@@ -94,7 +114,13 @@ questions:
         The cross-entropy needs the target ids to be sorted to compute the loss correctly.
     answer: B
     explanation: |-
-      **B.** The embedding and unembedding are tables indexed by token id. If your id for a codon differed from the grader's, every row would be read as the wrong codon and the checkpoint would be meaningless. Nothing says synonyms are alphabetically adjacent (A), and the loss does not care about the order of ids (D). (Statement, Part 1 and "Checkpoints")
+      **B.** The embedding and unembedding are tables indexed by token id, and nothing in the weights says which codon a row stands for. The grader encodes its own test sequences with the sorted order, so if your ids differed, every row would be read as the wrong codon and a good checkpoint would look useless. Alphabetical order reflects spelling, not meaning, so it guarantees nothing about synonyms (A). For training, ids are arbitrary names: any fixed order would work equally well (C), and the loss only needs the index of the right class (D).
+    source: |-
+      HW2 statement, Part 1; HW2 statement, What you produce and how it is graded
+    refs:
+      - { material: 08-statement, label: "Part 1, Reading the genome" }
+      - { material: 08-statement, label: "What you produce and how it is graded, Checkpoints" }
+      - { material: 02-slides, anchor: "example", label: "Example (the embedding matrix)" }
   - id: 08-rmsnorm-versus-layernorm
     topic: |-
       RMSNorm versus LayerNorm
@@ -112,7 +138,13 @@ questions:
         normalizes each feature across the batch rather than each token across its features.
     answer: C
     explanation: |-
-      **C.** RMSNorm computes $y = x/\sqrt{\mathrm{mean}(x^2) + \epsilon} \odot g$ over the last dimension: rescaling only, no centering and no bias, so $d$ parameters per norm instead of $2d$. D describes BatchNorm, and the homework keeps $\epsilon = 10^{-5}$ (B). (Session 2, §6; statement, Part 2)
+      **C.** RMSNorm computes $y = x/\sqrt{\mathrm{mean}(x^2) + \epsilon} \odot g$ over the features of each token. It only rescales: there is no centering and no bias, so it has $d$ parameters instead of the $2d$ of LayerNorm. This works as well in practice because the rescaling is what keeps activations from drifting as they cross many blocks. A describes the opposite (centering without rescaling), B drops the $\epsilon$ that avoids a division by zero, and D describes BatchNorm.
+    source: |-
+      HW2 statement, Part 2; Summary 02, section 6 (Blocks)
+    refs:
+      - { material: 08-statement, label: "Part 2, The transformer model" }
+      - { material: 02-slides, anchor: "rmsnorm", label: "RMSNorm" }
+      - { material: 06-slides, anchor: "layernorm-and-rmsnorm", label: "LayerNorm and RMSNorm" }
   - id: 08-rmsnorm-by-hand
     topic: |-
       RMSNorm by hand
@@ -130,7 +162,12 @@ questions:
         $(1.5, -2, 0, 0)$
     answer: B
     explanation: |-
-      **B.** $\mathrm{mean}(x^2) = (9 + 16 + 0 + 0)/4 = 6.25$, whose square root is 2.5, and $x/2.5 = (1.2, -1.6, 0, 0)$. A divides by the L2 norm 5 (that forgets the $1/d$ inside the mean), C divides by the largest entry and D by $\sqrt{d} = 2$. (Session 2, §6; statement, Part 2)
+      **B.** $\mathrm{mean}(x^2) = (9 + 16 + 0 + 0)/4 = 6.25$, whose square root is 2.5, and $x/2.5 = (1.2, -1.6, 0, 0)$. A divides by the L2 norm 5, which forgets the $1/d$ inside the mean, C divides by the largest absolute entry and D by $\sqrt{d} = 2$. A quick check is that the output must have a mean square of 1: here $(1.44 + 2.56)/4 = 1$.
+    source: |-
+      HW2 statement, Part 2; Summary 02, section 6 (Blocks)
+    refs:
+      - { material: 08-statement, label: "Part 2, The transformer model" }
+      - { material: 02-slides, anchor: "rmsnorm", label: "RMSNorm" }
   - id: 08-heads-and-rope-pairs
     topic: |-
       Heads and RoPE pairs
@@ -148,7 +185,13 @@ questions:
         2 pairs, channels 2, 6, 10 and 14
     answer: C
     explanation: |-
-      **C.** $d_h = d/n_{\text{heads}} = 4$, head $j$ uses channels $j d_h$ to $(j+1)d_h - 1$, so head 2 uses 8 to 11, and RoPE pairs the channels of a head as $(x_{2m}, x_{2m+1})$ for $m = 0, \ldots, d_h/2 - 1$, which gives 2 pairs. D interleaves heads, which is not the convention of the statement, and B and A count pairs over the full width. (Statement, Part 2)
+      **C.** Each head has dimension $d_h = d/n_{\text{heads}} = 4$, and head $j$ uses the contiguous channels $j d_h$ to $(j+1)d_h - 1$, so head 2 uses 8 to 11. RoPE acts inside a head and rotates channels two by two, $(x_{2m}, x_{2m+1})$, so 4 channels give 2 pairs. A counts channels instead of pairs, and B counts the pairs of the full width $d = 16$. D interleaves the heads, which would be a valid split in itself, but weights trained with one convention do not work with the other.
+    source: |-
+      HW2 statement, Part 2
+    refs:
+      - { material: 08-statement, label: "Part 2, The transformer model" }
+      - { material: 08-statement, label: "Part 5, The focused model, and grokking" }
+      - { material: 06-slides, anchor: "rope-the-rotation", label: "RoPE: the rotation" }
   - id: 08-why-rope-is-relative
     topic: |-
       Why RoPE is relative
@@ -166,7 +209,12 @@ questions:
         RoPE adds to each embedding a position vector that grows linearly with the position.
     answer: C
     explanation: |-
-      **C.** Each pair is rotated by an angle proportional to the position, and $R_i^\top R_j = R_{j-i}$, so the score is a function of $j - i$. RoPE is not additive (D) and does not touch the values (A). The $\sqrt{d_h}$ scaling has nothing to do with positions (B). (Session 6, RoPE)
+      **C.** The query at position $i$ is rotated by angles proportional to $i$ and the key at $j$ by angles proportional to $j$. A dot product only sees the difference between the two rotations, since $R_i^\top R_j = R_{j-i}$, so the score is a function of $j - i$: shifting both positions by the same amount changes nothing. RoPE does not touch the values (A) and adds no vector to the embeddings (D). The $\sqrt{d_h}$ is the same constant for all positions, so it cannot remove a dependence on them (B).
+    source: |-
+      Summary 06, section 5 (RoPE)
+    refs:
+      - { material: 06-slides, anchor: "rope-the-key-property", label: "RoPE: the key property" }
+      - { material: 08-statement, label: "Part 2, The transformer model" }
   - id: 08-the-fastest-pair
     topic: |-
       The fastest pair
@@ -184,7 +232,13 @@ questions:
         The last pair, by $b$ radians per position
     answer: A
     explanation: |-
-      **A.** $\theta_0 = b^0 = 1$, so pair 0 turns by $t$ radians at position $t$, a period of about 6 positions. The angles then decrease geometrically with $m$, so the last pair is the slowest, at nearly $1/b$ radians per position. (Statement, Part 2; Session 6, RoPE)
+      **A.** $\theta_0 = b^0 = 1$, so pair 0 turns by $t$ radians at position $t$, which is a full turn about every $2\pi \approx 6.3$ positions. The exponent $-2m/d_h$ then makes the angles decrease geometrically with $m$, so the last pair is the slowest (close to $1/b$ radians per position when the head is large), not the fastest as in B and D. C mixes up the angle and the period: $2\pi$ appears in the period $2\pi/\theta_m$, not in $\theta_m$. Fast pairs tell neighbouring positions apart and slow ones encode long distances.
+    source: |-
+      HW2 statement, Part 2; Summary 06, section 5 (RoPE)
+    refs:
+      - { material: 08-statement, label: "Part 2, The transformer model" }
+      - { material: 06-slides, anchor: "rope-the-rotation", label: "RoPE: the rotation" }
+      - { material: 06-slides, anchor: "long-contexts-and-the-rope-base", label: "Long contexts and the RoPE base" }
   - id: 08-why-not-rotate-the-values
     topic: |-
       Why not rotate the values
@@ -202,7 +256,12 @@ questions:
         The attention weights of a row would no longer sum to one, so outputs would change scale.
     answer: B
     explanation: |-
-      **B.** Positions should only decide who attends to whom, which is the role of the scores. Rotating values would make the weighted sum mix vectors rotated by different absolute angles, so the output would depend on absolute position. The weights are computed before the values are used, so D and A are unaffected, and C ignores that a sum of differently rotated vectors is not a rotated sum. (Session 6, RoPE, interview "implementing RoPE")
+      **B.** Positions should only decide who attends to whom, which is the role of the scores. If values were rotated too, the output would be $\sum_j a_{ij} R_j v_j$, a mix of vectors each turned by its own absolute angle, so moving the same content to other positions would change the output, and later layers would have to undo it. C is tempting because each rotation preserves the norm of one vector, but a sum of differently rotated vectors is not a rotation of the original sum. The mask and the weights are computed from queries and keys before the values are used, so A and D are unaffected.
+    source: |-
+      Summary 06, section 5 (RoPE)
+    refs:
+      - { material: 06-notes, anchor: "interview-implementing-rope", label: "Interview: implementing RoPE" }
+      - { material: 06-slides, anchor: "rope-the-rotation", label: "RoPE: the rotation" }
   - id: 08-reading-the-window-rule
     topic: |-
       Reading the window rule
@@ -220,13 +279,17 @@ questions:
         3 and 4
     answer: B
     explanation: |-
-      **B.** The rule is $i - w < j \le i$, so $2 < j \le 5$: the position itself and the $w - 1 = 2$ previous ones. C includes one position too many (it uses $\le$ on both sides), A looks at the future, which the causal mask forbids, and D forgets the position itself. (Statement, Part 2)
+      **B.** The rule is $i - w < j \le i$, so $2 < j \le 5$: the position itself and the $w - 1 = 2$ previous ones. C includes one position too many (it uses $\le$ on both sides). A looks at the future, which the causal mask forbids, and D forgets that the position itself takes one slot of the window.
+    source: |-
+      HW2 statement, Part 2
+    refs:
+      - { material: 08-statement, label: "Part 2, The transformer model" }
   - id: 08-how-far-back-can-a-model-see
     topic: |-
       How far back can a model see
     status: published
     stem: |-
-      A model has $n_{\text{layers}} = 4$ and the same attention window $w = 3$ in every layer. At most how many previous positions can the output at position $i$ depend on?
+      A model has $n_{\text{layers}} = 4$ and the same attention window $w = 3$ in every layer (the window counts the position itself). At most how many previous positions can the output at position $i$ depend on?
     options:
       A: |-
         3
@@ -238,7 +301,11 @@ questions:
         12
     answer: C
     explanation: |-
-      **C.** Each layer lets a position read $w - 1 = 2$ positions back, and the next layer can read positions that have themselves already read further back, so the reach adds up to $n_{\text{layers}}(w - 1) = 8$. B is the reach of a single layer, and D multiplies by $w$ instead of $w - 1$. This is why cutting the attention of a deep model to $w$ does not limit it to exactly $w$ codons. (Statement, Part 2, questions to think about)
+      **C.** Each layer lets a position read $w - 1 = 2$ positions back, and the positions it reads have themselves already read further back in the layer below. The reach adds up to $n_{\text{layers}}(w - 1) = 8$. B is the reach of a single layer, A counts the window itself including the current position, and D multiplies by $w$ instead of $w - 1$. A consequence is that cutting the attention of a deep model to $w$ does not limit its output to exactly $w$ codons.
+    source: |-
+      HW2 statement, Part 2
+    refs:
+      - { material: 08-statement, label: "Part 2, Questions to think about" }
   - id: 08-masking-before-the-softmax
     topic: |-
       Masking before the softmax
@@ -256,7 +323,12 @@ questions:
         Their exponentials become 0 and the softmax renormalizes over allowed positions only.
     answer: D
     explanation: |-
-      **D.** After a $-\infty$ score the softmax gives weight exactly 0 to that key and the remaining weights are renormalized. Zeroing after the softmax leaves rows that do not sum to one, and the normalizer still contains the scores of forbidden positions, so information from them would leak in. No speed-up comes from it (A). (Session 2, §5, lab "a single attention head")
+      **D.** Since $e^{-\infty} = 0$, a forbidden key gets weight exactly 0 and also disappears from the denominator, so the weights of the allowed positions sum to one. Zeroing after the softmax leaves rows that sum to less than one, by an amount that depends on the scores of the forbidden positions, so information about the future leaks in. It would still give a lower triangular matrix, so B is not the problem. The matrix product is computed in full either way (A), and dividing by the constant $\sqrt{d_h}$ is always well defined (C).
+    source: |-
+      Summary 02, section 5 (Lab: a single attention head)
+    refs:
+      - { material: 02-slides, anchor: "masking-future-positions", label: "Masking future positions" }
+      - { material: 08-statement, label: "Part 2, The transformer model" }
   - id: 08-a-run-that-looks-too-good
     topic: |-
       A run that looks too good
@@ -274,7 +346,12 @@ questions:
         Some validation sequences leaked into the training set through the random draws of `get_batch`.
     answer: A
     explanation: |-
-      **A.** Without the mask, the output at position $t$ can attend to position $t+1$, which is exactly its target, so the loss collapses on any data, validation included. In greedy generation there is no future codon to copy and the output is garbage. The course shows the same failure on Molière, with both losses near 0.02 and nonsense samples. (Session 2, §5, experiment "removing the causal mask")
+      **A.** Without the mask, the output at position $t$ can attend to position $t+1$, which is exactly its target, so the model only has to learn to copy. That works on any sequence, validation included, which is why a low validation loss proves nothing here. The same happens on a small character model trained on Molière: without the mask both losses fall to about 0.02, yet the generated text is nonsense, because at generation time there is no next character to copy. Copying needs no knowledge of the data, so this is neither grokking (B) nor an early discovery of the law (C), and `get_batch` only draws from the data it is given (D).
+    source: |-
+      Summary 02, section 5 (Lab: a single attention head)
+    refs:
+      - { material: 02-notes, anchor: "experiment-removing-the-causal-mask", label: "Experiment: removing the causal mask" }
+      - { material: 02-slides, anchor: "masking-future-positions", label: "Masking future positions" }
   - id: 08-counting-parameters
     topic: |-
       Counting parameters
@@ -292,7 +369,13 @@ questions:
         111,424
     answer: D
     explanation: |-
-      **D.** Embeddings $2Vd = 12{,}800$. Per block, attention $4d^2 = 16{,}384$, MLP $2 d\, d_{\text{mlp}} = 32{,}768$ and two gains $2d = 128$, so 49,280, times 2 layers gives 98,560. Add the final gain 64: 111,424. C ties the embeddings, B counts only one MLP matrix and A forgets all the norm gains. (Session 3, §0; statement, Part 2)
+      **D.** The two embedding tables have $2Vd = 12{,}800$ parameters. Each block has $4d^2 = 16{,}384$ for attention, $2 d\, d_{\text{mlp}} = 32{,}768$ for the MLP and $2d = 128$ for its two gains, so 49,280, and 2 layers give 98,560. Add the final gain of 64 and you get 111,424. C ties the embeddings, B counts only one MLP matrix and A forgets all the norm gains.
+    source: |-
+      HW2 statement, Part 2; Summary 03, section 0 (Anatomy of a transformer and parameter count)
+    refs:
+      - { material: 08-statement, label: "Part 2, The transformer model" }
+      - { material: 03-slides-1, pages: "9" }
+      - { material: 02-slides, anchor: "counting-parameters", label: "Counting parameters" }
   - id: 08-where-the-focused-model-keeps-its-parameters
     topic: |-
       Where the focused model keeps its parameters
@@ -310,7 +393,13 @@ questions:
         MLP 16,384 and attention 4,096, so the MLP is 4 times larger
     answer: C
     explanation: |-
-      **C.** The MLP has $W_{\text{up}}$ and $W_{\text{down}}$, $2 \times 16 \times 512 = 16{,}384$. Attention has $W_q, W_k, W_v, W_{\text{out}}$, each $16 \times 16$, so $4 \times 256 = 1{,}024$, whatever the number of heads. D multiplies by the 4 heads, which is the classic mistake (heads split $d$, they do not add parameters), and B forgets $W_{\text{out}}$. (Session 2, §5 "multi-head attention"; Session 3, §0)
+      **C.** The MLP has $W_{\text{up}}$ and $W_{\text{down}}$, so $2 \times 16 \times 512 = 16{,}384$ parameters. Attention has $W_q, W_k, W_v, W_{\text{out}}$, each $16 \times 16$, so $4 \times 256 = 1{,}024$. The number of heads does not matter, because heads split the width $d$ between them instead of each having its own full-size matrices, and multiplying by 4 heads is the mistake in D. B forgets $W_{\text{out}}$ and A counts only one of the two MLP matrices.
+    source: |-
+      HW2 statement, Part 5; Summary 02, section 5 (Multi-head attention); Summary 03, section 0 (Anatomy of a transformer and parameter count)
+    refs:
+      - { material: 08-statement, label: "Part 5, The focused model, and grokking" }
+      - { material: 02-slides, anchor: "multi-head-attention", label: "Multi-Head Attention" }
+      - { material: 03-slides-1, pages: "9" }
   - id: 08-inputs-and-targets
     topic: |-
       Inputs and targets
@@ -328,7 +417,12 @@ questions:
         `x = rows` and `y` the rows shifted by one with a padding codon, both $(B, T)$
     answer: B
     explanation: |-
-      **B.** The inputs drop the last codon and the targets drop the first, so every position of the batch gives one next-codon prediction in parallel, made valid by the causal mask. C predicts the previous codon, D needs a padding token the vocabulary does not have, and A keeps only one target per sequence. (Statement, Part 3; Session 2, lab "training loop")
+      **B.** The inputs drop the last codon and the targets drop the first, so `y[:, t]` is the codon that comes right after `x[:, t]`. Every position then gives one next-codon prediction in the same forward pass, and the causal mask keeps each of them honest. C swaps the two and would train the model to predict the previous codon, which it can already see. D needs a padding token that the vocabulary does not have, and A keeps only one target per sequence, which wastes the other positions.
+    source: |-
+      HW2 statement, Part 3; Summary 02, section 3 (Lab: the training loop and a bigram model)
+    refs:
+      - { material: 08-statement, label: "Part 3, Training" }
+      - { material: 02-slides, anchor: "sliding-windows", label: "Sliding windows" }
   - id: 08-which-predictions-are-evaluated
     topic: |-
       Which predictions are evaluated
@@ -346,7 +440,11 @@ questions:
         The predictions of codons 3 to $T$, dropping the prediction of the second codon
     answer: D
     explanation: |-
-      **D.** `logits[:, 0]` is computed from the first codon only and predicts `y[:, 0]`, the second codon. Dropping it leaves the predictions of codons 3 to $T$, so the first prediction of each sequence never counts, whatever you put in the training loss. B is what `logits` covers without the slice, and C forgets that `y` already stops at the last codon. (Statement, Part 3, "Which predictions are evaluated")
+      **D.** `logits[:, 0]` is computed from the first codon only and predicts `y[:, 0]`, the second codon. The slice `1:` drops it and leaves the predictions of codons 3 to $T$. The first prediction of each sequence therefore never counts in an evaluation, whatever you put in the training loss. B is what `logits` covers without the slice, A would need a slice that cuts the end instead of the start, and C forgets that `y` already stops at the last codon.
+    source: |-
+      HW2 statement, Part 3
+    refs:
+      - { material: 08-statement, label: "Part 3, Which predictions are evaluated" }
   - id: 08-cross-entropy-with-huge-logits
     topic: |-
       Cross-entropy with huge logits
@@ -364,7 +462,12 @@ questions:
         1000, since log-sum-exp returns the largest logit and the loss equals it
     answer: C
     explanation: |-
-      **C.** The loss is $-z_y + \log\sum_j e^{z_j}$, and with $m = \max_j z_j$ one writes $\log\sum_j e^{z_j} = m + \log\sum_j e^{z_j - m}$, where every exponent is at most 0. Here that gives $1000 + \log(1 + 2e^{-1000}) \approx 1000$, so the loss is essentially 0, which is right for a model that is confident and correct. The softmax is invariant to a shift, not to arbitrary changes (A). (Session 2, §4 "the loss: cross-entropy"; statement, Part 3)
+      **C.** The loss is $-z_y + \log\sum_j e^{z_j}$, and with $m = \max_j z_j$ one writes $\log\sum_j e^{z_j} = m + \log\sum_j e^{z_j - m}$, where every exponent is at most 0, so nothing overflows (B). Here the sum gives $1000 + \log(1 + 2e^{-1000}) \approx 1000$, and the loss is essentially 0, which is right for a model that is confident and correct. D stops at the log-sum-exp and forgets the $-z_y$ term. A is wrong because subtracting the max keeps the gaps: the logits become $(0, -1000, -1000)$, not three equal values.
+    source: |-
+      HW2 statement, Part 3; Summary 02, section 4 (The loss: cross-entropy)
+    refs:
+      - { material: 08-statement, label: "Part 3, Training" }
+      - { material: 02-notes, anchor: "interview-the-gradient-of-the-cross-entropy", label: "Interview: the gradient of the cross-entropy" }
   - id: 08-why-the-max-trick-is-exact
     topic: |-
       Why the max trick is exact
@@ -382,7 +485,12 @@ questions:
         The largest logit never contributes to the gradient of the loss, so removing it is harmless.
     answer: A
     explanation: |-
-      **A.** Softmax is invariant to adding the same constant to every logit, so the shift is exact, not an approximation (B). The loss depends on the gaps between logits, not just their ranking (C), and the largest logit does get a gradient, $p_i - \mathbb{1}[i = y]$ (D). (Session 2, §4)
+      **A.** Subtracting $m$ multiplies every exponential by the same factor $e^{-m}$, in the numerator and in the denominator, so it cancels and the probabilities are exactly the same. No approximation is involved (B). The loss depends on the gaps between logits and not only on their ranking (C): $(2, 0)$ and $(1, 0)$ rank the classes the same way but give different losses. The largest logit does get a gradient, $p_i - \mathbb{1}[i = y]$ (D), and it is shifted here, not removed.
+    source: |-
+      Summary 02, section 4 (The loss: cross-entropy)
+    refs:
+      - { material: 02-slides, anchor: "logits", label: "Logits" }
+      - { material: 02-notes, anchor: "interview-the-gradient-of-the-cross-entropy", label: "Interview: the gradient of the cross-entropy" }
   - id: 08-codon-accuracy-versus-amino-acid-accuracy
     topic: |-
       Codon accuracy versus amino acid accuracy
@@ -400,7 +508,11 @@ questions:
         Right on codons, wrong on amino acids
     answer: A
     explanation: |-
-      **A.** The most probable codon is $c_3$, so the codon prediction is wrong. `amino_acid_accuracy` sums the probabilities of synonyms: X gets 0.55, Y 0.35 and Z 0.10, so the predicted amino acid is X, the amino acid of the target. Taking the amino acid of the most probable codon would give Y and the wrong answer, which is why the docstring asks for the sum. (Statement, Part 4.1; docstring of `amino_acid_accuracy`)
+      **A.** The most probable codon is $c_3$, so the codon prediction is wrong. For amino acids, the probabilities of synonyms add up, because emitting either $c_1$ or $c_2$ means X: X gets 0.55, Y 0.35 and Z 0.10. The predicted amino acid is X, which is the one of the target. Taking the amino acid of the most probable codon would give Y and lead to B, but that penalizes X only because its probability is split between two spellings.
+    source: |-
+      HW2 statement, Part 4.1
+    refs:
+      - { material: 08-statement, label: "Part 4.1, Synonyms" }
   - id: 08-a-fixed-evaluation-set
     topic: |-
       A fixed evaluation set
@@ -418,7 +530,12 @@ questions:
         Evaluating on the training batch would require turning off the causal mask.
     answer: A
     explanation: |-
-      **A.** Batch metrics change with the batch drawn, and they are measured on data the step is about to fit, so curves are noisy and hard to compare over time. A fixed sample of a few thousand sequences is cheap and measures the same thing at every evaluation, which you need to locate the moment the training accuracy reaches 99%. Drawing with replacement does not bias anything (B). (Statement, Part 3 and appendix A)
+      **A.** A batch metric changes with the batch that was drawn, so part of the variation of the curve comes from the sample and not from the model. A fixed sample of a few thousand sequences is cheap, has little noise and measures the same thing at every evaluation, which you need to say at which step an accuracy reaches a threshold. Drawing with replacement adds noise but no bias, since every sequence has the same chance of being drawn (B). Nothing prevents you from computing an accuracy on the training batch (C), and the mask stays on in every evaluation (D).
+    source: |-
+      HW2 statement, Part 3; HW2 statement, Appendix A
+    refs:
+      - { material: 08-statement, label: "Part 3, Your training script" }
+      - { material: 08-statement, label: "Appendix A, Practical advice" }
   - id: 08-why-valid-txt-comes-from-other-regions
     topic: |-
       Why valid.txt comes from other regions
@@ -436,7 +553,12 @@ questions:
         It makes the validation set easier, so it works as a sanity check of the training code.
     answer: B
     explanation: |-
-      **B.** The statement says the validation and test sets follow the same laws, but a lookup of patterns seen in training does not help on them. So the gap between training and validation accuracy separates memorization from generalization, which is what Part 5 relies on. A contradicts "they follow the same laws". (Statement, overview)
+      **B.** A model can reach a high training accuracy just by storing which codon follows each pattern it saw. The validation sequences follow the same laws but do not contain those patterns, so stored patterns are useless there and only the law itself helps. The gap between training and validation accuracy then separates memorization from generalization. A contradicts the fact that the laws are the same, and D is backwards, since removing familiar patterns makes the set harder. The choice concerns patterns of several codons, not which codons enter the vocabulary (C).
+    source: |-
+      HW2 statement, Overview
+    refs:
+      - { material: 08-statement, label: "Overview, What we know about the genome" }
+      - { material: 08-statement, label: "Part 5, The focused model, and grokking" }
   - id: 08-adamw-versus-adam-with-l2
     topic: |-
       AdamW versus Adam with L2
@@ -454,13 +576,19 @@ questions:
         AdamW shrinks weights by $(1 - \eta\lambda)$ outside the adaptive step, while Adam rescales the penalty by $\sqrt{\hat v}$.
     answer: D
     explanation: |-
-      **D.** With Adam, the gradient $\lambda\theta$ of the penalty is rescaled per coordinate like any gradient, so weights with large gradients are barely decayed and those with small gradients are over-decayed. AdamW decouples the decay: $\theta \leftarrow (1 - \eta\lambda)\theta$ plus the usual adaptive step. With plain gradient descent the two would coincide, which is why A is a common misconception. (Session 3, §2 "From Adam to AdamW"; Session 6, "AdamW: decoupled weight decay")
+      **D.** With an L2 penalty, the gradient $\lambda\theta$ goes through Adam like any other gradient and gets divided by $\sqrt{\hat v}$. Weights with large gradients are then barely decayed and those with small gradients are decayed too much. AdamW takes the decay out of the adaptive step: $\theta \leftarrow (1 - \eta\lambda)\theta$ plus the usual Adam update, so every weight shrinks by the same factor. A is tempting because with plain gradient descent the two are the same algorithm. B is wrong because both act on the weights, and C because AdamW decays whatever parameters you give it.
+    source: |-
+      Summary 03, section 2 (From Adam to AdamW); Summary 06, section 1 (AdamW: decoupled weight decay)
+    refs:
+      - { material: 03-slides-1, pages: "30" }
+      - { material: 06-slides, anchor: "with-adam-the-l2-penalty-is-not-weight-decay", label: "With Adam, the L2 penalty is not weight decay" }
+      - { material: 06-slides, anchor: "adamw-decoupled-weight-decay", label: "AdamW: decoupled weight decay" }
   - id: 08-the-forgetting-time-of-weight-decay
     topic: |-
       The forgetting time of weight decay
     status: published
     stem: |-
-      In the course's view of weight decay as a moving average of updates, what is the forgetting time with learning rate $\eta = 2 \times 10^{-3}$ and weight decay $\lambda = 0.1$?
+      If AdamW's weights are seen as a moving average of past updates, what is the forgetting time with learning rate $\eta = 2 \times 10^{-3}$ and weight decay $\lambda = 0.1$?
     options:
       A: |-
         50 steps
@@ -472,7 +600,11 @@ questions:
         20,000 steps
     answer: C
     explanation: |-
-      **C.** The weights behave like an exponential moving average of recent update directions with time constant $\tau = 1/(\eta\lambda) = 1/(2 \times 10^{-4}) = 5{,}000$ steps. A is $\lambda/\eta$ and B is off by a factor of 10. Changing $\eta$ or $\lambda$ changes how long the model "remembers" past updates. (Session 3, §2 "Why weight decay")
+      **C.** The AdamW update can be written $w \leftarrow (1 - \eta\lambda)\, w + \eta\lambda\, u$, where $u$ is the rescaled Adam direction. This is an exponential moving average of the $u$'s, in which an old update is multiplied by $1 - \eta\lambda$ at each step, so it fades over about $\tau = 1/(\eta\lambda) = 1/(2 \times 10^{-4}) = 5{,}000$ steps. A computes $\lambda/\eta$, B is off by a factor of 10 and D by a factor of 4. Only the product $\eta\lambda$ matters for this time.
+    source: |-
+      Summary 03, section 2 (Why weight decay)
+    refs:
+      - { material: 03-slides-1, pages: "32" }
   - id: 08-the-lowest-loss-one-can-hope-for
     topic: |-
       The lowest loss one can hope for
@@ -490,7 +622,12 @@ questions:
         Codon accuracy $(m-1)/m$ and loss $\ln m$ nats
     answer: C
     explanation: |-
-      **C.** The best model puts probability $1/m$ on each synonym of the right amino acid. Its argmax is one of the synonyms, right a fraction $1/m$ of the time, and its loss is $-\ln(1/m) = \ln m$. This is the entropy of the data, which no model can beat, since the loss is $H(\hat q) + \mathrm{KL}(\hat q\,\|\,p)$. A mixes a probabilistic accuracy with a deterministic loss. (Session 2, §4; statement, Part 4, questions to think about)
+      **C.** The context fixes the amino acid but says nothing about which synonym was drawn, so the best model puts probability $1/m$ on each of them. Its most probable codon is one of the $m$ synonyms, right a fraction $1/m$ of the time, and its loss is $-\ln(1/m) = \ln m$. No model can do better, because the average loss is the entropy of the data plus a KL divergence that is never negative, and here the entropy is $\ln m$. A loss of 0 (A, B) would require predicting a random draw with certainty, and $(m-1)/m$ in D is the error rate, not the accuracy.
+    source: |-
+      Summary 02, section 4 (The loss: cross-entropy); HW2 statement, Part 4
+    refs:
+      - { material: 02-slides, anchor: "cross-entropy-and-kl-divergence", label: "Cross-entropy and KL divergence" }
+      - { material: 08-statement, label: "Part 4, Questions to think about" }
   - id: 08-interpreting-a-plateau
     topic: |-
       Interpreting a plateau
@@ -508,7 +645,13 @@ questions:
         The model overfits, since the codon accuracy stops improving.
     answer: B
     explanation: |-
-      **B.** If the amino acid is almost always right, the codon errors are all inside synonym groups, and since the plateau is the same on train and validation, the context does not determine which synonym comes. Train and validation agree, so this is not overfitting (D), and no model size or learning rate can predict what the context does not determine (A, C). The plateau is a limit of the data, not of the model. (Statement, Part 4.1)
+      **B.** If the amino acid is almost always right, nearly all the codon errors happen inside groups of synonyms: the model knows what is said but not which spelling comes. When the spelling does not depend on the context, no model size (A) or learning rate (C) can predict it, so the plateau is a limit of the data and not of the model. Overfitting (D) would show as a training accuracy well above the validation one, and here both settle at the same value.
+    source: |-
+      HW2 statement, Part 4.1; Summary 02, section 4 (The loss: cross-entropy)
+    refs:
+      - { material: 08-statement, label: "Part 4.1, Synonyms" }
+      - { material: 08-statement, label: "Part 4, Questions to think about" }
+      - { material: 02-slides, anchor: "cross-entropy-and-kl-divergence", label: "Cross-entropy and KL divergence" }
   - id: 08-why-synonyms-have-close-unembedding-rows
     topic: |-
       Why synonyms have close unembedding rows
@@ -526,7 +669,13 @@ questions:
         Such codons are adjacent in the sorted vocabulary, so their rows were initialized close to each other.
     answer: B
     explanation: |-
-      **B.** Since nothing in the context tells which of the two comes next, the loss is lowest when they always receive equal logits, which pushes their rows of $U$ together along every direction the hidden states take. This is the reasoning behind applying `find_synonyms` to $U$; whether the homework genome has such codons is for you to find. Initialization is random (D) and RoPE acts on queries and keys, not on $U$ (C). (Statement, Part 4.1; Session 1, §1.4 on embeddings)
+      **B.** The logit of codon $c$ is $u_c \cdot h$, where $h$ is the final hidden state. If nothing in the context tells which of the two codons comes next, the loss is lowest when they always get equal logits, so their rows must agree along every direction that the hidden states take. Weight decay shrinks all rows, not these two in particular (A), RoPE acts on queries and keys and never on $U$ (C), and a random initialization does not make neighbouring rows similar (D). This is the reasoning behind applying `find_synonyms` to $U$. Whether the homework genome has such codons is for you to find.
+    source: |-
+      HW2 statement, Part 4.1; Summary 02, section 4 (The loss: cross-entropy)
+    refs:
+      - { material: 08-statement, label: "Part 4.1, Synonyms" }
+      - { material: 02-slides, anchor: "cross-entropy-and-kl-divergence", label: "Cross-entropy and KL divergence" }
+      - { material: 02-slides, anchor: "6-decoder-transformer", label: "6. The Decoder Transformer (the output head)" }
   - id: 08-subtracting-the-mean-row
     topic: |-
       Subtracting the mean row
@@ -544,7 +693,13 @@ questions:
         Cosine similarity is undefined, or meaningless, for vectors whose mean is not zero.
     answer: A
     explanation: |-
-      **A.** If all rows contain the same large vector, all cosines are close to 1 and the nearest neighbour is decided by noise. Subtracting the mean row centres the cloud so that cosine compares directions that differ between codons. Cosine is defined for any non-zero vectors (D), and centering does not orthogonalize anything (B). (Docstring of `find_synonyms`)
+      **A.** If all rows contain the same large vector, all cosines are close to 1 and tiny differences decide the nearest neighbour. Subtracting the mean row removes that shared part, so the cosine compares the directions in which codons differ. This happens in practice: the vectors of trained language models tend to sit in a narrow cone, where even unrelated tokens have clearly positive similarities. Cosine is defined for any non-zero vectors (D), centering does not make rows orthogonal (B), and the result is still a cosine, which ignores lengths, unlike a Euclidean distance (C).
+    source: |-
+      HW2 statement, Part 4.1; Summary 02, section 3 (Embeddings)
+    refs:
+      - { material: 02-notes, anchor: "interview-how-many-concepts-fit-in-768-dimensions", label: "Interview: how many concepts fit in 768 dimensions? (end of the answer)" }
+      - { material: 08-statement, label: "Part 4.1, Synonyms" }
+      - { material: 02-slides, anchor: "cosine-similarity", label: "Cosine similarity" }
   - id: 08-mutual-nearest-neighbours
     topic: |-
       Mutual nearest neighbours
@@ -562,7 +717,12 @@ questions:
         Comparing a row with itself, which always has cosine similarity 1
     answer: C
     explanation: |-
-      **C.** Every row has a nearest neighbour, so a codon without a synonym, if there is one, would still get a candidate partner, but that neighbour usually prefers its own closer partner, so the relation is not mutual and the false pair is dropped. Duplicates are handled by the ordering $i < j$ (A), and self-comparison is excluded separately (D). This matters for grading, since pairs beyond the true number count against you. (Docstring of `find_synonyms`; statement, Part 4)
+      **C.** Every row has a nearest neighbour, even a codon without any synonym, so keeping all nearest neighbours would give every codon a partner. But the row chosen by such a codon usually has a closer partner of its own, so the choice is not returned and the false pair is dropped. This matters for grading, since pairs beyond the true number count against you. Reporting a pair twice (A) and comparing a row with itself (D) are separate matters that the mutual condition does not address, and the condition says nothing about the sign of the similarity (B).
+    source: |-
+      HW2 statement, Part 4
+    refs:
+      - { material: 08-statement, label: "Part 4.1, Synonyms" }
+      - { material: 08-statement, label: "Graded: Part 4" }
   - id: 08-cutting-attention-versus-reading-attention-maps
     topic: |-
       Cutting attention versus reading attention maps
@@ -580,7 +740,13 @@ questions:
         The maps, because they show exactly which positions the model reads, while the cut changes the model.
     answer: A
     explanation: |-
-      **A.** A map shows where the weight goes, but a large weight does not prove the information read there is used (the value may be small, or the head may park its weight on a convenient position). Cutting the window and measuring the accuracy tests causally whether the removed positions mattered. The cut does more than hide weights, since the softmax renormalizes over what is left (C), and RoPE is relative and still works inside the window (B). (Statement, Part 4.2, questions to think about)
+      **A.** A map shows where the weight goes, but a large weight does not prove that the information read there is used: the value may be close to zero, or the head may park its weight on a convenient position because the softmax forces it to put it somewhere. Cutting the window and measuring the accuracy tests directly whether the removed positions mattered. So D is wrong about the maps, and changing the computation is the point of the cut. The cut also does more than hide weights, since the softmax renormalizes over what is left (C), and RoPE still works inside the window because it only depends on offsets (B).
+    source: |-
+      HW2 statement, Part 4.2; Summary 06, section 3 (Attention sinks)
+    refs:
+      - { material: 08-statement, label: "Part 4.2, What does the model look at?" }
+      - { material: 06-notes, anchor: "interview-attention-sinks", label: "Interview: attention sinks" }
+      - { material: 02-slides, anchor: "context-vectors", label: "Context vectors" }
   - id: 08-what-a-window-sweep-should-look-like
     topic: |-
       What a window sweep should look like
@@ -598,13 +764,18 @@ questions:
         Low accuracy for $w < k$, then close to the full-attention value from $w = k$ on
     answer: D
     explanation: |-
-      **D.** At position $i$ the model predicts codon $i + 1$, and its $k$ predecessors are codons $i - k + 1$ to $i$, which a window of exactly $w = k$ covers (the position itself is one of them, so B double counts). Below $k$ a needed input is missing and the accuracy drops, beyond $k$ the extra codons add nothing. With several layers the reach of a window grows, which is why this clean picture assumes one layer. (Statement, Parts 2 and 4.2)
+      **D.** At position $i$ the model predicts codon $i + 1$, whose $k$ predecessors are codons $i - k + 1$ to $i$. A window of exactly $w = k$ covers them, because the position itself is one of them, so B counts one slot too many. Below $k$ a needed input is missing and the accuracy is low, and beyond $k$ the extra codons add nothing, so the curve has a step and does not grow linearly (C). A only holds if $k = 1$. With several layers the reach of a window grows, which is why this clean picture assumes one layer.
+    source: |-
+      HW2 statement, Part 2; HW2 statement, Part 4.2
+    refs:
+      - { material: 08-statement, label: "Part 2, The transformer model" }
+      - { material: 08-statement, label: "Part 4.2, What does the model look at?" }
   - id: 08-what-grokking-is
     topic: |-
       What grokking is
     status: published
     stem: |-
-      In Part 5, what does grokking refer to?
+      What does grokking refer to?
     options:
       A: |-
         A loss spike from which the model recovers on its own after the learning rate is lowered
@@ -616,7 +787,12 @@ questions:
         Validation accuracy rising to near perfect long after training accuracy has already reached near 100%
     answer: D
     explanation: |-
-      **D.** The focused model first fits its training sequences while staying near chance on `valid.txt`, and only later reaches 99% on validation. The delay between memorization and generalization is the phenomenon, which is why two checkpoints are kept, one in each phase. B has no delay between the two curves, and A is a stability incident, not grokking. (Statement, overview and Part 5)
+      **D.** In grokking a model first fits its training data while staying near chance on validation data, and only much later does the validation accuracy rise to near perfect. The delay between memorization and generalization is the phenomenon, and it is why the homework asks for two checkpoints, one from each phase. In B the two curves rise together, so there is no delay. Training accuracy does not have to drop for the model to generalize (C), and recovering from a loss spike (A) is about the stability of the optimization.
+    source: |-
+      HW2 statement, Overview; HW2 statement, Part 5
+    refs:
+      - { material: 08-statement, label: "Overview" }
+      - { material: 08-statement, label: "Part 5, The focused model, and grokking" }
   - id: 08-validation-loss-during-memorization
     topic: |-
       Validation loss during memorization
@@ -634,7 +810,12 @@ questions:
         The claim is right only once the model starts to generalize and its probabilities spread out again.
     answer: A
     explanation: |-
-      **A.** Chance accuracy says the argmax is usually wrong, not that the probabilities are uniform. A model that memorized gives high probability to its stored answer, so on unseen contexts the true codon often gets a tiny probability and the loss can exceed the uniform value. Low training loss says nothing about unseen contexts (B), and generalizing makes the probabilities sharper on the right answer, not uniform (D). Accuracy and loss can tell different stories in Part 5. (Session 2, §4 on cross-entropy; statement, Part 5, questions to think about)
+      **A.** Chance accuracy says that the most probable codon is usually wrong, not that the probabilities are uniform, which is the confusion in C. A model that has memorized its data can be confident on unseen contexts too, so the true codon may get a tiny probability $p$, and since $-\log p$ has no upper bound the loss can exceed the one of a uniform guess. A low training loss says nothing about contexts the model has never seen (B). Generalizing concentrates the probability on right answers instead of spreading it out (D).
+    source: |-
+      Summary 02, section 4 (The loss: cross-entropy); HW2 statement, Part 5
+    refs:
+      - { material: 02-slides, anchor: "the-loss-cross-entropy", label: "The loss: cross-entropy" }
+      - { material: 08-statement, label: "Part 5, Questions to think about" }
   - id: 08-the-operation-table
     topic: |-
       The operation table
@@ -652,7 +833,12 @@ questions:
         Counting only covers pairs that occur, while a model that learned the law can compute any pair.
     answer: D
     explanation: |-
-      **D.** A table built by counting only knows the pairs it has seen. A model that generalized has learned a rule that it can apply to any input, which is exactly what reaching 99% on validation means. Drawing with replacement does not create pairs absent from the corpus (C), and RoPE concerns positions, not unseen contents (B). (Statement, Part 6, "The operation table" and questions to think about)
+      **D.** A table built by counting only knows the pairs it has seen. A model that generalized has learned a rule it can apply to any input, and its high accuracy on validation sequences, whose patterns are absent from the training set, is the evidence for that. Always answering the most frequent amino acid would ignore the pair it was asked about (A). Drawing with replacement repeats sequences but does not create pairs absent from the corpus (C), and RoPE concerns positions, not unseen contents (B). The model is not perfect, so a few entries may still be wrong.
+    source: |-
+      HW2 statement, Part 6
+    refs:
+      - { material: 08-statement, label: "Part 6, The operation table" }
+      - { material: 08-statement, label: "Part 6, Questions to think about" }
   - id: 08-changing-the-numbering
     topic: |-
       Changing the numbering
@@ -670,13 +856,17 @@ questions:
         $(\lambda^{-1} a,\ \lambda^{-1} b,\ c)$
     answer: B
     explanation: |-
-      **B.** Write $m_t = \lambda x_t + s = \lambda(a x_{t-1} + b x_{t-2} + c) + s$ and substitute $\lambda x_{t-1} = m_{t-1} - s$ and $\lambda x_{t-2} = m_{t-2} - s$: you get $m_t = a m_{t-1} + b m_{t-2} + \lambda c + s(1 - a - b)$. The coefficients $a$ and $b$ survive and only $c$ changes, which is why the statement accepts every numbering of this form. C forgets that $s$ also enters through the previous labels. (Statement, Part 6, "The law of the genome")
+      **B.** Write $m_t = \lambda x_t + s = \lambda(a x_{t-1} + b x_{t-2} + c) + s$ and substitute $\lambda x_{t-1} = m_{t-1} - s$ and $\lambda x_{t-2} = m_{t-2} - s$: you get $m_t = a m_{t-1} + b m_{t-2} + \lambda c + s(1 - a - b)$. The factor $\lambda$ multiplies both sides, so it leaves $a$ and $b$ alone (unlike in A and D), and only $c$ changes. That is why every numbering of this form is equally valid. C forgets that $\lambda$ scales $c$ and that $s$ also enters through the two previous labels.
+    source: |-
+      HW2 statement, Part 6
+    refs:
+      - { material: 08-statement, label: "Part 6, The law of the genome" }
   - id: 08-why-k-and-p-k-are-counted-together
     topic: |-
       Why $k$ and $p - k$ are counted together
     status: published
     stem: |-
-      `fourier_energy` reports, for $k = 1, \ldots, (p-1)/2$, the energy $|F[k]|^2 + |F[p-k]|^2$. Why combine $k$ and $p - k$?
+      Let $F[k]$ be the discrete Fourier transform of the $p$ rows of a matrix, taken over the row index. `fourier_energy` reports, for $k = 1, \ldots, (p-1)/2$, the energy $|F[k]|^2 + |F[p-k]|^2$. Why combine $k$ and $p - k$?
     options:
       A: |-
         Frequencies above $p/2$ are aliasing noise, and folding them back avoids counting that noise twice.
@@ -685,16 +875,21 @@ questions:
       C: |-
         The rows are real, so $F[p-k]$ is the complex conjugate of $F[k]$: both describe the same circle.
       D: |-
-        Frequencies $k$ and $p - k$ coincide only when $p$ is prime, which the docstring assumes.
+        Frequencies $k$ and $p - k$ coincide only when $p$ is prime, which the function assumes.
     answer: C
     explanation: |-
-      **C.** For real data $e^{-2i\pi (p-k)x/p} = e^{2i\pi kx/p}$, so $F[p-k] = \overline{F[k]}$ and the two have the same modulus. They are the two halves of the same real oscillation $\cos(2\pi kx/p)$, $\sin(2\pi kx/p)$. The cosine and sine parts are the real and imaginary parts of $F[k]$ itself, not separate frequencies (B). (Docstring of `fourier_energy`)
+      **C.** For integer $x$, $e^{-2i\pi (p-k)x/p} = e^{2i\pi kx/p}$, so with real rows $F[p-k] = \overline{F[k]}$ and the two have the same modulus. They are two halves of the same real oscillation, made of $\cos(2\pi kx/p)$ and $\sin(2\pi kx/p)$. B is tempting, but the cosine and sine parts are the real and imaginary parts of $F[k]$ itself, not separate frequencies. The frequencies above $p/2$ are mirror images of the lower ones and not noise (A), and the identity holds for any $p$, prime or not (D).
+    source: |-
+      HW2 statement, Part 6
+    refs:
+      - { material: 08-statement, label: "Part 6, Circles" }
+      - { material: 08-statement, label: "Part 6, To write in alien/analysis.py" }
   - id: 08-does-centering-change-the-spectrum
     topic: |-
       Does centering change the spectrum?
     status: published
     stem: |-
-      `fourier_energy` subtracts the mean row first. For $1 \le k \le p - 1$, how does that change $F[k]$?
+      Let $F[k]$ be the discrete Fourier transform of the $p$ rows of a matrix, taken over the row index. `fourier_energy` subtracts the mean row before computing it. For $1 \le k \le p - 1$, how does that change $F[k]$?
     options:
       A: |-
         It removes the energy of the strongest frequency, which is always the mean of the rows.
@@ -706,7 +901,11 @@ questions:
         Not at all, because $\sum_x e^{-2i\pi kx/p} = 0$ for such $k$, so only $F[0]$ is set to zero.
     answer: D
     explanation: |-
-      **D.** A constant vector $\mu$ contributes $\mu \sum_x e^{-2i\pi kx/p}$ to $F[k]$, and this geometric sum over a full set of $p$-th roots of unity is zero for every $k$ that is not a multiple of $p$. So centering only kills the $k = 0$ term, which is not among the reported frequencies anyway. The mean is frequency 0, not one of the others (A). (Docstring of `fourier_energy`)
+      **D.** A constant vector $\mu$ contributes $\mu \sum_x e^{-2i\pi kx/p}$ to $F[k]$. The terms of this sum are spread evenly around the unit circle, so they cancel for every $k$ that is not a multiple of $p$. Centering therefore only removes the $k = 0$ term, which is not among the reported frequencies anyway. The mean is frequency 0, not one of the others (A), so there is nothing to share between them (C). A phase (B) would come from reordering the rows in a circular way, not from subtracting a constant.
+    source: |-
+      HW2 statement, Part 6
+    refs:
+      - { material: 08-statement, label: "Part 6, To write in alien/analysis.py" }
   - id: 08-a-perfect-circle
     topic: |-
       A perfect circle
@@ -724,7 +923,12 @@ questions:
         All of the energy at $k_0$ and zero at every other frequency
     answer: D
     explanation: |-
-      **D.** Cosine and sine at frequency $k_0$ only have Fourier coefficients at $k_0$ and $p - k_0$, which are counted together, and the rows already have mean zero. So the share at $k_0$ is 1. Real embeddings mix a few such circles, and the key frequencies are the ones holding most of the energy. (Statement, Part 6, "Circles")
+      **D.** A cosine and a sine at frequency $k_0$ only have Fourier coefficients at $k_0$ and $p - k_0$, which are counted together, and the rows already have mean zero. So the share at $k_0$ is 1 and all the others are 0. B confuses the shape with the speed: for a prime $p$ the cloud of points is the same for every $k_0$, but $k_0$ says how many turns you make when $x$ runs through $0, \ldots, p - 1$ and comes back to 0. A flat spectrum (C) is the opposite case, where no frequency dominates, and nothing here creates a component at $2k_0$ (A).
+    source: |-
+      HW2 statement, Part 6
+    refs:
+      - { material: 08-statement, label: "Part 6, Circles" }
+      - { material: 08-statement, label: "Part 6, To write in alien/analysis.py" }
   - id: 08-frequencies-depend-on-the-numbering
     topic: |-
       Frequencies depend on the numbering
@@ -742,7 +946,12 @@ questions:
         Both multiply every energy by $\lambda^2$, which cancels when energies are normalized.
     answer: A
     explanation: |-
-      **A.** Reordering the rows gives $F'[k] = e^{-2i\pi ks/p} F[\lambda k \bmod p]$, so the shift is a pure phase and the scaling sends the old frequency $\lambda k$ to the new $k$ (folded into $1, \ldots, (p-1)/2$). The point cloud is the same (C is tempting), but the Fourier analysis depends on the order in which you list the points, which is why the grader recomputes the key frequencies in your own labels. (Statement, Part 6; docstring of `fourier_energy`)
+      **A.** Reordering the rows gives $F'[k] = e^{-2i\pi ks/p} F[\lambda k \bmod p]$. The shift $s$ only gives a phase, which does not change the energy, while $\lambda$ sends the old frequency $\lambda k$ to the new $k$ (folded into $1, \ldots, (p-1)/2$). B swaps the two roles. C is tempting because the cloud of points is the same, but a Fourier analysis depends on the order in which you list the points. The rows themselves are not multiplied by anything, so there is no factor $\lambda^2$ (D). This is why key frequencies only make sense together with the labels used to compute them.
+    source: |-
+      HW2 statement, Part 6
+    refs:
+      - { material: 08-statement, label: "Part 6, Circles" }
+      - { material: 08-statement, label: "Graded: Part 6" }
   - id: 08-the-order-around-a-ring
     topic: |-
       The order around a ring
@@ -760,7 +969,12 @@ questions:
         0, 1, 2, 3, 4, 5, 6
     answer: B
     explanation: |-
-      **B.** The angle of $x$ is proportional to $2x \bmod 7$: $x = 0, 4, 1, 5, 2, 6, 3$ give $0, 1, 2, 3, 4, 5, 6$. Neighbours on the ring differ by $k^{-1} = 4$ (since $2 \times 4 = 8 \equiv 1$), not by 1. C lists the angles of $x = 0, 1, 2, \ldots$ instead of the labels in angular order. This is why a ring found by PCA can be a perfect circle whose order is not your numbering. (Statement, Part 6, questions to think about)
+      **B.** The angle of $x$ is proportional to $2x \bmod 7$, and $x = 0, 4, 1, 5, 2, 6, 3$ give $0, 1, 2, 3, 4, 5, 6$. Neighbours on the ring differ by $k^{-1} = 4$ (since $2 \times 4 = 8 \equiv 1$), not by 1, so D would only be right for $k = 1$. C lists the angles of $x = 0, 1, 2, \ldots$ instead of the labels in angular order, and A is the order for $k = 6$, one turn in the other direction. So points can form a perfect circle whose order is not the numeric order of the labels.
+    source: |-
+      HW2 statement, Part 6
+    refs:
+      - { material: 08-statement, label: "Part 6, Circles" }
+      - { material: 08-statement, label: "Part 6, Questions to think about" }
   - id: 08-from-embeddings-to-a-sum
     topic: |-
       From embeddings to a sum
@@ -778,7 +992,11 @@ questions:
         $\cos(\omega(x+y)) = \cos(\omega x) + \cos(\omega y)$
     answer: C
     explanation: |-
-      **C.** This is the cosine addition formula. B is $\sin(\omega(x+y))$, which the network also needs for the sine part, and A is $\cos(\omega(x-y))$. The products of features require a non-linear step, and since $\omega p = 2\pi k$, the result is unchanged when $x + y$ changes by a multiple of $p$. (Trigonometry; statement, Part 6, questions to think about)
+      **C.** This is the cosine addition formula. A, with a plus sign, is $\cos(\omega(x-y))$, and B is $\sin(\omega(x+y))$. D would make the cosine linear, which fails already at $x = y = 0$, where it gives $1 = 2$. The formula contains products of a feature of $x$ and a feature of $y$, which a purely linear map cannot compute. Since $\omega p = 2\pi k$, its value does not change when $x + y$ changes by a multiple of $p$.
+    source: |-
+      HW2 statement, Part 6
+    refs:
+      - { material: 08-statement, label: "Part 6, Questions to think about" }
   - id: 08-reading-out-the-answer
     topic: |-
       Reading out the answer
@@ -796,4 +1014,8 @@ questions:
         The cosine equals 1 only when $k(s - z)$ is a multiple of $p$, so only at $z \equiv s$.
     answer: D
     explanation: |-
-      **D.** $\cos\theta = 1$ exactly when $\theta$ is a multiple of $2\pi$, that is $p \mid k(s - z)$, and with $k$ coprime with $p$ this forces $p \mid s - z$. Every other candidate gets a strictly smaller logit, so one frequency already gives a unique maximum, which makes A wrong (ties happen between $z$ and its mirror image, never at the top). Using several frequencies makes the peak sharper and more robust, it is not what makes it correct. (Statement, Part 6, questions to think about)
+      **D.** $\cos\theta = 1$ exactly when $\theta$ is a multiple of $2\pi$, that is when $p$ divides $k(s - z)$, and with $k$ coprime with $p$ this forces $p$ to divide $s - z$. Every other candidate gets a strictly smaller logit, so one frequency already gives a unique maximum. Ties do happen between candidates placed symmetrically around $s$, but never at the top, which makes A wrong. The cosine is periodic, so it does not decrease steadily with $z$ (C), and the argument uses no explicit modulo operation (B).
+    source: |-
+      HW2 statement, Part 6
+    refs:
+      - { material: 08-statement, label: "Part 6, Questions to think about" }

@@ -82,16 +82,26 @@ body:
     id: explanation
     attributes:
       label: Explanation
-      description: Why the correct option is right and why each of the others is wrong.
+      description: Why the correct option is right and why each of the others is wrong. It should make sense to someone who never saw the slides, so give the reason itself, not "the slide says so".
       placeholder: A high $\beta$ keeps the policy close to the reference, because... A is wrong because...
     validations:
       required: true
   - type: input
     id: source
     attributes:
-      label: Source
-      description: The summary section (or slides) the question comes from.
+      label: Summary section
+      description: The section of our summary that covers it.
       placeholder: Summary 04, section 4 (Direct preference optimization)
+    validations:
+      required: true
+  - type: textarea
+    id: refs
+    attributes:
+      label: Slides
+      description: Where the official slides (or notes, notebook, HW2 statement) cover it, one place per line. For PDF slides, give the page number shown by your PDF viewer. For HTML slides, copy the address of the slide from the address bar.
+      placeholder: |
+        Lecture 1 slides, page 22
+        https://nathanael-fijalkow.github.io/LLM-Course/slides/05_post_training.html#/the-dpo-loss
     validations:
       required: true
   - type: input

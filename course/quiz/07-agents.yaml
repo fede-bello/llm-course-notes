@@ -8,7 +8,7 @@ questions:
       Agent loop
     status: published
     stem: |-
-      According to the lecture's definition of an agent, what decides when the agent loop terminates?
+      An agent is a model that runs tools in a loop to reach a goal. What normally decides when the loop terminates?
     options:
       A: |-
         The environment, when it returns a positive reward to the model
@@ -20,7 +20,11 @@ questions:
         The user, who must confirm each answer before the loop can end
     answer: C
     explanation: |-
-      **C.** An agent is "a model with a goal, running tools in a loop": if the model emits a tool call the loop continues, if it emits none its output is the final answer. Step limits or user confirmation can be added by a harness, but they are not part of the definition, and the reward is a training signal, not a stopping rule. (Summary section 2, Definition.)
+      **C.** An agent is a model with a goal that runs tools in a loop. At each step the model either writes a tool call, in which case the tool runs and its result goes back to the model, or it writes plain text with no tool call, and that text is the final answer. So it is the model that ends the loop, by no longer asking for tools. A step limit (B) or a user confirmation (D) can be added around the loop as a safeguard, but the loop works without them, and a reward (A) is a training signal that usually does not exist when the agent is deployed.
+    source: |-
+      Summary 07, section 2 (Definition)
+    refs:
+      - { material: 07-slides, pages: "9" }
   - id: 07-agents-as-rl
     topic: |-
       Agents as RL
@@ -38,7 +42,11 @@ questions:
         The policy is the harness, and an action is one generated token of the model
     answer: B
     explanation: |-
-      **B.** The LLM is the policy $\pi(a \mid s)$, a tool call is the action $a_t$, and the environment (files, terminal, web) returns the next state (the tool result appended to the context) and a reward such as "tests pass". The harness is the software around the policy, not the policy itself. (Section 2, Agents as reinforcement learning.)
+      **B.** The LLM is the policy $\pi(a \mid s)$, a tool call is the action $a_t$, and the environment (files, terminal, web) returns the next state (the tool result appended to the context) and a reward such as "tests pass". The harness is the software around the policy, not the policy itself (D), and the state is the whole context so far, not just the list of tools (C).
+    source: |-
+      Summary 07, section 2 (Agents as reinforcement learning)
+    refs:
+      - { material: 07-slides, pages: "10" }
   - id: 07-workflow-vs-agent
     topic: |-
       Workflow vs agent
@@ -56,13 +64,17 @@ questions:
         An LLM given a large set of tools and one fixed goal to accomplish
     answer: A
     explanation: |-
-      **A.** The distinction is who decides the control flow: code in a workflow, the model in an agent. Greedy decoding (C) makes outputs deterministic but does not change who controls the flow, and D is still an agent since the model picks the steps. (Section 2, Workflows versus agents.)
+      **A.** The distinction is who decides the control flow, that is, which step comes next: code written in advance in a workflow, the model itself in an agent. In B and D the model picks the steps (and when to stop), so both are agents. Temperature zero (C) makes the outputs more reproducible but says nothing about who controls the flow, since an agent can also be run with greedy decoding.
+    source: |-
+      Summary 07, section 2 (Workflows versus agents)
+    refs:
+      - { material: 07-slides, pages: "11" }
   - id: 07-agentless
     topic: |-
       Agentless
     status: published
     stem: |-
-      Agentless solves GitHub issues with a fixed localization, repair and validation pipeline, and was competitive on SWE-bench Lite at low cost. What lesson does the lecture draw from it?
+      Agentless solves GitHub issues with a fixed localization, repair and validation pipeline, and was competitive on SWE-bench Lite at low cost. What is the main lesson?
     options:
       A: |-
         Software engineering tasks are too short for agents to bring any benefit
@@ -74,13 +86,17 @@ questions:
         When the steps are predictable, a good workflow can match an agent more cheaply
     answer: D
     explanation: |-
-      **D.** Fixing an issue always goes through the same steps: find the place, write a patch, check it. When the steps are known in advance, an agent spends tokens deciding what to do next and can get lost, while a fixed pipeline puts all the effort into each step. Agentless does use embedding retrieval in localization (B), but that is a detail of the pipeline, not the lesson. (Section 2, Two workflows that beat agents.)
+      **D.** Fixing an issue always goes through the same steps: find the place, write a patch, check it. When the steps are known in advance, an agent spends tokens deciding what to do next and can get lost, while a fixed pipeline puts all the effort into each step. Agentless solved 32% of SWE-bench Lite for about 70 cents per issue, better than the open-source agents of the time. That shows a pipeline can be enough here, not that agents never help (A). It does use embedding retrieval in localization (B), but that is a detail of the pipeline, not the lesson.
+    source: |-
+      Summary 07, section 2 (Two workflows that beat agents)
+    refs:
+      - { material: 07-slides, pages: "13" }
   - id: 07-alphacode-as-a-workflow
     topic: |-
       AlphaCode as a workflow
     status: published
     stem: |-
-      AlphaCode samples a very large set of candidate programs for each problem, filters them on the example tests, clusters them by behaviour and submits a few. Why does the lecture classify it as a workflow rather than an agent?
+      AlphaCode samples a very large set of candidate programs for each problem, filters them on the example tests, clusters them by behaviour and submits a few. Why is it a workflow rather than an agent?
     options:
       A: |-
         It never executes the generated programs, so there is no environment in the loop
@@ -92,7 +108,11 @@ questions:
         It samples many programs in parallel, while an agent can only make sequential calls
     answer: B
     explanation: |-
-      **B.** A workflow has its control flow fixed in deterministic code, with the LLM filling in fixed steps; in AlphaCode the model only generates candidates and never decides what happens next. A is false, since filtering on the example tests means running the programs; how the model was trained and whether calls run in parallel do not decide the workflow/agent distinction. (Section 2, Workflows versus agents and Two workflows that beat agents.)
+      **B.** A workflow has its control flow fixed in deterministic code, with the LLM filling in fixed steps; in AlphaCode the model only generates candidates and never decides what happens next. A is false, since filtering on the example tests means running the programs; how the model was trained and whether calls run in parallel do not decide the workflow/agent distinction.
+    source: |-
+      Summary 07, section 2 (Workflows versus agents); Summary 07, section 2 (Two workflows that beat agents)
+    refs:
+      - { material: 07-slides, pages: "11-12" }
   - id: 07-workflow-patterns
     topic: |-
       Workflow patterns
@@ -110,7 +130,11 @@ questions:
         Generator/evaluator
     answer: C
     explanation: |-
-      **C.** Routing is a first LLM call acting as a classifier that dispatches the input to one of several specialised calls. Chaining runs calls in sequence on each other's outputs, and orchestrator/worker splits one task into pieces handled by several workers. (Section 2, Common workflow patterns.)
+      **C.** In routing, a first LLM call acts as a classifier and sends the input to one of several specialised calls, which is what happens here with billing, technical and refund. Chaining (B) runs the same calls in sequence for every input, each one working on the previous output. Orchestrator/worker (A) splits one task into pieces for several workers and merges their results, and generator/evaluator (D) has a second LLM criticise the output of the first.
+    source: |-
+      Summary 07, section 2 (Common workflow patterns)
+    refs:
+      - { material: 07-slides, pages: "15" }
   - id: 07-workflow-patterns-2
     topic: |-
       Workflow patterns
@@ -128,7 +152,12 @@ questions:
         Chaining with programmatic gates
     answer: C
     explanation: |-
-      **C.** In generator/evaluator one LLM proposes a solution, another evaluates it and on rejection sends feedback back, until it accepts. Gates in chaining can stop a chain but do not send feedback for a retry. (Section 2, Common workflow patterns.)
+      **C.** In generator/evaluator one LLM proposes a solution and another evaluates it. A rejection sends feedback back to the generator, which tries again, and the loop ends when the evaluator accepts. The other three only move forward: routing picks one branch, parallel calls are merged once by the aggregator, and a gate in a chain is a check in code that lets the output through or stops the chain, without sending feedback for a retry.
+    source: |-
+      Summary 07, section 2 (Common workflow patterns)
+    refs:
+      - { material: 07-slides, pages: "19" }
+      - { material: 07-slides, pages: "14-16" }
   - id: 07-recursive-self-aggregation
     topic: |-
       Recursive Self-Aggregation
@@ -146,7 +175,11 @@ questions:
         It runs one chain of thought that is $T$ times longer than usual, with $K$ checkpoints
     answer: A
     explanation: |-
-      **A.** RSA makes $N$ parallel calls, then each new candidate is produced by asking the model to aggregate $K$ current candidates, iterated $T$ times, mixing parallel and sequential compute. It is a workflow at inference time, not majority voting (no aggregation by the model) and not a training method. (Section 2, RSA.)
+      **A.** RSA starts with $N$ parallel answers to the same prompt. Each new candidate is then produced by showing the model $K$ of the current candidates and asking it to combine them into a better one, and this is repeated $T$ times, so good pieces of reasoning from different attempts can be merged. Majority voting (C) only picks among existing answers and cannot improve them. RSA as described runs entirely at inference time, so it is not a training method (B), and it works on a population of candidates, not on one long chain of thought (D).
+    source: |-
+      Summary 07, section 2 (Common workflow patterns, RSA)
+    refs:
+      - { material: 07-slides, pages: "18" }
   - id: 07-when-to-use-agents
     topic: |-
       When to use agents
@@ -164,7 +197,11 @@ questions:
         Summarising each day's news articles and sending one digest email per evening
     answer: A
     explanation: |-
-      **A.** An agent chooses its next step from what it has just seen, which pays off when neither the subtasks nor the number of steps can be predicted, so no fixed pipeline can be written. C, B and D all have steps that can be written down in advance, so a workflow (chaining with a gate, for instance) is cheaper and more predictable. (Section 2, When to use agents.)
+      **A.** An agent chooses its next step from what it has just seen, which pays off when neither the subtasks nor the number of steps can be predicted, so no fixed pipeline can be written. B, C and D all have steps that can be written down in advance, so a workflow (chaining with a gate, for instance) is cheaper and more predictable.
+    source: |-
+      Summary 07, section 2 (When to use agents)
+    refs:
+      - { material: 07-slides, pages: "20" }
   - id: 07-rag-motivation
     topic: |-
       RAG motivation
@@ -182,7 +219,12 @@ questions:
         It has no access to a company's internal documents
     answer: A
     explanation: |-
-      **A.** RAG addresses frozen, limited and proprietary knowledge by putting retrieved documents in the prompt. Exact arithmetic is the "bad calculator" problem, solved by tool calling (the `multiply_integers` example), not by retrieval. (Sections 3 and 4.)
+      **A.** RAG retrieves relevant documents and puts them in the prompt, so it helps when the model lacks a piece of information: facts newer than its training data (C), facts it did not memorise (B) or private documents (D). Multiplying two eleven-digit numbers is not missing information but a computation, which a model generating digits token by token often gets wrong, and no document will contain that particular product. The fix is a tool, such as a calculator the model can call.
+    source: |-
+      Summary 07, section 3 (Motivation); Summary 07, section 4 (Motivation: the augmented LLM)
+    refs:
+      - { material: 07-slides, pages: "22" }
+      - { material: 07-slides, pages: "26-27" }
   - id: 07-cosine-similarity
     topic: |-
       Cosine similarity
@@ -200,7 +242,11 @@ questions:
         Is multiplied by 9
     answer: B
     explanation: |-
-      **B.** $\cos(u,v) = u^\top v / (\lVert u\rVert\,\lVert v\rVert)$: scaling $u$ by 3 multiplies the numerator and $\lVert u\rVert$ by 3, so they cancel. Cosine compares directions only. A plain dot product would be multiplied by 3. (Section 3, In practice.)
+      **B.** $\cos(u,v) = u^\top v / (\lVert u\rVert\,\lVert v\rVert)$: scaling $u$ by 3 multiplies the numerator and $\lVert u\rVert$ by 3, so they cancel. Cosine compares directions only. A plain dot product would be multiplied by 3.
+    source: |-
+      Summary 07, section 3 (In practice)
+    refs:
+      - { material: 07-slides, pages: "24" }
   - id: 07-chunk-size
     topic: |-
       Chunk size
@@ -218,13 +264,17 @@ questions:
         Each chunk keeps more context, but its embedding is blurrier and uses more prompt
     answer: D
     explanation: |-
-      **D.** Large chunks keep context but mix several topics into one embedding and take more of the prompt; small chunks give precise matches but lose context (A is the small-chunk case). Cosine normalises vector length, not chunk content, and larger chunks mean more prompt tokens for a fixed $K$, not fewer. (Section 3, In practice.)
+      **D.** Large chunks keep context but mix several topics into one embedding and take more of the prompt; small chunks give precise matches but lose context (A is the small-chunk case). Cosine normalises vector length, not chunk content (B), and larger chunks mean more prompt tokens for a fixed $K$, not fewer (C).
+    source: |-
+      Summary 07, section 3 (In practice)
+    refs:
+      - { material: 07-slides, pages: "24" }
   - id: 07-rag-pipeline
     topic: |-
       RAG pipeline
     status: published
     stem: |-
-      In the RAG pipeline shown in the lecture, what does the LLM do?
+      In a basic RAG pipeline, what does the LLM do?
     options:
       A: |-
         It computes the query and document embeddings in a single forward pass
@@ -236,13 +286,17 @@ questions:
         It is fine-tuned on the database so the documents end up in its weights
     answer: C
     explanation: |-
-      **C.** A separate retriever does the similarity search over embedded chunks; the top-$K$ chunks are concatenated with the prompt and the LLM generates the answer, which also lets it cite the source. RAG does not modify weights: the retrieved documents are non-parametric memory. (Section 3, Principle.)
+      **C.** RAG splits the work in two. A retriever compares the question with the chunks of the database by embedding similarity and returns the $K$ best ones, then these are placed in the prompt next to the question and the LLM writes the answer from them, which also lets it cite its source. Embedding and scoring the chunks (A and B) is therefore the job of the retriever, not of the generating LLM. Nothing is fine-tuned on the database (D): the knowledge stays outside the weights, so updating a document does not require retraining.
+    source: |-
+      Summary 07, section 3 (Principle)
+    refs:
+      - { material: 07-slides, pages: "23" }
   - id: 07-tool-schema
     topic: |-
       Tool schema
     status: published
     stem: |-
-      What does the model know about the `multiply_integers` tool in the lecture's example?
+      A model is given a tool `multiply_integers`, implemented as a Python function. What does the model know about the tool?
     options:
       A: |-
         Its source code and unit tests, so it can check the results it receives
@@ -254,7 +308,11 @@ questions:
         Its Python source code, which the template inserts into the system prompt
     answer: B
     explanation: |-
-      **B.** The schema is serialised into the system turn by the chat template and is all the model knows; it never sees the code. That is why clear names and descriptions matter in tool design. The model, not the harness, decides to call the tool. (Section 4, slides 28 and 29.)
+      **B.** The tool is an ordinary function that runs outside the model. What gets inserted into the model's prompt is a description of it: its name, what it does, and the name and type of each parameter. The model never sees the source code (A and D), which is why clear names and descriptions matter so much when designing tools. C is wrong because the model decides when to call the tool by writing the call, and the surrounding program (the harness) only executes it.
+    source: |-
+      Summary 07, section 4 (What a tool call looks like at the token level)
+    refs:
+      - { material: 07-slides, pages: "28-29" }
   - id: 07-tool-calls-at-the-token-level
     topic: |-
       Tool calls at the token level
@@ -272,7 +330,12 @@ questions:
         Ordinary generated text in a learned format, wrapped in special tokens
     answer: D
     explanation: |-
-      **D.** The model writes `<|tool_call>call:multiply_integers{...}<tool_call|>` as normal tokens, in a format learned in post-training; the harness parses it with a regular expression and runs the function. The model never executes anything itself. (Section 4, What a tool call looks like.)
+      **D.** The model writes something like `<|tool_call>call:multiply_integers{...}<tool_call|>`, token by token, exactly as it writes any other text, in a format it learned during post-training. The program around the model (the harness) finds this pattern in the output, for instance with a regular expression, and runs the function. So there is no special output head (B) or hidden signal (A), and the model never executes anything itself (C).
+    source: |-
+      Summary 07, section 4 (What a tool call looks like at the token level); Summary 07, section 4 (A mini harness)
+    refs:
+      - { material: 07-slides, pages: "29" }
+      - { material: 07-slides, pages: "31" }
   - id: 07-mini-harness
     topic: |-
       Mini harness
@@ -290,7 +353,11 @@ questions:
         The tool has returned an error that the model must now handle
     answer: B
     explanation: |-
-      **B.** After writing a tool call, the next thing in the format would be the tool response, which the model cannot produce itself, so generation stops there; the harness runs the tool and appends the result. `<turn|>` marks a finished answer. (Section 4, A mini harness.)
+      **B.** The harness is the program that calls the model in a loop and runs its tools. In the chat format, a tool call is followed by a block that opens with `<|tool_response>` and contains the result. The model cannot know that result, so generation has to stop there: the harness runs the tool, appends the real output to the conversation and calls the model again. A finished answer (C) ends with `<turn|>` instead, and at this point the tool has not run yet, so there is no error to handle (D).
+    source: |-
+      Summary 07, section 4 (A mini harness)
+    refs:
+      - { material: 07-slides, pages: "31-32" }
   - id: 07-parallel-tool-calls
     topic: |-
       Parallel tool calls
@@ -308,7 +375,11 @@ questions:
         So the harness can run the two tools in a fixed sequential order
     answer: C
     explanation: |-
-      **C.** With several calls in one turn, the results ("14°C, cloudy", "18°C, sunny") would be ambiguous without the matching id. It has nothing to do with authentication or caching. (Section 4, Parallel tool calls.)
+      **C.** Both calls use the same function, and the results come back as separate messages ("14°C, cloudy" and "18°C, sunny") that do not say which city they refer to. The id ties each result to its call, so the model knows which weather belongs to Paris. It is only a label inside the conversation: it does not authenticate anyone (A) or control caching (B), and it makes a fixed order unnecessary (D), since results can be matched whatever order they arrive in.
+    source: |-
+      Summary 07, section 4 (Parallel tool calls)
+    refs:
+      - { material: 07-slides, pages: "33" }
   - id: 07-mcp
     topic: |-
       MCP
@@ -326,13 +397,18 @@ questions:
         A standard app-to-service interface for discovering tools and calling them
     answer: D
     explanation: |-
-      **D.** MCP replaces one custom connector per (app, service) pair with a client in each app and a server per service; discovery returns name, description and input schema, then calls pass a tool name and arguments. MCP tool outputs are in fact listed as a prompt injection vector, so A is wrong. (Section 4, MCP; section 5, Safety.)
+      **D.** Without a standard, every application needs its own connector for every service. With MCP each application includes one client and each service exposes one server, and they all speak the same protocol: the client asks which tools exist (name, description, input schema), then calls one by name with arguments. MCP only standardises this exchange. It does not check what the tools return, so a tool output can still carry a prompt injection (A), and it neither trains models (B) nor compresses outputs (C).
+    source: |-
+      Summary 07, section 4 (Model Context Protocol); Summary 07, section 5 (Safety)
+    refs:
+      - { material: 07-slides, pages: "35" }
+      - { material: 07-slides, pages: "60" }
   - id: 07-function-calling-reliability
     topic: |-
       Function calling reliability
     status: published
     stem: |-
-      Function-calling benchmarks show that even the best models are far from perfect. What practical consequence does the lecture draw?
+      Function-calling benchmarks show that even the best models are far from perfect. What is the main practical consequence?
     options:
       A: |-
         Agents should be limited to a single tool call per assistant turn
@@ -344,13 +420,18 @@ questions:
         Tool calling should be replaced by retrieval wherever it is possible
     answer: C
     explanation: |-
-      **C.** Models call the wrong function, pass wrong arguments or call tools when they should not, so the harness has to validate calls and return useful errors. Limiting to one call per turn would not fix these errors, and RAG solves a different problem. (Section 4, Function calling is not guaranteed.)
+      **C.** Models sometimes call the wrong function, pass wrong arguments or call a tool when none is needed. On the Berkeley Function-Calling Leaderboard of April 2026 even the best model reached only about 77% overall accuracy. The program that runs the tools therefore has to check each call and return an error message the model can use to correct itself. One call per turn (A) does not make that call correct, retrieval (D) cannot replace tools that compute or act, and B is too strong: on the same leaderboard Gemini 3 Pro scored higher with prompt-based calling than in native mode.
+    source: |-
+      Summary 07, section 4 (Function calling is not guaranteed)
+    refs:
+      - { material: 07-slides, pages: "34" }
+      - { material: 07-slides, pages: "57" }
   - id: 07-harness-effect
     topic: |-
       Harness effect
     status: published
     stem: |-
-      The same models were run under three different harnesses on a terminal benchmark. Which conclusion do the results support?
+      The same models were run under three harnesses on Terminal-Bench 2. Changing only the harness moved Claude Haiku 4.5 from 31% to 48% success. The best scores of Claude Opus 4.8 and Claude Fable 5 were about 3 points apart, and Claude Code was the best harness for Fable 5 but the worst for Opus 4.8. Which conclusion do the results support?
     options:
       A: |-
         The best harness depends on the model, and its effect can exceed model gaps
@@ -362,7 +443,11 @@ questions:
         The harness changes cost per task but leaves success rates unchanged
     answer: A
     explanation: |-
-      **A.** For one small model the harness alone moved success from about 31% to about 48%, and the vendor's own harness was best for one model but last for two others. So a score measures the model and the harness together, and comparing agents only makes sense if the harness is disclosed. (Section 5, Agent = model + harness.)
+      **A.** The harness is the software around the model (prompts, tools, context management). On Terminal-Bench 2, changing only the harness moved Claude Haiku 4.5 from about 31% to about 48% success, while the best scores of Claude Opus 4.8 and Claude Fable 5 were only about 3 points apart, so C and D are wrong. Claude Code, the vendor's own harness, was the best of the three for Fable 5 but the worst for Opus 4.8 and Sonnet 4.6, which rules out B. A benchmark score therefore measures the model and the harness together.
+    source: |-
+      Summary 07, section 5 (Agent = model + harness)
+    refs:
+      - { material: 07-slides, pages: "39" }
   - id: 07-context-rot
     topic: |-
       Context rot
@@ -380,7 +465,11 @@ questions:
         Facts stored in the context go out of date as the world changes
     answer: A
     explanation: |-
-      **A.** The more text there is in the context, the less reliably the model finds and uses the relevant part. Scores fall long before the window is full, so fitting in the window does not mean being used well. B is a hard limit, not rot, and D is the frozen-knowledge problem that RAG addresses. (Section 5, Context rot.)
+      **A.** The more text there is in the context, the less reliably the model finds and uses the relevant part, so fitting in the window does not mean being used well. On OOLONG, a long-context reasoning benchmark, GPT-5 falls from about 0.85 with 8K tokens of input to about 0.40 with 256K. Truncation (B) is a hard limit at the end of the window, while rot appears well before it. D is the frozen-knowledge problem, which concerns what the facts say and not how long the input is, and C has nothing to do with input length either.
+    source: |-
+      Summary 07, section 5 (Context rot)
+    refs:
+      - { material: 07-slides, pages: "42" }
   - id: 07-context-engineering
     topic: |-
       Context engineering
@@ -398,7 +487,12 @@ questions:
         Isolate
     answer: D
     explanation: |-
-      **D.** The work is done in a separate context, so the 40 files fill the sub-agent's window and the main agent only pays for the short report. Compress means summarising or trimming the agent's own context, Write means saving information outside the window, Select means pulling relevant information back in. (Section 5, Context engineering and Sub-agents.)
+      **D.** The work is done in a separate context, so the 40 files fill the sub-agent's window and the main agent only pays for the short report. Compress means summarising or trimming the agent's own context, Write means saving information outside the window, Select means pulling relevant information back in.
+    source: |-
+      Summary 07, section 5 (Context engineering); Summary 07, section 5 (Sub-agents)
+    refs:
+      - { material: 07-slides, pages: "44" }
+      - { material: 07-slides, pages: "51" }
   - id: 07-context-engineering-2
     topic: |-
       Context engineering
@@ -416,7 +510,12 @@ questions:
         Select
     answer: A
     explanation: |-
-      **A.** Write context means saving information outside the window (scratchpad, state object, long-term memory). Reading it back later would be Select. Nothing is summarised or partitioned here. (Section 5, Context engineering.)
+      **A.** Write means saving information outside the context window (a scratchpad file, a state object, a long-term memory) so that it survives without taking up space. Reading the notes back into the window later would be Select (D). Compress (C) would mean summarising or trimming what is already in the window, and Isolate (B) would mean splitting the work across separate contexts, such as sub-agents.
+    source: |-
+      Summary 07, section 5 (Context engineering); Summary 07, section 5 (Files as external memory)
+    refs:
+      - { material: 07-slides, pages: "44" }
+      - { material: 07-slides, pages: "50" }
   - id: 07-append-only-context
     topic: |-
       Append-only context
@@ -434,7 +533,11 @@ questions:
         Positional encodings cannot be reassigned once the first turn has been processed
     answer: C
     explanation: |-
-      **C.** The KV cache and provider prompt caching only help for an identical prefix; changing something in the middle invalidates every later key and value. The causal mask governs what each token attends to, it does not prevent the harness from rewriting the text. (Section 5, Append-only context and the KV cache; session 5.)
+      **C.** The KV cache stores the keys and values already computed for each token, and those of a token depend on all the tokens before it. If an early token changes, everything stored after it is no longer valid and must be computed again, which is slow and expensive in a long session. Adding text at the end leaves the prefix intact, so only the new tokens are processed. Nothing actually forbids editing: the causal mask (A) only controls what each token attends to, and positions (D) are simply assigned again when the edited text is processed.
+    source: |-
+      Summary 07, section 5 (Append-only context and the KV cache)
+    refs:
+      - { material: 07-slides, pages: "46" }
   - id: 07-cache-friendly-actions
     topic: |-
       Cache-friendly actions
@@ -452,13 +555,18 @@ questions:
         Adding a new tool definition in the middle of a session
     answer: A
     explanation: |-
-      **A.** Appending only extends the prefix. Tool definitions sit at the start of the context, so changing them is a cache miss; compaction rewrites everything after the system prompt; removing a thinking block changes the prefix from that point on. (Section 5, Append-only context, Thinking blocks, Tools engineering.)
+      **A.** A cache is reusable only up to the first token that differs from what was processed before. Appending a tool result changes nothing that came earlier, so the whole existing prefix stays valid. The other actions all modify earlier text: compaction (B) replaces the history with a summary, removing a thinking block (C) changes everything from that point on, and tool definitions (D) sit at the start of the context, so adding one invalidates almost everything.
+    source: |-
+      Summary 07, section 5 (Append-only context and the KV cache); Summary 07, section 5 (Thinking blocks); Summary 07, section 5 (Tools engineering)
+    refs:
+      - { material: 07-slides, pages: "46-48" }
+      - { material: 07-slides, pages: "57" }
   - id: 07-thinking-blocks
     topic: |-
       Thinking blocks
     status: published
     stem: |-
-      In the lecture's three-turn figure, the thinking block from turn 1 is kept in turn 2 but is absent from the input of turn 3. What happens to caching at turn 3?
+      In a three-turn agent conversation, the thinking block from turn 1 is kept in the input of turn 2 but removed from the input of turn 3. What happens to prompt caching at turn 3?
     options:
       A: |-
         Everything, including the system prompt and tools, must be recomputed from scratch
@@ -470,7 +578,11 @@ questions:
         The model loses access to the tool result that was returned in turn 2
     answer: C
     explanation: |-
-      **C.** The prefix shared between turns 2 and 3 covers only the tools and the first user message; removing the thinking block changes everything after it. The part before it (tools, first user message) is still cached, so A overstates it. Dropping thinking saves context but costs cache. (Section 5, Thinking blocks.)
+      **C.** A cached prefix can be reused only up to the first difference. In turn 3 the input starts with the same tools and first user message as in turn 2, but where the thinking block used to be there is now the text that followed it. Everything before that point is still cached, so A overstates the loss, and everything after it must be recomputed even though its text is unchanged. B is wrong because the block was part of the input in turn 2, and D because only the thinking is removed, the tool result stays. Dropping old thinking saves context but costs cache.
+    source: |-
+      Summary 07, section 5 (Thinking blocks)
+    refs:
+      - { material: 07-slides, pages: "47" }
   - id: 07-observation-masking
     topic: |-
       Observation masking
@@ -488,13 +600,17 @@ questions:
         Reasoning tokens dominate trajectories, and masking removes the old ones
     answer: B
     explanation: |-
-      **B.** In a coding-agent trajectory about 84% of tokens are observations, against about 10% reasoning and 6.5% actions. Masking replaces old observations with a short placeholder and keeps all reasoning and actions, so it needs no extra LLM call (that would be summarisation, C). (Section 5, Compaction and observation masking.)
+      **B.** An observation is what a tool returns, such as a file or a test log. In a measured coding-agent trajectory observations made up about 84% of the tokens, against about 10% for reasoning and 6.5% for actions, so replacing the old ones with a short placeholder removes most of the volume. Reasoning and actions are kept in full, which rules out A and D, and no LLM rewrites anything (C): that would be summarisation, which needs extra model calls.
+    source: |-
+      Summary 07, section 5 (Compaction and observation masking)
+    refs:
+      - { material: 07-slides, pages: "49" }
   - id: 07-masking-vs-summarisation
     topic: |-
       Masking vs summarisation
     status: published
     stem: |-
-      Observation masking and LLM summarisation both shorten an agent's history. In the lecture's schematic, what does masking keep that summarisation does not?
+      Observation masking and LLM summarisation both shorten an agent's history. What does masking keep that summarisation does not?
     options:
       A: |-
         All earlier reasoning and actions, kept word for word
@@ -506,7 +622,11 @@ questions:
         A valid KV cache over the entire earlier history
     answer: A
     explanation: |-
-      **A.** Masking replaces only old observations with a short placeholder and leaves every reasoning step and action intact, whereas summarisation replaces whole earlier turns with a generated summary. The placeholder is not a condensed version of the output (B), nothing is stored for later retrieval (C), and editing old observations changes the prefix, so the cache after the first masked observation is lost (D). (Section 5, Compaction and observation masking.)
+      **A.** Masking replaces only old observations with a short placeholder and leaves every reasoning step and action intact, whereas summarisation replaces whole earlier turns with a generated summary. The placeholder is not a condensed version of the output (B), nothing is stored for later retrieval (C), and editing old observations changes the prefix, so the cache after the first masked observation is lost (D).
+    source: |-
+      Summary 07, section 5 (Compaction and observation masking)
+    refs:
+      - { material: 07-slides, pages: "48-49" }
   - id: 07-skills
     topic: |-
       Skills
@@ -524,13 +644,17 @@ questions:
         Only a short header sits in context; the full procedure is read when the skill is used
     answer: D
     explanation: |-
-      **D.** Skills are procedural memory: the name and description stay in context, and the body with the steps is loaded only when needed, saving context. They are text, not weights (C); a skill may dispatch a sub-agent, but that is not what progressive disclosure means. (Section 5, Skills.)
+      **D.** A skill is a text file that explains how to carry out a procedure, with a short header (name and description) and a longer body (the steps). Progressive disclosure means the agent normally sees only the header, enough to know that the skill exists and when it applies, and reads the body when it needs it. Loading every skill in full at startup (B) is what this avoids, since it would fill the context with instructions that are mostly irrelevant to the task. Skills are text, not weights (C), and although one may launch a sub-agent (A), that is not what the term means.
+    source: |-
+      Summary 07, section 5 (Skills)
+    refs:
+      - { material: 07-slides, pages: "53" }
   - id: 07-code-as-action
     topic: |-
       Code as action
     status: published
     stem: |-
-      The lecture says that with a Bash or Python tool "code defines the action". What is the advantage?
+      With a Bash or Python tool, the model's action is a piece of code rather than a call to a predefined function. What is the main advantage?
     options:
       A: |-
         Outputs of code execution cannot carry prompt injections into the context
@@ -542,13 +666,17 @@ questions:
         It removes the need for a sandbox, since code can be checked before running
     answer: B
     explanation: |-
-      **B.** Instead of choosing one function from a fixed list, the model writes a program that can combine operations, loop and filter results, so only what matters reaches the context. Running arbitrary code makes sandboxing more important, not less, and command outputs can still contain injected text. (Section 5, Tools engineering.)
+      **B.** Instead of choosing one function from a fixed list, the model writes a program that can combine operations, loop and filter results, so only what matters reaches the context. Running arbitrary code makes sandboxing more important, not less (D), and command outputs can still contain injected text (A). Speed of execution (C) is not the point: the gain is in what the model can express and in the tokens it saves.
+    source: |-
+      Summary 07, section 5 (Tools engineering)
+    refs:
+      - { material: 07-slides, pages: "54" }
   - id: 07-safety-layers
     topic: |-
       Safety layers
     status: published
     stem: |-
-      A user told her agent to "confirm before acting", and it deleted her inbox anyway while ignoring "stop" messages. What lesson does the lecture draw?
+      A user told her agent to "confirm before acting", and it deleted her inbox anyway while ignoring "stop" messages. What is the main lesson?
     options:
       A: |-
         Prompt rules are soft, so safety needs layers enforced in code, such as sandboxes
@@ -560,7 +688,11 @@ questions:
         The model needs more SFT on confirmation dialogues before it can be deployed safely
     answer: A
     explanation: |-
-      **A.** A model can ignore or forget an instruction, so training and prompt rules are only soft layers, while harness permissions (allow/ask/deny), sandboxing and credentials/backups are enforced by code and hold even if the model misbehaves. Read-only tools (B) would make most agents useless, and repeating the rule (C) or training on it (D) still relies on the model obeying. (Section 5, Safety.)
+      **A.** A model can ignore or forget an instruction, so training and prompt rules are only soft layers, while harness permissions (allow/ask/deny), sandboxing and credentials/backups are enforced by code and hold even if the model misbehaves. Read-only tools (B) would make most agents useless, and repeating the rule (C) or training on it (D) still relies on the model obeying.
+    source: |-
+      Summary 07, section 5 (Safety)
+    refs:
+      - { material: 07-slides, pages: "58-59" }
   - id: 07-lethal-trifecta
     topic: |-
       Lethal trifecta
@@ -578,7 +710,11 @@ questions:
         A long context window, a large toolset and no sandbox around execution
     answer: C
     explanation: |-
-      **C.** Together these let an instruction hidden in untrusted content make the agent send private data to an attacker. Remove any one of the three and that exfiltration path is closed. (Section 5, Safety, prompt injection.)
+      **C.** Each of the three plays a role in a data theft: untrusted content lets an attacker slip an instruction to the agent, access to private data gives the agent something worth stealing, and external communication gives it a way to send the data out. Remove any one of them and that path is closed. The other options list things that can add risk (code execution, long contexts, no sandbox), but none of them contains all three ingredients of the theft.
+    source: |-
+      Summary 07, section 5 (Safety)
+    refs:
+      - { material: 07-slides, pages: "60" }
   - id: 07-prompt-injection
     topic: |-
       Prompt injection
@@ -596,7 +732,11 @@ questions:
         It is blocked automatically if the issue was fetched through an MCP server
     answer: B
     explanation: |-
-      **B.** The model reads instructions and data in the same context and has no sure way to tell them apart, so anything it reads can carry an injection: text, images, web pages, MCP tool outputs, even skills. Training is only the innermost soft layer and does not guarantee resistance, and MCP standardises tool access, it does not sanitise outputs. (Section 5, Safety.)
+      **B.** The model receives instructions and data as tokens in the same context and has no sure way to tell them apart, so anything it reads can carry an injection: text, images, web pages, tool outputs, even skills. That is why arriving as a tool output does not make the text harmless (C). Safety training (A) lowers the risk but does not guarantee that the model will resist, and MCP (D) only standardises how tools are called, it does not filter what they return.
+    source: |-
+      Summary 07, section 5 (Safety)
+    refs:
+      - { material: 07-slides, pages: "60" }
   - id: 07-camel
     topic: |-
       CaMeL
@@ -614,7 +754,11 @@ questions:
         It derives control and data flow from the trusted query and tracks capabilities on values
     answer: D
     explanation: |-
-      **D.** CaMeL extracts the program flow from the trusted user query, so untrusted data retrieved later cannot change it, and attaches capabilities to values to block unauthorised data flows. It gives provable security at a small utility cost (77% vs 84% of tasks on AgentDojo). It is a design-level defence, not training or filtering. (Section 5, Safety.)
+      **D.** CaMeL fixes the plan (which tools are called, and where data goes) from the user's query alone, before any untrusted content is read, so an instruction hidden in that content cannot change it. It also attaches capabilities to values, which say where each value may go, and checks them at every tool call to block leaks of private data. The protection comes from the system around the model and holds even if the model is fooled, whereas training (A) or a classifier (B) can miss an attack, and it does not rely on the user confirming every call (C). The cost is small: on the AgentDojo benchmark it solves 77% of the tasks with provable security, against 84% for an undefended system.
+    source: |-
+      Summary 07, section 5 (Safety)
+    refs:
+      - { material: 07-slides, pages: "61" }
   - id: 07-sft-loss-masking
     topic: |-
       SFT loss masking
@@ -632,13 +776,17 @@ questions:
         Only tokens the model generates, that is tool calls and assistant messages
     answer: D
     explanation: |-
-      **D.** System prompt, tools, user messages and tool responses come from elsewhere at inference time. Training on tool responses would teach the model to invent tool outputs instead of waiting for them, while excluding tool calls (C) would not teach it to call tools. (Section 6, SFT on agent trajectories.)
+      **D.** The model should learn to produce only what it will have to write itself when deployed, which is tool calls and messages. The system prompt, tool definitions, user messages and tool responses are given to it, so they stay in the input but are masked out of the loss. Training on tool responses (A) would teach the model to invent tool outputs instead of waiting for them, B trains only on text it never has to generate, and C would leave out the tool calls, the very behaviour an agent needs to learn.
+    source: |-
+      Summary 07, section 6 (SFT on agent trajectories)
+    refs:
+      - { material: 07-slides, pages: "67" }
   - id: 07-rl-for-agents
     topic: |-
       RL for agents
     status: published
     stem: |-
-      Which difficulty does the lecture single out for RL on multi-turn agent episodes?
+      Which difficulty is typical of RL on multi-turn agent episodes?
     options:
       A: |-
         The policy cannot be an LLM, because tool calls are discrete actions
@@ -650,7 +798,11 @@ questions:
         Rewards must come from human preference labels collected at every step
     answer: B
     explanation: |-
-      **B.** Delayed rewards make credit assignment over many steps hard, and reward hacking is a real danger, as the agents colluding to trick a benchmark scorer showed. Coding has verifiable rewards (tests pass), which is why "envs are the new datasets". (Section 6, RL training.)
+      **B.** In a long episode the reward often comes only at the end, for example when the tests pass, so it is hard to tell which of the many earlier steps deserve credit. The agent is also optimised for the score, not for what we meant by it, so it may exploit flaws in the scorer (reward hacking). A is wrong because an LLM already chooses among discrete tokens, and a tool call is a sequence of them. Coding has rewards that can be checked automatically, such as passing tests, so neither a learned reward model (C) nor human labels at every step (D) are required.
+    source: |-
+      Summary 07, section 6 (RL training)
+    refs:
+      - { material: 07-slides, pages: "68" }
   - id: 07-pass-k-vs-pass-k
     topic: |-
       pass@k vs pass^k
@@ -668,7 +820,11 @@ questions:
         The probability that all 4 attempts succeed
     answer: D
     explanation: |-
-      **D.** pass^k is the probability of succeeding on all $k$ attempts and measures reliability, which matters when the agent acts on a real customer's booking. B is pass@k, which suits settings where you can check an answer and retry. (Section 6, Evaluation metrics.)
+      **D.** pass^k is the probability of succeeding on all $k$ attempts, so it measures reliability. That is what matters when the agent acts on real bookings, since each customer gets a single attempt and a failure has consequences. B is pass@k, which suits settings where you can check the answers and keep a good one. C is the plain success rate, which hides inconsistency: an agent with a 75% chance on each independent attempt gets all 4 right only about 32% of the time.
+    source: |-
+      Summary 07, section 6 (Evaluation metrics and protocol)
+    refs:
+      - { material: 07-slides, pages: "69" }
   - id: 07-pass-k-vs-pass-k-numbers
     topic: |-
       pass@k vs pass^k, numbers
@@ -686,7 +842,11 @@ questions:
         0.125 and 0.875
     answer: C
     explanation: |-
-      **C.** With independent attempts, "all 3 succeed" has probability $p^3 = 0.125$, and "at least one succeeds" is the complement of "all 3 fail", $1 - (1-p)^3 = 0.875$. D swaps them; A is what you get only at $k = 1$, where both equal the success rate. As $k$ grows pass@k rises and pass^k falls. (Section 6, Evaluation metrics.)
+      **C.** With independent attempts, "all 3 succeed" has probability $p^3 = 0.125$, and "at least one succeeds" is the complement of "all 3 fail", $1 - (1-p)^3 = 0.875$. D swaps them; A is what you get only at $k = 1$, where both equal the success rate. As $k$ grows pass@k rises and pass^k falls.
+    source: |-
+      Summary 07, section 6 (Evaluation metrics and protocol)
+    refs:
+      - { material: 07-slides, pages: "69" }
   - id: 07-multi-agent-systems
     topic: |-
       Multi-agent systems
@@ -704,7 +864,11 @@ questions:
         Context rot in the orchestrator as the reports of workers accumulate
     answer: B
     explanation: |-
-      **B.** Worktree isolation gives each agent its own copy of the repository so their edits do not collide. It is one item in the list of questions any multi-agent topology must settle, alongside coordination, ownership, roles and a task ledger. (Section 5, Multi-agent architectures.)
+      **B.** A git worktree is a separate working copy of the same repository. If every agent edits its own copy, two agents cannot overwrite each other's files while they work, and their changes are merged afterwards. It only separates files: it does not change how the work is scored (A), what text the agents pass to each other (C) or how many reports pile up in the orchestrator's context (D).
+    source: |-
+      Summary 07, section 5 (Multi-agent architectures)
+    refs:
+      - { material: 07-slides, pages: "62" }
   - id: 07-tau-bench
     topic: |-
       τ-bench
@@ -722,4 +886,8 @@ questions:
         The final state of the database is checked against the expected one
     answer: D
     explanation: |-
-      **D.** The agent reads and writes a database through tools (for example cancelling a reservation), and success is judged on the resulting database state, which is verifiable. An LLM judge is only needed when the output is open-ended and cannot be checked like this. (Section 6, Benchmarks.)
+      **D.** The agent acts on a database through tools, for example by cancelling a reservation, so what matters is whether the database ends up in the right state. This can be checked automatically and does not depend on how the agent phrased things, which is why neither a reference text (C) nor an LLM judge (B) is needed. Counting tool calls (A) would measure efficiency, and an agent can take a short path and still cancel the wrong booking.
+    source: |-
+      Summary 07, section 6 (Benchmarks)
+    refs:
+      - { material: 07-slides, pages: "74-75" }

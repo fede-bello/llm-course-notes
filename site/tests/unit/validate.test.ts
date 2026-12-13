@@ -2,13 +2,13 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { checkSchemaFile, checkSessions, quizFileSets, schemaText } from '../../scripts/validate-questions';
+import { checkMaterials, checkSchemaFile, checkSessions, quizFileSets, schemaText } from '../../scripts/validate-questions';
 import { buildPayload, loadQuiz, loadQuizFile, questionHash } from '../../src/lib/content/loadQuestions';
 import { QUIZ_DIR, QUIZ_SCHEMA_FILE, SESSIONS_FILE } from '../../src/lib/content/paths';
 
 const FILE = '04-post-training-and-alignment.yaml';
 
-/** A valid file with one question; the stem sits on line 9, option A on line 12. */
+/** A valid file with one question; the stem sits on line 9, option A on line 12, source on 22, the first ref on 25. */
 function quizYaml(q: Partial<Record<string, string>> = {}, head = 'set: "04"'): string {
   const field = (k: string, v: string) => q[k] ?? v;
   return [
@@ -33,6 +33,10 @@ function quizYaml(q: Partial<Record<string, string>> = {}, head = 'set: "04"'): 
     `    answer: ${field('answer', 'A')}`,
     '    explanation: |-',
     `      ${field('explanation', '**A.** The KL term keeps the policy close to it.')}`,
+    '    source: |-',
+    `      ${field('source', 'Summary 04, section 4 (Direct preference optimization)')}`,
+    '    refs:',
+    `      ${field('refs', '- { material: 04-slides, anchor: "the-dpo-loss", label: "The DPO loss" }')}`,
     ...(q.extra ? [q.extra] : []),
     '',
   ].join('\n');
@@ -78,7 +82,7 @@ describe('question validator', () => {
     const { errors, res } = check(text);
     expect(errors).toEqual([
       'course/quiz/04-post-training-and-alignment.yaml:19 [04-bad-answer] answer "E" is not one of A, B, C, D (at questions.0.answer)',
-      'course/quiz/04-post-training-and-alignment.yaml:40 [04-unknown-field] unknown field "difficulty" (at questions.2)',
+      'course/quiz/04-post-training-and-alignment.yaml:48 [04-unknown-field] unknown field "difficulty" (at questions.2)',
     ]);
     expect(res?.questions.map((q) => q.id)).toEqual(['04-good']);
     expect(res?.set).toMatchObject({ id: '04', count: 1 });
@@ -208,9 +212,105 @@ describe('question validator', () => {
     ]);
   });
 
-  it('requires a source on proposed questions', () => {
-    expect(check(quizYaml({ status: 'proposed' })).errors).toEqual([at(7, 'a proposed question needs a source (the summary section it comes from)')]);
-    expect(check(quizYaml({ status: 'proposed', extra: '    source: |-\n      Summary 04, section 5' })).errors).toEqual([]);
+  it('requires source and refs, also on published questions', () => {
+    const noSource = quizYaml().replace(/ {4}source: \|-\n[^\n]*\n/, '');
+    expect(check(noSource).errors).toEqual([at(4, 'missing field "source" (at questions.0.source)')]);
+    const noRefs = quizYaml().replace(/ {4}refs:\n[^\n]*\n/, '');
+    expect(check(noRefs).errors).toEqual([at(4, 'missing field "refs" (at questions.0.refs)')]);
+    expect(check(quizYaml({ source: '' })).errors).toEqual([at(22, 'source is empty')]);
+  });
+
+  it('rejects a source that names a summary or section that does not exist', () => {
+    expect(check(quizYaml({ source: 'Summary 04, section 42 (Nothing)' })).errors).toEqual([at(22, 'source: summary 04 has no section 42')]);
+    expect(check(quizYaml({ source: 'Summary 12, section 1' })).errors).toEqual([at(22, 'source: there is no summary 12')]);
+    const { errors } = check(quizYaml({ source: 'Section 4' }));
+    expect(errors).toHaveLength(1);
+    expect(errors[0]).toContain('source: "Section 4" must name a summary section, like "Summary 04, section 4 (Title)"');
+    expect(check(quizYaml({ source: 'HW2 statement, Part 2' })).errors).toEqual([]);
+  });
+
+  describe('refs', () => {
+    const ref = (refs: string) => check(quizYaml({ refs }));
+
+    it.each([
+      ['a page', '- { material: 01-slides, pages: "22" }'],
+      ['a range', '- { material: 03-slides-1, pages: "40-42" }'],
+      ['a PDF without a public URL', '- { material: 07-slides, pages: "3" }'],
+      ['notes', '- { material: 04-notes, anchor: "kto", label: "KTO" }'],
+      ['a notebook', '- { material: 02-notebook, label: "A single attention head" }'],
+      ['the statement', '- { material: 08-statement, label: "Part 2, The model" }'],
+    ])('accepts %s', (_name, refs) => {
+      expect(ref(refs).errors).toEqual([]);
+    });
+
+    it.each([
+      ['an unknown material', '- { material: 01-slide, pages: "22" }', /^unknown material "01-slide"; use one of 01-slides, 02-perspectives, .*08-statement$/],
+      ['the optional post', '- { material: 01-post, label: "Intro" }', /^material "01-post" \(Optional reading: .*\) cannot be used in refs/],
+      ['the recording', '- { material: 04-recording, label: "Intro" }', /^material "04-recording" .* cannot be used in refs/],
+      ['a PDF without pages', '- { material: 01-slides }', /^a ref to 01-slides needs pages; "pages" is missing$/],
+      ['a label on a PDF', '- { material: 01-slides, pages: "22", label: "x" }', /^a ref to 01-slides takes only pages, not "label"$/],
+      ['pages on HTML slides', '- { material: 04-slides, pages: "3", anchor: "a", label: "b" }', /^a ref to 04-slides takes only anchor and label, not "pages"$/],
+      ['an anchor without label', '- { material: 04-notes, anchor: "kto" }', /^a ref to 04-notes needs anchor and label; "label" is missing$/],
+      ['an anchor on a notebook', '- { material: 04-notebook, anchor: "a", label: "b" }', /^a ref to 04-notebook takes only label, not "anchor"$/],
+      ['a descending range', '- { material: 01-slides, pages: "42-40" }', /^pages "42-40" must be one PDF page/],
+      ['page 0', '- { material: 01-slides, pages: "0" }', /^pages "0" must be one PDF page/],
+      ['a page with p.', '- { material: 01-slides, pages: "p. 3" }', /^pages "p. 3" must be one PDF page/],
+      ['an unquoted page', '- { material: 01-slides, pages: 22 }', /^pages must be a quoted string like "22" or "40-42", not 22 \(at questions\.0\.refs\.0\.pages\)$/],
+      ['an anchor with #', '- { material: 04-slides, anchor: "#/kto", label: "KTO" }', /^anchor "#\/kto" must be the bare id/],
+      ['LaTeX in a label', "- { material: 04-slides, anchor: \"kto\", label: '$\\beta$' }", /must be plain text, without LaTeX/],
+      ['an unknown key', '- { material: 01-slides, page: "22" }', /^unknown field "page"/],
+      ['a bare id', '- 01-slides', /^each ref must look like - \{ material: 01-slides, pages: "22" \}/],
+      ['a ref without the dash', '{ material: 01-slides, pages: "22" }', /^refs must be a list, with each line like - \{/],
+      ['a fifth item', Array.from({ length: 5 }, (_, i) => `- { material: 01-slides, pages: "${i + 1}" }`).join('\n      '), /^refs must have 1 to 4 items/],
+    ])('rejects %s', (_name, refs, message) => {
+      const { errors } = ref(refs);
+      expect(errors).toHaveLength(1);
+      const m = new RegExp(`^course/quiz/${FILE}:(\\d+) \\[04-dpo-reference-model\\] (.*)$`).exec(errors[0])!;
+      expect(Number(m[1])).toBe(25);
+      expect(m[2]).toMatch(message);
+    });
+
+    it('rejects an empty list', () => {
+      expect(check(quizYaml().replace(/refs:\n[^\n]*\n/, 'refs: []\n')).errors).toEqual([at(24, 'refs must have 1 to 4 items (at questions.0.refs)')]);
+    });
+  });
+
+  it.each([
+    '**A.** It anchors the policy (section 4).',
+    '**A.** It anchors the policy. (Section 5, Safety.)',
+    '**A.** It anchors the policy (Session 2, §5, lab "a single (attention) head").',
+    '**A.** It anchors the policy (slide 12).',
+    '**A.** It anchors the policy (statement, Part 2).',
+    '**A.** It anchors the policy, see section 4 for the proof.',
+  ])('rejects an explanation that points to a section: %s', (explanation) => {
+    const { errors } = check(quizYaml({ explanation }));
+    expect(errors).toHaveLength(1);
+    expect(errors[0]).toMatch(/:21 \[04-dpo-reference-model\] explanation (ends with|contains) the pointer ".*"; move it to source/);
+  });
+
+  it.each([
+    'The slide says it anchors the policy.',
+    'The lecture explicitly shows this.',
+    'The slides cross out option B.',
+    'As the course notes, it anchors.',
+    'Session 2 also notes that it anchors.',
+    'According to the lecture notes, it anchors.',
+  ])('rejects an explanation that argues from the material: %s', (text) => {
+    const { errors } = check(quizYaml({ explanation: `**A.** ${text}` }));
+    expect(errors).toHaveLength(1);
+    expect(errors[0]).toMatch(/explanation argues from the material \(".*"\); give the reason itself/);
+  });
+
+  it.each([
+    'The KL term keeps the policy close (and B is the reward model).',
+    'It grows with the session (part of the context is reused).',
+    'Each slide of the window shows the model $W$ tokens.',
+    'The model of course shows no change (a sliding window).',
+    'The harness notes the file name and the summary lists what was done.',
+    'In the GPU example of the lecture, memory traffic takes 10 times longer.',
+    'Nothing in the statement says codons are equally frequent.',
+  ])('accepts ordinary prose: %s', (text) => {
+    expect(check(quizYaml({ explanation: `**A.** ${text}` })).errors).toEqual([]);
   });
 
   it('warns about a long correct option and a long stem', () => {
@@ -262,6 +362,7 @@ describe('real course content', () => {
     expect(checkSchemaFile()).toEqual([]);
     expect(fs.readFileSync(QUIZ_SCHEMA_FILE, 'utf8')).toBe(schemaText());
     expect(checkSessions(SESSIONS_FILE, quizFileSets())).toEqual([]);
+    expect(checkMaterials()).toEqual([]);
   });
 });
 
@@ -286,6 +387,13 @@ describe('payload', () => {
     expect(questionHash(q)).toMatch(/^[0-9a-f]{10}$/);
     expect(questionHash({ ...q, answer: 'B' })).not.toBe(questionHash(q));
     expect(questionHash({ ...q })).toBe(questionHash(q));
+  });
+
+  it('keeps explanation, source and refs out of the hash, so editing them keeps progress', () => {
+    const a = check(quizYaml()).res!.questions[0];
+    const b = check(quizYaml({ explanation: '**A.** Reworded.', source: 'Summary 04, section 5', refs: '- { material: 01-slides, pages: "2" }' })).res!.questions[0];
+    expect(b.explanationHtml).not.toBe(a.explanationHtml);
+    expect(b.hash).toBe(a.hash);
   });
 
   it('keeps the committed fixture in the payload shape', () => {

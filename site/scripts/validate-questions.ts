@@ -1,5 +1,5 @@
 /**
- * Validates course/quiz/*.yaml, course/sessions.yaml and course/quiz/schema.json.
+ * Validates course/quiz/*.yaml, course/sessions.yaml, course/homework.yaml and course/quiz/schema.json.
  * Usage: npm run validate              print every error and warning, exit 1 on any error
  *        npm run schema                (re)write course/quiz/schema.json from the zod schema
  */
@@ -7,18 +7,20 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { LineCounter, parseDocument } from 'yaml';
+import type { z } from 'zod';
 import { loadQuiz, quizFiles, relToRepo } from '../src/lib/content/loadQuestions';
-import { COURSE_DIR, QUIZ_DIR, QUIZ_SCHEMA_FILE, SESSIONS_FILE } from '../src/lib/content/paths';
-import { quizJsonSchema, sessionsFileSchema } from '../src/lib/content/schema';
+import { COURSE_DIR, HOMEWORK_FILE, QUIZ_DIR, QUIZ_SCHEMA_FILE, SESSIONS_FILE } from '../src/lib/content/paths';
+import { citableIds, loadMaterials } from '../src/lib/content/refs';
+import { homeworkFileSchema, quizJsonSchema, sessionsFileSchema } from '../src/lib/content/schema';
 
 export function schemaText(): string {
-  return `${JSON.stringify(quizJsonSchema(), null, 2)}\n`;
+  return `${JSON.stringify(quizJsonSchema(citableIds(loadMaterials())), null, 2)}\n`;
 }
 
 export function checkSchemaFile(file = QUIZ_SCHEMA_FILE): string[] {
   const rel = relToRepo(file);
   if (!fs.existsSync(file)) return [`${rel}:1 missing; run npm run schema`];
-  return fs.readFileSync(file, 'utf8') === schemaText() ? [] : [`${rel}:1 differs from the zod schema; run npm run schema`];
+  return fs.readFileSync(file, 'utf8') === schemaText() ? [] : [`${rel}:1 differs from the zod schema or the material ids; run npm run schema`];
 }
 
 /** Set ids that have a quiz file, whether or not it loads; a broken file is reported by the loader. */
@@ -26,11 +28,11 @@ export function quizFileSets(dir = QUIZ_DIR): Set<string> {
   return new Set(quizFiles(dir).map((f) => path.basename(f).slice(0, 2)));
 }
 
-export function checkSessions(file = SESSIONS_FILE, quizSets: Set<string> = quizFileSets()): string[] {
+/** Parses and validates one YAML file; `data` is undefined when there are problems. */
+function readYaml<T>(file: string, schema: z.ZodType<T>) {
   const rel = relToRepo(file);
   const lines = new LineCounter();
   const doc = parseDocument(fs.readFileSync(file, 'utf8'), { lineCounter: lines });
-  if (doc.errors.length > 0) return doc.errors.map((e) => `${rel}:${lines.linePos(e.pos[0]).line} YAML does not parse: ${e.message.split('\n')[0]}`);
   const lineOf = (p: (string | number)[]) => {
     for (let n = p.length; n >= 0; n--) {
       const node = doc.getIn(p.slice(0, n), true) as { range?: [number, number, number] } | undefined;
@@ -38,13 +40,41 @@ export function checkSessions(file = SESSIONS_FILE, quizSets: Set<string> = quiz
     }
     return 1;
   };
-  const parsed = sessionsFileSchema.safeParse(doc.toJS());
-  if (!parsed.success) {
-    return parsed.error.issues.map((i) => `${rel}:${lineOf(i.path as (string | number)[])} ${i.message} (at ${i.path.join('.')})`);
+  if (doc.errors.length > 0) {
+    const problems = doc.errors.map((e) => `${rel}:${lines.linePos(e.pos[0]).line} YAML does not parse: ${e.message.split('\n')[0]}`);
+    return { data: undefined, rel, lineOf, problems };
   }
+  const parsed = schema.safeParse(doc.toJS());
+  const problems = (parsed.error?.issues ?? []).map(
+    (i) => `${rel}:${lineOf(i.path as (string | number)[])} ${i.message} (at ${i.path.join('.')})`,
+  );
+  return { data: parsed.data, rel, lineOf, problems };
+}
+
+/** Material ids are unique across sessions.yaml and homework.yaml, and homework.yaml is valid. */
+export function checkMaterials(sessionsFile = SESSIONS_FILE, homeworkFile = HOMEWORK_FILE): string[] {
+  const sessions = readYaml(sessionsFile, sessionsFileSchema);
+  const homework = readYaml(homeworkFile, homeworkFileSchema);
+  const at = [
+    ...(sessions.data ?? []).flatMap((s, i) => s.materials.map((m, j) => ({ id: m.id, where: `${sessions.rel}:${sessions.lineOf([i, 'materials', j])}` }))),
+    ...(homework.data ?? []).map((m, i) => ({ id: m.id, where: `${homework.rel}:${homework.lineOf([i])}` })),
+  ];
+  const seen = new Map<string, string>();
+  const errors = [...homework.problems];
+  for (const { id, where } of at) {
+    const prev = seen.get(id);
+    if (prev) errors.push(`${where} duplicate material id "${id}", already used at ${prev}`);
+    else seen.set(id, where);
+  }
+  return errors;
+}
+
+export function checkSessions(file = SESSIONS_FILE, quizSets: Set<string> = quizFileSets()): string[] {
+  const { data, rel, lineOf, problems } = readYaml(file, sessionsFileSchema);
+  if (!data) return problems;
   const errors: string[] = [];
   const slugs = new Set<string>();
-  parsed.data.forEach((s, i) => {
+  data.forEach((s, i) => {
     if (slugs.has(s.slug)) errors.push(`${rel}:${lineOf([i, 'slug'])} duplicate slug "${s.slug}"`);
     slugs.add(s.slug);
     for (const key of ['summary', 'cheatsheet'] as const) {
@@ -70,8 +100,16 @@ function main(): void {
     console.log(`wrote ${relToRepo(QUIZ_SCHEMA_FILE)}`);
     return;
   }
+  const courseErrors = [...checkSessions(SESSIONS_FILE, quizFileSets(QUIZ_DIR)), ...checkMaterials()];
+  try {
+    loadMaterials();
+  } catch {
+    for (const e of courseErrors) console.error(`error: ${e}`);
+    console.error('The questions were not checked: fix sessions.yaml and homework.yaml first.');
+    process.exit(1);
+  }
   const res = loadQuiz(QUIZ_DIR);
-  const errors = [...res.errors, ...checkSchemaFile(), ...checkSessions(SESSIONS_FILE, quizFileSets(QUIZ_DIR))];
+  const errors = [...res.errors, ...checkSchemaFile(), ...courseErrors];
   for (const w of res.warnings) console.warn(`warning: ${w}`);
   for (const e of errors) console.error(`error: ${e}`);
   const proposed = res.questions.filter((q) => q.status === 'proposed').length;

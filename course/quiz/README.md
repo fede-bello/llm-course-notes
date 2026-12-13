@@ -2,7 +2,7 @@
 
 The exam (Thursday 2026-12-17) is on paper and only has multiple choice questions. 75% of it covers the course and 25% covers HW2. A wrong answer scores 0, so answer everything.
 
-These sets mimic that format: conceptual questions with four options and one correct answer, a short explanation and the summary section it comes from. The wrong options are meant to be tempting: common misconceptions, the right idea in the wrong place, a nearby method from another session. The website turns them into a practice bank and a timed exam simulator.
+These sets mimic that format: conceptual questions with four options and one correct answer, a short explanation, and links to the summary section and the official slides behind it. The wrong options are meant to be tempting: common misconceptions, the right idea in the wrong place, a nearby method from another session. The website turns them into a practice bank and a timed exam simulator.
 
 | File | Topic | Questions |
 |---|---|---|
@@ -45,12 +45,22 @@ questions:
     explanation: |-
       **C.** Why C is right, and why A, B and D are wrong.
     source: |-
-      Summary 04, section 5 (DPO)
+      Summary 04, section 4 (Direct preference optimization)
+    refs:                        # 1 to 4 places in the official materials
+      - { material: 04-slides, anchor: "the-dpo-loss", label: "The DPO loss" }
 ```
 
-Text is Markdown: `$...$` for math (rendered with KaTeX, so it must parse), `\$` for a literal dollar sign, backticks for code and tokens like `<eos>`. Raw HTML, images and non-http links are rejected. The explanation starts with `**<answer>.**`. New questions come in as `status: proposed` and need a `source`, shown under the explanation together with `author` ("Contributed by ..."). Most existing questions have no `source` field and name the summary section inside the explanation instead. Proposed questions show on the Vercel preview of a pull request (linked from the Vercel bot comment) with a "Proposed" badge, never on the live site, and the reviewer publishes them at merge.
+Text is Markdown: `$...$` for math (rendered with KaTeX, so it must parse), `\$` for a literal dollar sign, backticks for code and tokens like `<eos>`. Raw HTML, images and non-http links are rejected. The explanation starts with `**<answer>.**`. New questions come in as `status: proposed`. `author` is shown as "Contributed by ...". Proposed questions show on the Vercel preview of a pull request (linked from the Vercel bot comment) with a "Proposed" badge, never on the live site, and the reviewer publishes them at merge.
 
-Run `cd site && npm ci && npm run validate` to check every file; errors point to `file:line [id]`. CI runs the same validator plus the unit tests, the build and the end-to-end tests on every pull request. See [CONTRIBUTING.md](../../CONTRIBUTING.md) for the full contribution flow.
+Three fields explain the answer, each with its own job:
+
+- `explanation` gives the reason and stands alone: it never points to a section and never argues that "the slide says so".
+- `source` names our summary section, as `Summary 04, section 4 (Title)`, and the site links it to that section. Several are separated by `; `.
+- `refs` points to the official materials, shown as "Go deeper" links. `material` is an id from [`sessions.yaml`](../sessions.yaml) or [`homework.yaml`](../homework.yaml). PDF slides take `pages` (`"22"` or `"40-42"`), HTML slides and notes take `anchor` and `label`, notebooks and the HW2 statement take only `label`. Materials that are not online (lecture 7, the HW2 statement) show as plain text until they get a `url`. [CONTRIBUTING.md](../../CONTRIBUTING.md#refs-pointing-to-the-slides) shows how to find a page or an anchor.
+
+People's progress depends only on `id`, `stem`, `options` and `answer`, so editing these three fields never resets it.
+
+Run `cd site && npm ci && npm run validate` to check every file; errors point to `file:line [id]`. `npm run check-refs` checks that every cited page and anchor exists, against the public materials or a local copy (`npm run check-refs -- <folder>`). CI runs the same validator plus the unit tests, the build and the end-to-end tests on every pull request. See [CONTRIBUTING.md](../../CONTRIBUTING.md) for the full contribution flow.
 
 ## How these were made and checked
 

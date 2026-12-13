@@ -15,6 +15,14 @@ export interface QuizSet {
   count: number;
 }
 
+/** One place in the official materials, ready to show. */
+export interface RefLink {
+  /** "Lecture 1 slides, p. 22" */
+  text: string;
+  /** Absent while the material has no public URL. */
+  href?: string;
+}
+
 export interface QuestionData {
   id: string;
   set: SetId;
@@ -26,6 +34,9 @@ export interface QuestionData {
   options: { key: Letter; html: string }[];
   answer: Letter;
   explanationHtml: string;
+  /** Places in the official materials that back the answer. */
+  refs?: RefLink[];
+  /** The summary sections, linked to our own pages. */
   sourceHtml?: string;
   author?: string;
   status: 'proposed' | 'published';

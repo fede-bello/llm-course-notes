@@ -20,13 +20,17 @@ questions:
         Writing code whose correctness criterion exists only in your head
     answer: C
     explanation: |-
-      **C.** What matters is whether something other than your own judgement can catch a mistake. A task with an independent check (tests, a reference, a proof assistant, a baseline) can be delegated freely, and the best ones are hard to produce but cheap to check. A, B and D need care, because nothing outside your head verifies them. (Part 0)
+      **C.** What matters is whether something other than your own judgement can catch a mistake. Tests and a reference implementation do exactly that, so a wrong function is found cheaply, however confident the model sounded. In A and D the only check is your own reading, and you either cannot follow the argument or have never written down what "correct" means. In B the experiment can come out positive by luck or because of a bug, and since it says what you hoped, you are unlikely to look for the mistake (a baseline and an ablation would be a real check).
+    source: |-
+      Summary 02, Part 0 (Perspectives on generative AI)
+    refs:
+      - { material: 02-perspectives, anchor: "delegate-what-you-can-verify", label: "Delegate what you can verify" }
   - id: 02-failure-modes-of-generated-work
     topic: |-
       Failure modes of generated work
     status: published
     stem: |-
-      You ask a model "why does my method beat the baseline?" and it gives three convincing reasons, although your method does not actually beat the baseline. Which failure mode from the talk is this?
+      You ask a model "why does my method beat the baseline?" and it gives three convincing reasons, although your method does not actually beat the baseline. Which failure mode is this?
     options:
       A: |-
         Agreeable: the model builds on a false premise contained in the question
@@ -38,7 +42,11 @@ questions:
         Subtly wrong: a leakage or off-by-one error hidden in the analysis
     answer: A
     explanation: |-
-      **A.** This is the agreeable failure: the model accepts the premise and produces reasons whether or not it holds. Overconfidence (B) describes how answers are delivered, not accepting a wrong premise, and D and C are about hidden bugs in code or proofs. (Part 0)
+      **A.** The question contains a false claim (that the method wins), and the model builds on it instead of contesting it. It would have produced reasons whether or not the claim was true, which is what "agreeable" means here. The answer may well sound overconfident too (B), but that describes the tone in which any answer is delivered, not the origin of this error. C and D are about mistakes inside generated code, proofs or analyses, and here the mistake was already in the question.
+    source: |-
+      Summary 02, Part 0 (Perspectives on generative AI)
+    refs:
+      - { material: 02-perspectives, anchor: "fast-fluent-sometimes-wrong", label: "Fast, fluent, sometimes wrong" }
   - id: 02-baseline-loss
     topic: |-
       Baseline loss
@@ -56,7 +64,11 @@ questions:
         About 4.51 nats, which is log 91
     answer: D
     explanation: |-
-      **D.** A uniform distribution gives every token probability $1/V$, so the cross-entropy is $-\log(1/V) = \log V = \log 91 \approx 4.511$, the baseline every model must beat. 1/91 is the probability, not the loss, and log 2 would be a binary problem. (Section 1, Lab)
+      **D.** Nearly flat logits give every symbol a probability close to $1/V$, so the cross-entropy is $-\log(1/V) = \log V = \log 91 \approx 4.51$ nats, whatever the true next character is. This is the loss of a model that knows nothing, so a trained model must go below it, and a first value far from it usually points to a bug or a bad initialization. A gives the probability $1/91$ instead of its negative logarithm, B would be right for a vocabulary of two symbols, and C is the perplexity $e^{\log 91} = 91$, not the loss.
+    source: |-
+      Summary 02, section 1 (Language models); Summary 02, section 3 (Lab: the training loop and a bigram model)
+    refs:
+      - { material: 02-notes, anchor: "baseline-what-is-a-good-loss", label: "Baseline: what is a good loss?" }
   - id: 02-from-loss-to-perplexity
     topic: |-
       From loss to perplexity
@@ -74,7 +86,11 @@ questions:
         About 3.8
     answer: A
     explanation: |-
-      **A.** Perplexity is the exponential of the average loss, $e^{3.8} \approx 45$ (the GPT-2 "capital of France" example). 14 is $2^{3.8}$, which would be right only if the loss were in bits, and 0.022 is $e^{-3.8}$. (Section 1, Perplexity)
+      **A.** Perplexity is the exponential of the average loss per token, so it is $e^{3.8} \approx 45$: the model is as uncertain as if it chose uniformly among 45 tokens. B is $2^{3.8} \approx 14$, which would be right only if the loss were measured in bits, while nats go with base $e$. C is $e^{-3.8}$, the (geometric) average probability given to the correct token, which is the inverse of the perplexity. D is the loss itself.
+    source: |-
+      Summary 02, section 1 (Perplexity)
+    refs:
+      - { material: 02-slides, anchor: "perplexity", label: "Perplexity" }
   - id: 02-comparing-perplexities-across-tokenizers
     topic: |-
       Comparing perplexities across tokenizers
@@ -92,7 +108,11 @@ questions:
         A is better: about 1.1 bits per character against 2 for B
     answer: D
     explanation: |-
-      **D.** Perplexity is per token, so convert to bits per character: $\ln 20 \approx 3$ nats per token, divided by $4 \ln 2$, gives about 1.1 bits per character, while D is at $\log_2 4 = 2$. B is wrong because bits per byte is exactly that measure, and A gets the direction wrong (larger tokens carry more information, so the per-token loss is higher). (Section 1, Interview: comparing perplexities)
+      **D.** Perplexity is measured per token, and the tokens of the two models do not cover the same amount of text, so first convert both to bits per character. Model A has a loss of $\ln 20 \approx 3$ nats per token, which is $3 / \ln 2 \approx 4.3$ bits spread over 4 characters, about 1.1 bits per character. Model B has $\log_2 4 = 2$ bits per character, so model A predicts the same text better despite its higher perplexity. That is why option C fails, and option B is wrong because bits per character (or per byte) is precisely a tokenizer-independent measure. Option A picks the right model for a false reason: longer tokens carry more information each, so a larger vocabulary tends to give a higher loss per token.
+    source: |-
+      Summary 02, section 1 (Perplexity)
+    refs:
+      - { material: 02-notes, anchor: "interview-comparing-perplexities", label: "Interview: comparing perplexities" }
   - id: 02-what-perplexity-measures
     topic: |-
       What perplexity measures
@@ -110,7 +130,13 @@ questions:
         It is the inverse geometric mean of the token probabilities
     answer: D
     explanation: |-
-      **D.** $\exp(-\frac{1}{N}\sum \log p_t) = (\prod p_t)^{-1/N}$, the inverse geometric mean. A uniform model has perplexity $V$ (its loss is $\log V$, which is C's mix-up), and post-training usually raises perplexity on web text while making the model better at tasks. (Section 1, Perplexity)
+      **D.** Perplexity is $\exp(-\frac{1}{N}\sum_t \log p_t) = (\prod_t p_t)^{-1/N}$, where $p_t$ is the probability given to the $t$-th token. The average is taken on the logarithms, which makes it a geometric mean of the probabilities, then inverted, and not the arithmetic mean of $1/p$ as in A. A uniform model has loss $\log V$ and therefore perplexity $V$, so C confuses the loss with its exponential. B is reversed: post-training moves the model away from the distribution of web text and towards helpful answers, so its perplexity on web text usually goes up even though it gets better at tasks.
+    source: |-
+      Summary 02, section 1 (Perplexity)
+    refs:
+      - { material: 02-slides, anchor: "perplexity", label: "Perplexity" }
+      - { material: 02-notes, anchor: "perplexity", label: "Perplexity" }
+      - { material: 02-notes, anchor: "interview-comparing-perplexities", label: "Interview: comparing perplexities" }
   - id: 02-evaluation-context
     topic: |-
       Evaluation context
@@ -128,7 +154,11 @@ questions:
         Both give the same perplexity, since it depends only on the model and the tokenizer
     answer: B
     explanation: |-
-      **B.** Tokens at the start of each chunk lose their preceding context, so they are predicted worse and the perplexity rises. So perplexities are comparable only with the same context, which rules out D. (Section 1, Interview: comparing perplexities)
+      **B.** The more relevant text a model has already read, the better it predicts the next token. Cutting the text into independent chunks makes the model start from nothing every 512 tokens, so the first tokens of each chunk are predicted badly and raise the average loss, while a long sliding window keeps plenty of context before almost every token. D is therefore wrong: perplexity also depends on the evaluation protocol, and two values are comparable only with the same context. A and C go in the wrong direction, because a short context takes information away and does not make the text any easier to predict.
+    source: |-
+      Summary 02, section 1 (Perplexity)
+    refs:
+      - { material: 02-notes, anchor: "interview-comparing-perplexities", label: "Interview: comparing perplexities" }
   - id: 02-the-floor-of-perplexity
     topic: |-
       The floor of perplexity
@@ -146,13 +176,18 @@ questions:
         It is the cross-entropy of a uniform model over English characters
     answer: B
     explanation: |-
-      **B.** The lowest possible perplexity is the exponential of the entropy rate of the text itself, so no model can go below it, and it appears as the irreducible term of scaling laws. A uniform model over about 100 characters would be at about 6.6 bits, far above, and the KL is what training drives to zero, not the entropy. (Section 1, Interview: comparing perplexities)
+      **B.** The cross-entropy of a model equals the entropy of the text plus the KL divergence between the text distribution and the model. Training can only reduce the KL term, so even a perfect model keeps a loss equal to the entropy, because several continuations are often genuinely possible. Scaling laws, which describe how the loss falls with more parameters and data, include this floor as a constant irreducible term. A names the part that can go to zero, not the floor. C and D are losses of particular models, and both lie above the entropy (a uniform model over about 100 characters is at $\log_2 100 \approx 6.6$ bits per character).
+    source: |-
+      Summary 02, section 1 (Perplexity)
+    refs:
+      - { material: 02-notes, anchor: "interview-comparing-perplexities", label: "Interview: comparing perplexities" }
+      - { material: 02-slides, anchor: "cross-entropy-and-kl-divergence", label: "Cross-entropy and KL divergence" }
   - id: 02-vocabulary-too-small
     topic: |-
       Vocabulary too small
     status: published
     stem: |-
-      You replace a 50k-token BPE vocabulary by a byte-level vocabulary of 256 symbols, keeping everything else equal. Which consequence does the course point to?
+      You replace a 50k-token BPE vocabulary by a byte-level vocabulary of 256 symbols, keeping everything else equal. Which consequence should you expect?
     options:
       A: |-
         Sequences get about four times longer, so a context window holds less text
@@ -164,7 +199,12 @@ questions:
         The embedding and output matrices grow, so most parameters end up in the vocabulary layers
     answer: A
     explanation: |-
-      **A.** A small vocabulary means longer sequences (ByT5 is about four times longer), less text per window, more generation steps and layers spent reassembling words. D and B are the problems of a vocabulary that is too large, and C has the direction reversed: shorter tokens carry less information and get a lower per-token loss. (Section 2, Interview: choosing the vocabulary size)
+      **A.** A BPE token covers about 4 characters of English, while a byte covers about one, so the same text needs roughly four times more tokens. A context window with a fixed number of tokens then holds about four times less text, and generating a text takes more steps. B and D are the problems of a vocabulary that is too large: many tokens are then too rare to be trained well, and the embedding and output matrices, which have one row per token, become huge. C is reversed, since a single byte carries less information than a whole word piece and its loss per token is lower.
+    source: |-
+      Summary 02, section 2 (Tokenization)
+    refs:
+      - { material: 02-notes, anchor: "interview-choosing-the-vocabulary-size", label: "Interview: choosing the vocabulary size" }
+      - { material: 02-slides, anchor: "1-tokenization", label: "1. Tokenization" }
   - id: 02-counting-letters
     topic: |-
       Counting letters
@@ -182,13 +222,17 @@ questions:
         Attention cannot count beyond the dimension of a single head
     answer: C
     explanation: |-
-      **C.** The tokenizer turns the word into one or two ids before the model sees it. The letters are not in the input, so the model can only answer if it has memorized how each token is spelled. The problem comes before the softmax, the positions or the attention heads, so A, B and D look in the wrong place. (Section 2, Interview: choosing the vocabulary size)
+      **C.** The tokenizer turns the word into one or two integer ids before the model sees anything, and each id is then mapped to a vector. The letters are not in the input, so the model can only answer if it has learned from its training data how each token is spelled. The problem therefore arises before any softmax, position or attention head is involved, which is why A, B and D look in the wrong place.
+    source: |-
+      Summary 02, section 2 (Tokenization)
+    refs:
+      - { material: 02-notes, anchor: "interview-choosing-the-vocabulary-size", label: "Interview: choosing the vocabulary size" }
   - id: 02-why-the-single-head-is-worse-than-the-mlp
     topic: |-
       Why the single head is worse than the MLP
     status: published
     stem: |-
-      In the lab, a single causal attention head (276,059 parameters) reaches validation loss 2.214, worse than the window MLP (47,547 parameters, 1.638). What is the course's explanation?
+      In a character-level language model of French text, a single causal attention head with learned positional embeddings (276,059 parameters) reaches validation loss 2.214, worse than an MLP over a fixed window of previous characters (47,547 parameters, 1.638). What is the best explanation?
     options:
       A: |-
         Its outputs are averages of values plus a linear map, with nothing non-linear
@@ -200,7 +244,12 @@ questions:
         Its head dimension is too small, and raising it to 256 closes the gap
     answer: A
     explanation: |-
-      **A.** A single head can choose where to look but does nothing non-linear with what it reads, which is why attention needs an MLP next to it. It has more parameters than the MLP (C), the head-dimension experiment (16, 64, 256) shows no difference (D), and it does have a learned positional embedding (B). (Section 5, Lab: a single attention head)
+      **A.** An attention head chooses where to look, but what it returns is only a weighted average of value vectors, here followed by a linear layer. Nothing non-linear is applied to the information it gathers, so it cannot compute combinations of features such as "this letter after that one", which the hidden layer of an MLP can. Size is not the issue: the head has almost six times more parameters than the MLP (C), and training it with head dimensions 16, 64 and 256 gives the same loss within noise (D). B would be a real problem, but this model adds a learned positional embedding to each character.
+    source: |-
+      Summary 02, section 5 (Lab: a single attention head)
+    refs:
+      - { material: 02-notes, anchor: "lab-attention", label: "Lab: a single attention head" }
+      - { material: 02-notes, anchor: "experiment-the-head-dimension", label: "Experiment: the head dimension" }
   - id: 02-embedding-versus-linear
     topic: |-
       Embedding versus Linear
@@ -218,7 +267,12 @@ questions:
         The embedding computes a non-linear map, while the linear layer computes a linear one
     answer: A
     explanation: |-
-      **A.** Row $i$ of the embedding equals the linear layer applied to the one-hot of $i$ (with the matrix transposed), but the lookup is a memory access that never builds the one-hot, costs no FLOPs, and gives gradients only to the rows used. C is wrong on the cost, and the rows are trained parameters (B). (Section 4, MLP language model; Section 3)
+      **A.** Multiplying a one-hot vector by a matrix just selects one row of that matrix, so both layers compute the same thing (up to a transpose in how the weights are stored). The embedding reads that row directly from memory, without building a vector of size $V$ or multiplying by all its zeros. It costs no FLOPs, which rules out C, and only the rows of tokens present in the batch were used, so only they receive a gradient. B is wrong because the rows are ordinary parameters trained with the rest of the model, and D because selecting a row is a linear function of the one-hot vector.
+    source: |-
+      Summary 02, section 4 (Lab: an MLP language model); Summary 02, section 3 (Embeddings)
+    refs:
+      - { material: 02-notes, anchor: "an-advanced-question", label: "An advanced question" }
+      - { material: 02-slides, anchor: "flops-of-a-transformer-forward-pass", label: "FLOPs of a Transformer forward pass" }
   - id: 02-superposition
     topic: |-
       Superposition
@@ -236,7 +290,11 @@ questions:
         Each coordinate is a floating-point number, so it can encode many bits of information
     answer: A
     explanation: |-
-      **A.** Only 768 directions are exactly orthogonal, but about $e^{d\varepsilon^2/4}$ are $\varepsilon$-orthogonal, and sparse features let a model store many of them with small interference (superposition). C overstates the fact: the cosine has mean 0 but standard deviation $1/\sqrt d$, not zero. B describes monosemantic neurons, which superposition contradicts. (Section 3, Interview: how many concepts fit in 768 dimensions?)
+      **A.** Only 768 directions can be exactly orthogonal, but if we accept cosines up to a small $\varepsilon$, the number of directions that fit grows like $e^{d\varepsilon^2/4}$, more than $10^7$ for $d = 768$ and $\varepsilon = 0.3$. Overlapping directions interfere a little, but if each concept is rarely active, few of them are present at the same time and the interference stays small. This way of storing more features than dimensions is called superposition. C overstates the geometry: random cosines are small (about $1/\sqrt d$), not exactly zero. B assumes one concept per neuron, while in practice neurons often respond to several unrelated concepts. D is about numerical precision, which does not help the model read many concepts separately with dot products.
+    source: |-
+      Summary 02, section 3 (Embeddings)
+    refs:
+      - { material: 02-notes, anchor: "interview-how-many-concepts-fit-in-768-dimensions", label: "Interview: how many concepts fit in 768 dimensions?" }
   - id: 02-random-cosines
     topic: |-
       Random cosines
@@ -254,13 +312,17 @@ questions:
         About 0.5
     answer: C
     explanation: |-
-      **C.** The cosine has mean 0 and standard deviation $1/\sqrt d = 1/\sqrt{768} \approx 0.036$. B is $1/d$, the variance confused with the standard deviation. This concentration is what makes almost-orthogonal directions so abundant. (Section 3, Interview)
+      **C.** The cosine of two unit vectors is $\sum_i u_i v_i$. Each coordinate has typical size $1/\sqrt d$, so each product has size about $1/d$ with a random sign, and the sum of $d$ such terms has standard deviation $\sqrt d \cdot 1/d = 1/\sqrt d$. For $d = 768$ this is about 0.036, so two random directions are almost orthogonal. B is $1/d$, which is the variance and not the standard deviation, and A and D are far too large: a cosine of 0.5 would be 14 standard deviations away from zero.
+    source: |-
+      Summary 02, section 3 (Embeddings)
+    refs:
+      - { material: 02-notes, anchor: "interview-how-many-concepts-fit-in-768-dimensions", label: "Interview: how many concepts fit in 768 dimensions?" }
   - id: 02-anisotropy
     topic: |-
       Anisotropy
     status: published
     stem: |-
-      In trained embeddings, even unrelated tokens have clearly positive cosine similarities. What does the course say about this?
+      In trained embeddings, even unrelated tokens have clearly positive cosine similarities. What explains this, and what mostly fixes it?
     options:
       A: |-
         Weight tying forces embeddings to be positive, so the output head must be untied
@@ -272,7 +334,11 @@ questions:
         Embeddings occupy a narrow cone, and subtracting the mean vector mostly fixes it
     answer: D
     explanation: |-
-      **D.** Trained embeddings are anisotropic, concentrated in a narrow cone (Ethayarajh, 2019), and subtracting the mean vector removes most of it, which matters for retrieval. C cannot help because cosine similarity already divides by the norms. (Section 3, Interview)
+      **D.** If all the vectors share a large common component, they all point roughly the same way, inside a narrow cone, and any two of them have a positive cosine even when the tokens are unrelated. That common component is approximately the mean vector, so subtracting it removes most of the effect and leaves the differences between tokens. C cannot help, because the cosine already divides by the norms and normalizing changes no angle. B mixes this up with superposition, which is about storing many features in almost orthogonal directions, and A is wrong because sharing the embedding matrix with the output head puts no sign constraint on it.
+    source: |-
+      Summary 02, section 3 (Embeddings)
+    refs:
+      - { material: 02-notes, anchor: "interview-how-many-concepts-fit-in-768-dimensions", label: "Interview: how many concepts fit in 768 dimensions?" }
   - id: 02-softmax-and-shifts
     topic: |-
       Softmax and shifts
@@ -290,7 +356,11 @@ questions:
         Every probability is multiplied by $e^5$ before clipping to 1
     answer: A
     explanation: |-
-      **A.** The factor $e^5$ appears in the numerator and the denominator and cancels, so the softmax is invariant to adding a constant. Sharpening or flattening comes from multiplying the logits, which is what temperature does (B, C). (Section 4, softmax)
+      **A.** Adding 5 to every logit multiplies every exponential by $e^5$. That factor appears in the numerator and in every term of the denominator, so it cancels and the probabilities stay the same: only differences between logits matter. D forgets the denominator. Making the distribution sharper or flatter (B, C) requires changing the gaps between logits, which happens when you multiply or divide them, as the temperature does.
+    source: |-
+      Summary 02, section 4 (The multi-layer perceptron)
+    refs:
+      - { material: 02-notes, anchor: "logits", label: "Logits" }
   - id: 02-what-cross-entropy-learns
     topic: |-
       What cross-entropy learns
@@ -308,7 +378,11 @@ questions:
         A loss of zero once the model is trained long enough
     answer: C
     explanation: |-
-      **C.** The entropy term is fixed by the data and the KL is zero only when $p = \hat q$, so the model learns the distribution, not a single answer. Putting all mass on "a" (A) gives infinite loss on the 30% of "b" cases, and the minimum loss is $H(\hat q) > 0$, not zero (D). (Section 4, The loss: cross-entropy)
+      **C.** The average loss is $-0.7 \log p(a) - 0.3 \log p(b)$. It equals the entropy of the data, which the model cannot change, plus the KL divergence between the data distribution and the prediction, which is zero only when the two are equal, so the minimum is at 0.7 and 0.3. Putting all the mass on "a" (A) would give an infinite loss on the 30% of cases where "b" comes next. Hedging at 0.5 (B) costs 0.69 nats on average against 0.61 at the optimum. That 0.61 is the entropy of the data, so the loss cannot reach zero however long you train (D).
+    source: |-
+      Summary 02, section 4 (The loss: cross-entropy)
+    refs:
+      - { material: 02-slides, anchor: "cross-entropy-and-kl-divergence", label: "Cross-entropy and KL divergence" }
   - id: 02-gradient-of-the-cross-entropy
     topic: |-
       Gradient of the cross-entropy
@@ -326,7 +400,11 @@ questions:
         $(-0.7, 0.8, -0.1)$
     answer: A
     explanation: |-
-      **A.** The gradient is $p - e_y = (0.7, 0.2 - 1, 0.1)$, "prediction minus target", whose entries sum to zero. D has the opposite sign (it is the descent direction), C subtracts the one-hot at the wrong position, and B forgets the other tokens. (Section 4, Interview: the gradient of the cross-entropy)
+      **A.** Write the loss as $-z_y + \log \sum_j e^{z_j}$, with $z$ the logits and $y$ the true token. Differentiating the second term gives $p_i$ and the first gives $-1$ only for $i = y$, so the gradient is $p - e_y$, where $e_y$ is the one-hot vector of the true token: $(0.7,\ 0.2 - 1,\ 0.1)$. D is its opposite, the direction in which gradient descent moves the logits. C subtracts 1 at the third token instead of the second. B forgets that the other logits appear in the normalizing sum, so they receive a gradient too and are pushed down.
+    source: |-
+      Summary 02, section 4 (The loss: cross-entropy)
+    refs:
+      - { material: 02-notes, anchor: "interview-the-gradient-of-the-cross-entropy", label: "Interview: the gradient of the cross-entropy" }
   - id: 02-squared-error-on-a-softmax
     topic: |-
       Squared error on a softmax
@@ -344,7 +422,11 @@ questions:
         A softmax saturated on a wrong token has a near-zero Jacobian
     answer: D
     explanation: |-
-      **D.** The gradient is $2J(p - e_y)$ with $J = \mathrm{diag}(p) - pp^\top$, and $J \approx 0$ when $p \approx e_k$ for a wrong $k$, so a confidently wrong model barely learns. With cross-entropy the log cancels the exponential and $J$ disappears. B has the problem backwards. (Section 4, Interview)
+      **D.** By the chain rule, the gradient of the squared error with respect to the logits is $2J(p - e_y)$, where $J = \mathrm{diag}(p) - pp^\top$ is the Jacobian of the softmax. When the model puts almost all its probability on a wrong token, changing the logits slightly barely changes $p$, so $J \approx 0$ and the model learns almost nothing exactly when it is most wrong. With cross-entropy, the logarithm cancels the exponential of the softmax and the gradient is simply $p - e_y$, which is large in that case. B has the problem backwards, and C is false because the squared error is smooth everywhere. A describes an overflow problem when computing exponentials of large logits, which is not specific to the squared error.
+    source: |-
+      Summary 02, section 4 (The loss: cross-entropy)
+    refs:
+      - { material: 02-notes, anchor: "interview-the-gradient-of-the-cross-entropy", label: "Interview: the gradient of the cross-entropy" }
   - id: 02-a-classic-bug
     topic: |-
       A classic bug
@@ -362,13 +444,18 @@ questions:
         The model trains, but on the wrong loss
     answer: D
     explanation: |-
-      **D.** `F.cross_entropy` expects raw logits and applies log-softmax internally, so a second softmax silently changes the loss without crashing. This is exactly the kind of "does not crash" error Part 0 warns about. (Section 4, Interview)
+      **D.** `F.cross_entropy` expects raw logits and applies a log-softmax itself, so here the softmax is applied twice. The first one returns numbers between 0 and 1, and the second treats them as logits that differ by at most 1, so over a large vocabulary the final distribution stays nearly flat and the loss cannot get close to zero even for a perfect prediction. Nothing crashes, because probabilities are valid real numbers and the function does not check what they represent, which rules out B, and small inputs cannot overflow (A). C confuses this with the real invariance of the softmax, which is to adding a constant to all logits.
+    source: |-
+      Summary 02, section 4 (The loss: cross-entropy)
+    refs:
+      - { material: 02-notes, anchor: "interview-the-gradient-of-the-cross-entropy", label: "Interview: the gradient of the cross-entropy" }
+      - { material: 02-notes, anchor: "logits", label: "Logits" }
   - id: 02-flops-of-a-matrix-product
     topic: |-
       FLOPs of a matrix product
     status: published
     stem: |-
-      How many FLOPs does the product of a $64 \times 128$ matrix by a $128 \times 256$ matrix take, with the course's convention?
+      How many FLOPs does the product of a $64 \times 128$ matrix by a $128 \times 256$ matrix take, counting each multiplication and each addition as one FLOP?
     options:
       A: |-
         About 8.4 million
@@ -380,7 +467,11 @@ questions:
         About 2.1 million
     answer: C
     explanation: |-
-      **C.** The convention is $2mnp$: $2 \cdot 64 \cdot 128 \cdot 256 \approx 4.19 \times 10^6$, one multiplication and one addition per term of each of the $mp$ dot products. D forgets the factor 2, and B applies the 6 of a full training step. (Section 4, FLOPs)
+      **C.** The result has $64 \times 256$ entries, and each one is a dot product of length 128, which takes 128 multiplications and about 128 additions. The total is $2 \cdot 64 \cdot 128 \cdot 256 \approx 4.2$ million. D counts only the multiplications. A doubles the right count, which is the cost of the backward pass through such a product, and B uses a factor 3 that corresponds to nothing in the computation.
+    source: |-
+      Summary 02, section 4 (FLOPs)
+    refs:
+      - { material: 02-slides, anchor: "flops", label: "FLOPs" }
   - id: 02-why-backward-costs-twice-forward
     topic: |-
       Why backward costs twice forward
@@ -398,7 +489,12 @@ questions:
         The chain rule needs second derivatives of the activation functions at every layer
     answer: B
     explanation: |-
-      **B.** Each of the two products involves the same three dimensions as the forward product, so each costs $2mnp$, for $4N$ per token against $2N$ forward. Recomputing the forward (C) happens only with activation checkpointing and is extra, and the optimizer update (A) is negligible. (Section 4, FLOPs, Backward pass)
+      **B.** The backward pass receives $\nabla_Y$, the gradient of the loss with respect to the output, and must produce two things: the gradient of the weights, $X^\top \nabla_Y$, and the gradient of the input, $\nabla_Y W^\top$, which the layer below needs to continue. Each is a matrix product with the same three dimensions as $XW$, so each costs as much as the forward pass. The optimizer update (A) takes only a few operations per weight once per step, which is negligible when a step processes many tokens. The forward activations are normally kept in memory, and recomputing them (C) is an optional trick to save memory that adds further cost. Backpropagation uses only first derivatives (D).
+    source: |-
+      Summary 02, section 4 (FLOPs)
+    refs:
+      - { material: 02-slides, anchor: "flops-of-a-backward-pass", label: "FLOPs of a backward pass" }
+      - { material: 02-slides, anchor: "flops-of-a-transformer-backward-pass", label: "FLOPs of a Transformer backward pass" }
   - id: 02-pretraining-compute
     topic: |-
       Pretraining compute
@@ -416,7 +512,12 @@ questions:
         About $2.8 \times 10^{22}$ FLOPs
     answer: B
     explanation: |-
-      **B.** $6 \times 7 \times 10^9 \times 2 \times 10^{12} = 8.4 \times 10^{22}$. D counts only the forward pass ($2ND$), A is $ND$, and C is off by a factor of 10. (Section 7, Compute: the $6ND$ rule)
+      **B.** For each token, every weight costs 2 FLOPs in the forward pass (one multiplication, one addition) and 4 in the backward pass, which computes two products of the same size. With $N$ weights and $D$ tokens that makes $6ND = 6 \times 7 \times 10^9 \times 2 \times 10^{12} = 8.4 \times 10^{22}$ FLOPs. A is $ND$, without any factor, D is $2ND$, the forward pass alone, and C has lost a factor of 10.
+    source: |-
+      Summary 02, section 7 (Compute: FLOPs of a Transformer and the 6ND rule)
+    refs:
+      - { material: 02-slides, anchor: "training-compute-6nd", label: "Training compute: 6ND" }
+      - { material: 02-slides, anchor: "interview-the-compute-budget-of-pretraining", label: "Interview: the compute budget of pretraining" }
   - id: 02-depth-versus-width
     topic: |-
       Depth versus width
@@ -434,7 +535,11 @@ questions:
         The deep model fails to train because it would need a learning-rate warm-up
     answer: B
     explanation: |-
-      **B.** The deep model reaches a clearly lower validation loss (about 1.52 against 1.65), because depth lets an attention layer use what a previous layer computed, as induction heads do, though it takes about twice as long. A misreads Kaplan et al.: the loss depends mostly on parameter count only within a wide range of shapes, and 2 blocks is outside it. (Section 7, Lab: MiniGPT, Experiment: depth versus width)
+      **B.** Trained on the same characters for the same number of steps, the deep model ends at a validation loss of about 1.52 and the wide one at about 1.65. With more layers, an attention layer can work on what earlier layers have already computed: for example, one layer marks each token with the token before it, and a later layer uses that mark to find and copy a repeated pattern. Two blocks leave little room for such compositions, however wide they are, which is why C fails. A extends a real finding too far: the loss depends mostly on the parameter count only within a reasonable range of shapes, and 2 blocks is too shallow to be in it. D is contradicted by the result, since the deep model trains well, only about twice as slowly.
+    source: |-
+      Summary 02, section 7 (Lab: MiniGPT)
+    refs:
+      - { material: 02-notes, anchor: "experiment-depth-versus-width", label: "Experiment: depth versus width" }
   - id: 02-size-of-unscaled-scores
     topic: |-
       Size of unscaled scores
@@ -452,7 +557,12 @@ questions:
         1
     answer: A
     explanation: |-
-      **A.** $\mathrm{Var}(q \cdot k) = \sum_i \mathrm{Var}(q_i k_i) = d_k = 64$, so the standard deviation is $\sqrt{64} = 8$. B confuses variance and standard deviation, and 1 is the size after dividing by $\sqrt{d_k}$. (Section 5, Why scale)
+      **A.** The score $q \cdot k = \sum_i q_i k_i$ is a sum of 64 independent terms, each with mean 0 and variance 1. Variances of independent terms add up, so the variance is 64 and the standard deviation is $\sqrt{64} = 8$. B gives the variance instead of the standard deviation. D is the size after dividing by $\sqrt{d_k} = 8$, which is exactly the purpose of that factor in attention, and C is the factor $1/\sqrt{d_k}$ itself.
+    source: |-
+      Summary 02, section 5 (The mechanism)
+    refs:
+      - { material: 02-notes, anchor: "interview-spotting-a-bug-from-the-mathematics", label: "Interview: spotting a bug from the mathematics" }
+      - { material: 02-slides, anchor: "why-scale-the-attention-scores", label: "Why scale the attention scores?" }
   - id: 02-forgetting-the-scaling
     topic: |-
       Forgetting the scaling
@@ -470,7 +580,12 @@ questions:
         Large scores make the softmax nearly one-hot, so its gradients almost vanish
     answer: D
     explanation: |-
-      **D.** Scores have size about $\sqrt{d_{\text{head}}}$ (about 4 at 16, about 11 at 128), so at 128 the softmax saturates and its Jacobian is nearly zero. The fix is to check the std of the pre-softmax scores and the entropy of the attention rows. A has it backwards: unscaled scores grow. (Section 5, Interview: spotting a bug from the mathematics)
+      **D.** A score is a sum of $d_{\text{head}}$ random products, so without the factor its typical size is $\sqrt{d_{\text{head}}}$: about 4 for dimension 16 and about 11 for dimension 128. With gaps that large, the softmax puts almost all the weight on one token, and a small change in the scores no longer changes the weights, so queries and keys receive almost no gradient. At dimension 16 the effect is mild enough for training to work. A has the direction reversed, since unscaled scores grow. B would show up as a gap between training and validation loss, not as slow and unstable training, and the triangular shape in C comes from the causal mask, not from the scaling.
+    source: |-
+      Summary 02, section 5 (The mechanism)
+    refs:
+      - { material: 02-notes, anchor: "interview-spotting-a-bug-from-the-mathematics", label: "Interview: spotting a bug from the mathematics" }
+      - { material: 02-slides, anchor: "why-scale-the-attention-scores", label: "Why scale the attention scores?" }
   - id: 02-what-attention-returns
     topic: |-
       What attention returns
@@ -488,7 +603,12 @@ questions:
         The value of the single key that best matches the query, as in a database
     answer: B
     explanation: |-
-      **B.** $z_i = \sum_j \mathrm{softmax}(\alpha)_{i,j} v_j$: keys decide the weights and values are what gets averaged. D describes an exact database lookup, which attention softens into a weighted average over all keys. (Section 5, The mechanism)
+      **B.** Token $i$ compares its query with the key of every token $j$, the softmax turns these scores into positive weights that sum to one, and the output is $z_i = \sum_j \mathrm{softmax}(\alpha)_{i,j}\, v_j$, with $\alpha_{i,j}$ the scaled score $q_i \cdot k_j$. Keys only serve to compute the weights, and values are what gets averaged, so A mixes up the two roles and C scrambles all three. D describes an ordinary database, where a query returns the single matching entry. Attention is a soft version of it, in which every value contributes according to its weight, and this makes it differentiable and therefore trainable.
+    source: |-
+      Summary 02, section 5 (The mechanism)
+    refs:
+      - { material: 02-slides, anchor: "context-vectors", label: "Context vectors" }
+      - { material: 02-notes, anchor: "attention-as-a-database-lookup", label: "Attention as a database lookup" }
   - id: 02-removing-the-causal-mask
     topic: |-
       Removing the causal mask
@@ -506,13 +626,18 @@ questions:
         Removing the mask also removes the positional embeddings from the model
     answer: C
     explanation: |-
-      **C.** Without the mask, position $t$ attends to $t+1$, which is the target, so copying gives near-zero loss. At generation the next character does not exist yet, so there is nothing to copy. Memorization (B) would not give a low validation loss on unseen text. (Section 5, Experiment: removing the causal mask; Section 7)
+      **C.** During training the model reads a whole text at once and must predict, at position $t$, the character at $t+1$. Without the mask, position $t$ can attend to position $t+1$, so the answer is in the input and copying it gives a loss near zero without learning any French. At generation time the next character does not exist yet, there is nothing to copy, and the output is garbage. Memorization (B) would lower the training loss but not the validation loss, which is computed on unseen text and is also about 0.02 here. A too high learning rate (A) would make the loss unstable, not tiny, and the positional embeddings (D) are a separate part of the model that the mask does not touch.
+    source: |-
+      Summary 02, section 5 (Lab: a single attention head)
+    refs:
+      - { material: 02-notes, anchor: "experiment-removing-the-causal-mask", label: "Experiment: removing the causal mask" }
+      - { material: 02-slides, anchor: "masking-future-positions", label: "Masking future positions" }
   - id: 02-when-attention-dominates
     topic: |-
       When attention dominates
     status: published
     stem: |-
-      Per block, the course counts about $2n^2 d_{\text{model}}$ FLOPs for the attention scores and weighted sums, and $12\, n\, d_{\text{model}}^2$ for the projections and MLP. For $d_{\text{model}} = 4{,}096$, beyond which context length does attention dominate?
+      A Transformer block takes about $2n^2 d_{\text{model}}$ operations (multiply-adds) for the attention scores and weighted sums, and $12\, n\, d_{\text{model}}^2$ for the projections and MLP. For $d_{\text{model}} = 4{,}096$, beyond which context length does attention dominate?
     options:
       A: |-
         About 700 tokens
@@ -524,7 +649,12 @@ questions:
         About 4,000 tokens
     answer: C
     explanation: |-
-      **C.** The two terms are equal when $2n^2 d = 12 n d^2$, that is $n = 6d \approx 24{,}600$. D takes the crossover at $n = d$, forgetting the constants. Below this length the weight products dominate. (Section 5, Complexity)
+      **C.** The attention term grows with $n^2$ and the other one only with $n$, so attention takes over once $n$ is large enough. Setting $2n^2 d_{\text{model}} = 12\, n\, d_{\text{model}}^2$ gives $n = 6\, d_{\text{model}} = 6 \times 4{,}096 \approx 24{,}600$ tokens. D is $n = d_{\text{model}}$, which ignores the constants 2 and 12, and A divides by 6 instead of multiplying. At B's 100,000 tokens attention already costs about four times more than the rest, so the crossover is well before that.
+    source: |-
+      Summary 02, section 5 (Complexity)
+    refs:
+      - { material: 02-slides, anchor: "flops-of-a-transformer-forward-pass", label: "FLOPs of a Transformer forward pass" }
+      - { material: 02-slides, anchor: "complexity", label: "Complexity" }
   - id: 02-flashattention
     topic: |-
       FlashAttention
@@ -542,7 +672,11 @@ questions:
         Compute becomes linear in $n$ because the softmax is approximated block by block
     answer: B
     explanation: |-
-      **B.** It processes keys block by block with a running maximum and sum, so the $n \times n$ matrix never exists. It is exact and faster because it moves less data, but compute stays $O(n^2)$, which rules out D and C. The KV cache is a separate issue (A). (Section 5, Interview: from 4k to 128k tokens)
+      **B.** A naive implementation writes the full $n \times n$ matrix of scores to memory before applying the softmax. FlashAttention goes through the keys block by block and keeps only a running maximum and a running sum, which is enough to obtain the exact softmax, so the full matrix is never stored and memory grows linearly. Every query is still compared with every key, so compute stays quadratic (D), and nothing is approximated (C). The KV cache (A) solves another problem: it avoids recomputing the keys and values of past tokens at each generation step, and it is still needed.
+    source: |-
+      Summary 02, section 5 (Complexity)
+    refs:
+      - { material: 02-notes, anchor: "interview-from-4k-to-128k-tokens", label: "Interview: from 4k to 128k tokens" }
   - id: 02-kv-cache-size
     topic: |-
       KV cache size
@@ -560,7 +694,11 @@ questions:
         About 16 GB
     answer: B
     explanation: |-
-      **B.** Per token the cache holds $2 \times L \times d_{\text{model}} = 262{,}144$ numbers, 0.5 MB at 2 bytes each, so about 64 GB for 131,072 tokens, more than four times the weights. 16 GB is what grouped-query attention with 8 KV heads for 32 query heads would give, and 0.5 is the per-token figure in MB. (Section 5, Interview: from 4k to 128k tokens)
+      **B.** For every past token, the cache keeps one key and one value vector in each layer, with $d_{\text{model}}$ numbers each once all heads are counted. That is $2 \times 32 \times 4{,}096 = 262{,}144$ numbers per token, about 0.5 MB at 2 bytes each, and 131,072 tokens need about 64 GB, more than four times the 14 GB of the weights. D is what you get if groups of 4 query heads share their keys and values, which divides the cache by 4, but here nothing is shared, and C would need sharing among 16 heads. A looks like the cost of one token (0.5 MB) with the wrong unit.
+    source: |-
+      Summary 02, section 5 (Complexity)
+    refs:
+      - { material: 02-notes, anchor: "interview-from-4k-to-128k-tokens", label: "Interview: from 4k to 128k tokens" }
   - id: 02-multi-head-attention
     topic: |-
       Multi-head attention
@@ -578,7 +716,12 @@ questions:
         It divides the size of the KV cache by $h$
     answer: A
     explanation: |-
-      **A.** Multi-head attention splits the same parameters into independent patterns, so a token can gather unrelated pieces of information at once. The KV cache stays the same size (D is what multi-query and grouped-query attention do), and each head's score matrix has rank at most $d_{\text{model}}/h$, lower, not higher. (Section 5, Multi-head attention)
+      **A.** Each of the $h$ heads projects to dimension $d_{\text{model}}/h$, so together their query, key and value matrices have the same size as those of one large head, which rules out B. The gain is that every token now has $h$ separate sets of attention weights: one head can follow the previous token while another looks for the subject of the sentence, where a single softmax would have to blend the two. The price is that each head's scores come from vectors of dimension $d_{\text{model}}/h$, so its score matrix has a lower maximum rank, not a higher one (C). The KV cache still stores $d_{\text{model}}$ numbers per key and per value, so its size does not change (D), unless heads share their keys and values, as in multi-query attention.
+    source: |-
+      Summary 02, section 5 (Multi-head attention)
+    refs:
+      - { material: 02-notes, anchor: "multi-head-attention", label: "Multi-Head Attention" }
+      - { material: 02-notes, anchor: "interview-why-several-heads", label: "Interview: why several heads?" }
   - id: 02-too-many-heads
     topic: |-
       Too many heads
@@ -596,7 +739,11 @@ questions:
         It can only favor keys with large (or small) $b_j$, whatever the query
     answer: D
     explanation: |-
-      **D.** The score $a_i b_j$ is monotone in $b_j$ for a fixed $i$, so the softmax ranks keys the same way for every query (up to the sign of $a_i$) and the head cannot express "find the token that matches me". This is the low-rank bottleneck pushed to the extreme, which is why heads have dimension 64 or 128 in practice. (Section 5, Interview: why several heads?)
+      **D.** With scalars, the score of key $j$ for query $i$ is the product $a_i b_j$. If $a_i$ is positive, the largest score always goes to the largest $b_j$, and if it is negative, to the smallest, so the query only chooses between these two rankings and how sharp the weights are. The head can never express "find the token that matches me", because that needs a different ranking of the keys for each query. The softmax does not repair this (B), since it preserves the order of the scores. The scores are not all equal unless $a_i = 0$ (C), and attending to position $i-1$ (A) would require a different winner at every position.
+    source: |-
+      Summary 02, section 5 (Multi-head attention)
+    refs:
+      - { material: 02-notes, anchor: "interview-why-several-heads", label: "Interview: why several heads?" }
   - id: 02-attention-and-order
     topic: |-
       Attention and order
@@ -614,7 +761,12 @@ questions:
         Only the queries are permuted, while keys and values stay fixed
     answer: B
     explanation: |-
-      **B.** Each output is a sum over the other tokens and a sum does not depend on order, so self-attention is permutation-equivariant: "the dog chased the cat" and "the cat chased the dog" give the same representation at a final token. C describes invariance, which is a different property. (Section 5, Positional embeddings)
+      **B.** The output of a token is a weighted sum over all tokens, where each weight depends only on the contents of the two tokens involved. Moving the tokens around changes the order of the terms, not the sum, so each token keeps the same output and simply carries it to its new position. This property is called permutation equivariance, and it means that "the dog chased the cat" and "the cat chased the dog" look the same to the model, which is why positions must be added. C describes invariance, where the output at each position would not move at all, but position 1 now holds another token and therefore another output. D is wrong because queries, keys and values are all computed from the same tokens, so all three are permuted.
+    source: |-
+      Summary 02, section 5 (Positional embeddings)
+    refs:
+      - { material: 02-notes, anchor: "positional-embeddings", label: "Positional embeddings" }
+      - { material: 02-slides, anchor: "positional-embeddings", label: "Positional embeddings" }
   - id: 02-layernorm
     topic: |-
       LayerNorm
@@ -632,7 +784,12 @@ questions:
         It normalizes across the batch, which gives more stable statistics
     answer: C
     explanation: |-
-      **C.** LayerNorm uses the mean and variance of the $d_{\text{model}}$ entries of one token vector, so it behaves the same for any sequence length, while BatchNorm couples examples and breaks on variable-length sequences. It does have learned parameters $\gamma$ and $\beta$ (B). (Section 6, Why normalize)
+      **C.** LayerNorm computes the mean and variance over the $d_{\text{model}}$ entries of a single token vector. The result for a token does not depend on the other tokens or on the other examples, so it works the same for any sequence length and any batch size. BatchNorm computes its statistics across the batch, which is what D describes: each example then depends on the others, and sequences of different lengths make those statistics ill-defined. A picks the wrong axis, since nothing is averaged over positions. B is false because LayerNorm has a learned scale $\gamma$ and shift $\beta$ per feature.
+    source: |-
+      Summary 02, section 6 (Blocks)
+    refs:
+      - { material: 02-slides, anchor: "remark", label: "Remark" }
+      - { material: 02-slides, anchor: "layer-normalization", label: "Layer normalization" }
   - id: 02-rmsnorm
     topic: |-
       RMSNorm
@@ -650,7 +807,11 @@ questions:
         It normalizes over the batch instead of the features, which parallelizes better
     answer: B
     explanation: |-
-      **B.** RMSNorm divides by the root mean square and multiplies by $\gamma$, since the re-scaling is what matters for stability. A normalization costs few FLOPs but reads and writes the whole activation tensor, so its time is set by memory bandwidth, and dropping the mean and bias speeds it up. A gives the wrong reason. (Section 6, RMSNorm)
+      **B.** LayerNorm subtracts the mean, divides by the standard deviation, then applies a learned scale $\gamma$ and shift $\beta$. RMSNorm only divides by the root mean square and multiplies by $\gamma$, because keeping the vectors at a standard scale is what stabilizes training and centering them adds little. The FLOPs saved are tiny next to the matrix products, so A gives the wrong reason as well as the wrong description. What takes time in a normalization is reading and writing the whole activation tensor, so it is limited by memory bandwidth, and fewer steps make it faster. C keeps the part that RMSNorm removes, and D describes BatchNorm, while RMSNorm still works on the features of one token.
+    source: |-
+      Summary 02, section 6 (Blocks)
+    refs:
+      - { material: 02-slides, anchor: "rmsnorm", label: "RMSNorm" }
   - id: 02-ablating-residuals
     topic: |-
       Ablating residuals
@@ -668,13 +829,18 @@ questions:
         A model that only knows character frequencies (a unigram model)
     answer: D
     explanation: |-
-      **D.** Without residuals the signal and gradient must pass through every sub-layer and the token and position information is lost, so the model only learns the unigram frequencies. The uniform baseline is 4.51 and the bigram 2.725, so C and A do not match the number. (Section 6, Experiment: ablating the residual connections)
+      **D.** Without residual connections, the signal and the gradient must pass through every sub-layer, and the information about which token is where gets lost on the way. The output then no longer depends on the context, and the best such a model can do is predict each character with its overall frequency, which costs about 3.2 nats on this text. Knowing nothing at all would cost $\log 91 \approx 4.51$ (C), so the model has learned something. A model that uses the previous character does better, about 2.73 on the same text (A). B does not fit either, because the training loss is also stuck at 3.18, so this is a failure to train and not overfitting.
+    source: |-
+      Summary 02, section 6 (Lab: a Transformer block)
+    refs:
+      - { material: 02-notes, anchor: "experiment-ablating-the-residual-connections", label: "Experiment: ablating the residual connections" }
+      - { material: 02-notes, anchor: "9-lab-summary", label: "9. Lab summary: five models side by side" }
   - id: 02-parameter-count
     topic: |-
       Parameter count
     status: published
     stem: |-
-      Using the course's rule of thumb, how many parameters do the blocks of a decoder with $L = 24$ layers and $d_{\text{model}} = 1{,}024$ have (embeddings excluded)?
+      Roughly how many parameters do the blocks of a standard decoder with $L = 24$ layers, $d_{\text{model}} = 1{,}024$ and an MLP of hidden size $4d_{\text{model}}$ have (embeddings excluded)?
     options:
       A: |-
         About 101M
@@ -686,7 +852,11 @@ questions:
         About 302M
     answer: D
     explanation: |-
-      **D.** $12 L d_{\text{model}}^2 = 12 \times 24 \times 1{,}048{,}576 \approx 302$M: $4d^2$ for attention plus $8d^2$ for the MLP per block. A counts only attention and B only the MLPs, and C forgets the factor $L$. (Section 7, Counting parameters)
+      **D.** Attention has four matrices of size $d_{\text{model}} \times d_{\text{model}}$ (queries, keys, values and output), so $4d_{\text{model}}^2$ parameters. The MLP widens the vector to $4d_{\text{model}}$ and projects it back, which takes two matrices of $4d_{\text{model}}^2$ each, so $8d_{\text{model}}^2$. The total is $12 L d_{\text{model}}^2 = 12 \times 24 \times 1{,}024^2 \approx 302$M. A counts only the attention matrices, B only the MLPs, and C is a single block, without the factor $L = 24$.
+    source: |-
+      Summary 02, section 7 (The decoder Transformer and generation)
+    refs:
+      - { material: 02-slides, anchor: "counting-parameters", label: "Counting parameters" }
   - id: 02-top-p-sampling
     topic: |-
       Top-p sampling
@@ -704,13 +874,18 @@ questions:
         It sharpens the distribution like a low temperature without cutting any token
     answer: C
     explanation: |-
-      **C.** Top-$p$ keeps the smallest set whose cumulative probability exceeds $p$, so its size follows the shape of the distribution, which Holtzman et al. showed works better than a fixed $k$. B describes min-$p$, and greedy decoding is the deterministic one that loops (A). (Section 7, Sampling knobs)
+      **C.** Top-$p$ keeps the smallest set of most likely tokens whose total probability exceeds $p$. When the model is sure of the next word, that may be one or two tokens, and when many words are plausible it may be hundreds. A fixed $k$ cannot adapt: it lets in unlikely tokens in the first case and cuts reasonable ones in the second. A describes greedy decoding, which always takes the most likely token and is in fact the method that tends to loop, while top-$p$ still draws at random. B is the definition of min-$p$, and D is wrong because cutting the tail of unlikely tokens is exactly what top-$p$ does.
+    source: |-
+      Summary 02, section 7 (Autoregressive generation)
+    refs:
+      - { material: 02-slides, anchor: "sampling-temperature-top-k-top-p", label: "Sampling: temperature, top-k, top-p" }
+      - { material: 02-notes, anchor: "sampling-temperature-top-k-top-p", label: "Sampling: temperature, top-k, top-p" }
   - id: 02-memory-for-fine-tuning
     topic: |-
       Memory for fine-tuning
     status: published
     stem: |-
-      The course's rule of thumb says full fine-tuning with Adam needs about 4 times the memory of the weights. Roughly how much is that for a 7B model whose weights are in BF16?
+      A common rule of thumb says that full fine-tuning with Adam needs about 4 times the memory of the weights. Roughly how much is that for a 7B model whose weights are in BF16?
     options:
       A: |-
         About 28 GB
@@ -722,4 +897,8 @@ questions:
         About 14 GB
     answer: C
     explanation: |-
-      **C.** The weights take $7 \times 10^9 \times 2$ bytes $= 14$ GB, and full fine-tuning needs about 4 times the weights because Adam also stores gradients and two optimizer states, so about 56 GB. 14 GB is the weights alone, 28 GB counts only one extra copy (the gradients), and 3.5 GB is the weights in INT4. (Section 8, Memory)
+      **C.** In BF16 each parameter takes 2 bytes, so the weights need $7 \times 10^9 \times 2 = 14$ GB. Training with Adam stores, for every parameter, the weight, its gradient and two running averages (of the gradient and of its square), which makes four numbers instead of one and about $4 \times 14 = 56$ GB, before counting the activations. D is the weights alone, A adds only the gradients, and B is the size of the weights in INT4, at half a byte per parameter.
+    source: |-
+      Summary 02, section 8 (Using Hugging Face models)
+    refs:
+      - { material: 02-notes, anchor: "memory-requirements", label: "Memory requirements" }

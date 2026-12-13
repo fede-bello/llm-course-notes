@@ -8,6 +8,8 @@ export const COURSE_DIR = path.resolve(process.cwd(), process.env.COURSE_DIR ?? 
 
 export const QUIZ_DIR = path.join(COURSE_DIR, 'quiz');
 export const SESSIONS_FILE = path.join(COURSE_DIR, 'sessions.yaml');
+export const HOMEWORK_FILE = path.join(COURSE_DIR, 'homework.yaml');
+export const SUMMARIES_DIR = path.join(COURSE_DIR, 'summaries');
 export const QUIZ_SCHEMA_FILE = path.join(QUIZ_DIR, 'schema.json');
 
 /** Proposed questions are shown on Vercel previews and in `astro dev`, never in production builds or CI. */

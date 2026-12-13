@@ -12,7 +12,7 @@ There are three ways in, from easiest to most involved:
 
 - It tests understanding of the course, not recall of a slide number. One option is clearly correct once you know the material.
 - The three wrong options (distractors) are tempting: a common misconception, the right idea in the wrong place, a nearby method from another session. Not jokes, not "all of the above".
-- It agrees with the course summaries in `course/summaries/`, and `source` says which section it comes from.
+- It agrees with the course summaries in `course/summaries/`, `source` says which section it comes from, and `refs` points to the official slides.
 - HW2 questions (set 08) test the setup and the methods, never the results of the homework.
 - English, plain and short. No em dashes (the long dash), no exclamation marks.
 
@@ -53,6 +53,8 @@ Copy this block, paste it at the end of the file (under the last question), and 
       **B.** $\beta$ is the weight of the KL term in the RL objective DPO is derived from, so a high $\beta$ keeps the policy close to the SFT reference. A gets the direction backwards. C is wrong because the reference log-probs appear in every term of the loss. D is wrong because the loss raises $y_w$ and lowers $y_l$ relative to the reference.
     source: |-
       Summary 04, section 4 (Direct preference optimization)
+    refs:
+      - { material: 04-slides, anchor: "the-dpo-loss", label: "The DPO loss" }
 ```
 
 What each field is:
@@ -66,12 +68,42 @@ What each field is:
 | `stem` | The question itself. |
 | `options` | Exactly four, `A` to `D`, one correct. Try to keep the correct one about as long as the others, otherwise its length gives it away. |
 | `answer` | The letter of the correct option, no quotes. |
-| `explanation` | Starts with the correct letter in bold and a dot, like `**B.**`, then says why it is right and why the others are wrong. Give the reason itself: "the slide says so" is a source, not an explanation. |
-| `source` | Where in the course this comes from, e.g. `Summary 04, section 4 (Direct preference optimization)`. Required for new (`proposed`) questions and shown under the explanation. Most existing questions have no `source` field: they name the section inside the explanation instead, so do not add one when you fix them. |
+| `explanation` | Starts with the correct letter in bold and a dot, like `**B.**`, then says why it is right and why the others are wrong, in 2 to 5 sentences. It must make sense to someone who never saw the slides: see [below](#the-explanation-stands-alone). |
+| `source` | Where our own summary covers it, e.g. `Summary 04, section 4 (Direct preference optimization)`. Separate several with `; `. The site links it to that section. For HW2 questions, `HW2 statement, Part 2` also works. Required. |
+| `refs` | Where the official course material covers it: 1 to 4 places, shown as "Go deeper" links. Required. See [below](#refs-pointing-to-the-slides). |
+
+### The explanation stands alone
+
+Give the reason itself. "The slide says so" convinces nobody, and the reader may not have the slide at hand. Section numbers and slide pages go in `source` and `refs`, never in the explanation.
+
+- Not this: `**B.** The lecture says a high $\beta$ stays close to the reference (section 4).`
+- But this: `**B.** $\beta$ weights the KL penalty, so a high $\beta$ keeps the policy close to the reference.`
+
+Results of an experiment are fine as evidence if you give the setup in a few words ("on a 4-block character model, removing residuals..."). The validator rejects the most common slips: a closing "(section 4)" and phrases like "the slide says" or "the lecture shows".
+
+### `refs`: pointing to the slides
+
+One line per place, indented as in the template. Open the page or slide and check that it really contains the fact. What to write depends on the material:
+
+| Material | Write | Example |
+|---|---|---|
+| PDF slides: `01-slides`, `03-slides-1`, `03-slides-2`, `05-slides`, `07-slides` | `pages`, one page or a short range, in quotes | `- { material: 01-slides, pages: "22" }` |
+| HTML slides: `02-perspectives`, `02-slides`, `04-slides`, `06-slides` | `anchor` and `label` | `- { material: 04-slides, anchor: "the-dpo-loss", label: "The DPO loss" }` |
+| Lecture notes: `02-notes`, `04-notes`, `06-notes` | `anchor` and `label` | `- { material: 04-notes, anchor: "kto-loss", label: "KTO loss" }` |
+| Notebooks (`02-notebook`, `04-notebook`, `06-notebook`) and the HW2 statement (`08-statement`) | `label`, the name of the section or part | `- { material: 08-statement, label: "Part 2, The transformer model" }` |
+
+How to find them (the links to the materials are at the top of each session page on the site):
+
+- **A PDF page**: the number your PDF viewer shows in its page box, counting from the first page of the file. Ignore a number printed on the slide if it differs.
+- **An anchor in HTML slides**: go to the slide and look at the address bar. In `.../05_post_training.html#/the-dpo-loss`, the anchor is what comes after `#/`: `the-dpo-loss`.
+- **An anchor in the notes**: click the section in the table of contents. In `.../05_post_training.html#kto-loss`, the anchor is what comes after `#`: `kto-loss`.
+- **The label** is the title of that slide or section as plain text, without LaTeX.
+
+Prefer the slides, and use the notes when they explain it better. The optional reading of session 1 cannot be cited. The list of materials is in [`course/sessions.yaml`](course/sessions.yaml) and [`course/homework.yaml`](course/homework.yaml).
 
 ### The `|-` rule
 
-Every text field is written as `|-` followed by the text on the next lines, indented two more spaces. Do this even for one word. It keeps backslashes, colons, `#` and backticks exactly as you type them. Without it, YAML silently breaks LaTeX: in `"$\frac{a}{b}$"` the `\f` becomes an invisible control character, and in `"$\theta$"` the `\t` becomes a tab. The validator rejects double-quoted text fields and control characters for this reason.
+Every text field (all but the short quoted values in `refs`) is written as `|-` followed by the text on the next lines, indented two more spaces. Do this even for one word. It keeps backslashes, colons, `#` and backticks exactly as you type them. Without it, YAML silently breaks LaTeX: in `"$\frac{a}{b}$"` the `\f` becomes an invisible control character, and in `"$\theta$"` the `\t` becomes a tab. The validator rejects double-quoted text fields and control characters for this reason.
 
 ### Writing math and code
 
@@ -110,6 +142,7 @@ git switch -c add-dpo-question
 cd site
 npm ci
 npm run validate     # checks every question; must print 0 error(s)
+npm run check-refs   # optional: downloads the public materials and checks that every page and anchor exists (needs pdfinfo, from poppler)
 npm test             # optional: the unit tests CI runs
 npm run dev          # http://localhost:4321/practice/ shows your question with its badge
 git add -A ..        # needed for new files, e.g. a new 10-<slug>.yaml
@@ -125,8 +158,9 @@ The validator checks the mechanics. The maintainer then reads each question for:
 
 - Exactly one correct answer, and it matches `answer`.
 - Distractors that are plausible but clearly wrong after reading the explanation.
-- Consistent with the course summaries, with a real `source`.
-- Explanation starts with the bold letter (`**B.**`) and covers why the others are wrong.
+- Consistent with the course summaries, with a `source` that names the right section.
+- Each ref really contains the fact: the maintainer opens the page or slide.
+- Explanation starts with the bold letter (`**B.**`), makes sense without the slides, and covers why the others are wrong.
 - LaTeX renders correctly in the preview.
 - No em dashes, no exclamation marks, no raw HTML.
 - `status: proposed` and a new id that follows the pattern.

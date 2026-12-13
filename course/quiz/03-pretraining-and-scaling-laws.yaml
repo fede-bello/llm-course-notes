@@ -20,7 +20,11 @@ questions:
         The optimizer step, which reads and writes the weight, gradient and two Adam moments for every token
     answer: A
     explanation: |-
-      **A.** Each linear layer needs two products of the same size as the forward in the backward pass: the gradient with respect to the weights (for the update) and with respect to the inputs (to propagate to earlier layers), $2ND$ each. The optimizer step is per parameter, not per token, so it is negligible, and recomputation is an optional efficiency trick (section 1, FLOPs).
+      **A.** For one linear layer $y = Wx$, the forward pass does one multiply and one add per weight and per token, so $2ND$ FLOPs. The backward pass needs two more products of that same size: the gradient with respect to the weights, used for the update, and the gradient with respect to the inputs, passed on to the earlier layers. That is $2ND + 2ND = 4ND$. The optimizer step (D) runs once per batch and not once per token, so it is negligible, and recomputing activations (B) is an optional memory-saving trick that would come on top of $6ND$.
+    source: |-
+      Summary 03, section 1 (FLOPs)
+    refs:
+      - { material: 03-slides-1, pages: "17" }
   - id: 03-training-memory
     topic: |-
       Training memory
@@ -38,7 +42,11 @@ questions:
         8 GB
     answer: A
     explanation: |-
-      **A.** Per parameter you store the weight, the gradient, and Adam's $m$ and $v$: four FP32 numbers, 16 bytes. 4 GB is the weights only and 12 GB is the floor before gradients are allocated (section 1, memory).
+      **A.** For each parameter you store the weight, its gradient, and Adam's two moving averages $m$ and $v$. Those are four FP32 numbers of 4 bytes, so 16 bytes per parameter and 16 GB for 1B parameters. 4 GB counts the weights only, 8 GB leaves out Adam's state, and 12 GB leaves out the gradients.
+    source: |-
+      Summary 03, section 1 (Memory)
+    refs:
+      - { material: 03-slides-1, pages: "19-20" }
   - id: 03-parameter-count
     topic: |-
       Parameter count
@@ -56,7 +64,11 @@ questions:
         About 2.6B
     answer: B
     explanation: |-
-      **B.** $N \approx 12Ld^2 + 2Vd = 12 \cdot 24 \cdot 2048^2 + 2 \cdot 50{,}000 \cdot 2048 \approx 1.21\text{B} + 0.20\text{B}$. 0.4B is the attention alone ($4Ld^2$) and 0.8B the MLPs alone ($8Ld^2$) (section 0).
+      **B.** Each block has $4d^2$ parameters in attention ($W_Q, W_K, W_V, W_O$, each $d \times d$ over all heads) and $8d^2$ in the MLP (one $d \times 4d$ matrix and one $4d \times d$). With embedding and unembedding, $N \approx 12Ld^2 + 2Vd = 12 \cdot 24 \cdot 2048^2 + 2 \cdot 50{,}000 \cdot 2048 \approx 1.21\text{B} + 0.20\text{B}$. 0.4B is what you get from attention alone ($4Ld^2$) and 0.8B from the MLPs alone ($8Ld^2$).
+    source: |-
+      Summary 03, section 0 (Anatomy of a transformer and parameter count)
+    refs:
+      - { material: 03-slides-1, pages: "9" }
   - id: 03-where-the-parameters-are
     topic: |-
       Where the parameters are
@@ -74,7 +86,11 @@ questions:
         About two thirds in attention, because it has four matrices against two for the MLP
     answer: B
     explanation: |-
-      **B.** Per layer attention has $4d^2$ and the MLP $8d^2$, so MLP 64% and attention 32% in the example, with embeddings about 2% each and norms negligible. Attention has more matrices but they are $d \times d$, while the MLP matrices are $d \times 4d$ (section 0).
+      **B.** In each layer attention has $4d^2$ parameters and the MLP $8d^2$, a ratio of one to two. For $d = 4096$, $L = 32$ and $V = 32{,}000$ (6.7B parameters) this gives 64% in the MLPs, 32% in attention and about 2% each for embedding and unembedding. D is tempting because attention does have more matrices, but they are $d \times d$ while the two MLP matrices are $d \times 4d$. C fails because $Vd$ is counted only twice, while the $12d^2$ of a block is repeated $L$ times.
+    source: |-
+      Summary 03, section 0 (Anatomy of a transformer and parameter count)
+    refs:
+      - { material: 03-slides-1, pages: "9" }
   - id: 03-compute-bound
     topic: |-
       Compute bound
@@ -92,7 +108,11 @@ questions:
         Because the 80GB of memory is too small to hold the activations, so the GPU waits on recomputation
     answer: C
     explanation: |-
-      **C.** The H100 needs about 300 FLOPs per byte loaded to keep its units busy. Processing long sequences in big matmuls reuses each weight across many tokens, so the work per byte is high. Token-by-token generation, by contrast, has low reuse and is not compute bound (section 1, GPU specs).
+      **C.** In one second an H100 can load 3.35 TB from memory and perform 989 TFLOPs, so it has to do about 300 FLOPs with each byte it loads, otherwise the compute units sit waiting for data. Pre-training pushes many tokens at once through the same matrices, so each loaded weight is reused many times and the limit becomes the FLOPs. Generating one token at a time reuses each weight very little, and there the bandwidth is the limit. The backward pass (B) adds FLOPs but also memory traffic, so its cost alone says nothing about which of the two saturates first.
+    source: |-
+      Summary 03, section 1 (GPU specs and arithmetic intensity)
+    refs:
+      - { material: 03-slides-1, pages: "22" }
   - id: 03-mfu
     topic: |-
       MFU
@@ -110,7 +130,12 @@ questions:
         About 7%
     answer: B
     explanation: |-
-      **B.** Useful compute is $6ND = 6 \cdot 10^9 \cdot 10^{11} = 6 \cdot 10^{20}$ FLOPs. Over 3000 s that is $2 \cdot 10^{17}$ FLOP/s, against a cluster peak of $10^{18}$, so 20%. 7% would come from using $2ND$ instead of $6ND$ (section 1, MFU).
+      **B.** MFU (Model FLOPs Utilization) is the useful compute done per second divided by the hardware peak. The useful compute is $6ND = 6 \cdot 10^9 \cdot 10^{11} = 6 \cdot 10^{20}$ FLOPs. Over 3000 s that is $2 \cdot 10^{17}$ FLOP/s, against a cluster peak of $1000 \cdot 10^{15} = 10^{18}$, so 20%. The 7% comes from counting only the forward pass, $2ND$ instead of $6ND$.
+    source: |-
+      Summary 03, section 1 (MFU)
+    refs:
+      - { material: 03-slides-1, pages: "17" }
+      - { material: 03-slides-1, pages: "23" }
   - id: 03-gradient-accumulation
     topic: |-
       Gradient accumulation
@@ -128,13 +153,17 @@ questions:
         The run is equivalent to training with batch 64 and a learning rate 8 times larger
     answer: A
     explanation: |-
-      **A.** Gradient accumulation decouples the two: the optimization only sees the batch size (one step per 512 sequences), the hardware only sees the minibatch size. The gradients are summed into one buffer, not stored per minibatch, and the number of steps is the same as with a real batch of 512 (section 1, exercise 1).
+      **A.** You run forward and backward on 64 sequences, add the gradients to a buffer, free the activations, and repeat 8 times before a single optimizer step. The optimizer therefore sees the averaged gradient of 512 sequences, while the GPU never holds the activations of more than 64. B is wrong because the gradients are summed into one buffer, not kept per minibatch. C is wrong because there is still one step per 512 sequences, exactly as with a real batch of 512.
+    source: |-
+      Summary 03, section 1 (Exercise 1: benchmark your GPU)
+    refs:
+      - { material: 03-slides-1, pages: "27" }
   - id: 03-activations
     topic: |-
       Activations
     status: published
     stem: |-
-      In the chess benchmark of the 800k-parameter model, what happens to training-step memory when the batch size goes from 256 to 512 games?
+      An 800k-parameter transformer is trained on chess games of 256 tokens. What happens to training-step memory when the batch size goes from 512 to 1024 games?
     options:
       A: |-
         It roughly quadruples, since attention activations scale with the square of the batch size
@@ -146,7 +175,12 @@ questions:
         It roughly doubles, since activations, which scale with batch size, dominate memory for such a small model
     answer: D
     explanation: |-
-      **D.** The static part is only about 13MB, while activations take about 12MB per game and grow roughly linearly with the batch. For small models (or long sequences) activations dominate completely. Attention cost is quadratic in sequence length, not in batch size (section 1, exercise 1).
+      **D.** Weights, gradients and Adam's state take 16 bytes per parameter, so only about 13MB for 800k parameters, whatever the batch size. The activations kept for the backward pass take about 12MB per game of 256 tokens, so they reach gigabytes at these batch sizes and grow in proportion to the batch. The measured totals were about 7GB for 512 games and 14GB for 1024, which is this factor of 2. A mixes up two dimensions: attention scores are quadratic in the sequence length, not in the batch size. B would only hold for a model with far more parameters per token processed.
+    source: |-
+      Summary 03, section 1 (Exercise 1: benchmark your GPU)
+    refs:
+      - { material: 03-slides-1, pages: "26" }
+      - { material: 03-slides-1, pages: "19" }
   - id: 03-adamw
     topic: |-
       AdamW
@@ -164,7 +198,11 @@ questions:
         With L2 the decay depends on the learning rate, while in AdamW it is independent of $\eta$
     answer: B
     explanation: |-
-      **B.** For SGD, L2 and weight decay coincide because $\tilde g = g + \lambda w$ gives $w \to (1-\eta\lambda)w - \eta g$. In Adam the extra gradient is rescaled by the adaptive normalization, so AdamW decouples it and applies $(1-\eta\lambda)w$ outside. Note that the AdamW decay does depend on $\eta$, which rules out D (section 2, AdamW).
+      **B.** With plain SGD the two are the same thing: the penalty adds $\lambda w$ to the gradient, and the update becomes $w \to (1-\eta\lambda)w - \eta g$. In Adam that extra $\lambda w$ goes through $m$ and $v$ and gets divided by $\sqrt{\hat v}$, so weights with large gradients end up decayed less than the others. AdamW takes the decay out of the gradient and multiplies the weight by $(1-\eta\lambda)$ directly, so all weights shrink at the same rate. That factor contains $\eta$, which rules out D, and it never touches $m$, which rules out A.
+    source: |-
+      Summary 03, section 2 (From Adam to AdamW)
+    refs:
+      - { material: 03-slides-1, pages: "30" }
   - id: 03-choice-of-betas
     topic: |-
       Choice of betas
@@ -182,7 +220,11 @@ questions:
         $\beta_2 = 0.95$ averages $v$ over about 20 steps instead of 1000, so it reacts quickly to changing gradients
     answer: D
     explanation: |-
-      **D.** The characteristic averaging window is $1/(1-\beta)$: 20 steps for 0.95, 1000 for 0.999. When gradients suddenly grow, a slow $v$ is still small, so dividing by $\sqrt{v}$ gives steps that are too large, which can cause loss spikes. B reverses the direction: 0.95 averages over fewer steps (section 2, betas).
+      **D.** A moving average with coefficient $\beta$ remembers about $1/(1-\beta)$ steps: 20 for 0.95 and 1000 for 0.999. When gradients suddenly grow, a $v$ with a long memory is still small, so dividing by $\sqrt{v}$ gives steps that are too large, and this can cause loss spikes. B has the direction reversed, since 0.95 averages over fewer steps and gives a noisier estimate. A is wrong because $1/(1-\beta_2^t)$ is finite from the first step and tends to 1.
+    source: |-
+      Summary 03, section 2 (Choosing the betas)
+    refs:
+      - { material: 03-slides-1, pages: "31" }
   - id: 03-weight-decay-as-an-ema
     topic: |-
       Weight decay as an EMA
@@ -200,7 +242,11 @@ questions:
         About 100 steps
     answer: C
     explanation: |-
-      **C.** Rewriting AdamW as $w \to (1-\eta\lambda)w + \eta\lambda u$ shows an EMA with forgetting time $\tau = 1/(\eta\lambda) = 1/(10^{-4}) = 10{,}000$ steps. 1,000 would be $1/\eta$ alone and 10 would be $1/\lambda$ (section 2, why weight decay).
+      **C.** The AdamW update can be rewritten as $w \to (1-\eta\lambda)w + \eta\lambda u$, where $u$ is Adam's normalized gradient $\hat m/\sqrt{\hat v}$ multiplied by $-1/\lambda$. This is an exponential moving average of $u$ in which each step keeps a fraction $1-\eta\lambda$ of the past, so it forgets over $\tau = 1/(\eta\lambda) = 1/10^{-4} = 10{,}000$ steps. 1,000 would be $1/\eta$ alone and 10 would be $1/\lambda$ alone.
+    source: |-
+      Summary 03, section 2 (Why weight decay)
+    refs:
+      - { material: 03-slides-1, pages: "32" }
   - id: 03-meaning-of-the-lr-in-adam
     topic: |-
       Meaning of the LR in Adam
@@ -218,13 +264,17 @@ questions:
         About 10 times smaller, since $\sqrt{\hat v}$ grows faster than $\hat m$
     answer: C
     explanation: |-
-      **C.** $m$ scales like $g$ and $v$ like $g^2$, so $\hat m/\sqrt{\hat v}$ is unchanged (as long as $\sqrt{\hat v} \gg \epsilon$, the normal case with $\epsilon = 10^{-8}$). This is why the LR in Adam is approximately how much each weight moves per step, whatever the gradient scale. B is what would happen with plain SGD, and A forgets that the square root undoes the square (section 2, what the LR means in Adam).
+      **C.** $m$ scales like $g$ and $v$ like $g^2$, so $\hat m/\sqrt{\hat v}$ is unchanged (as long as $\sqrt{\hat v} \gg \epsilon$, the normal case with $\epsilon = 10^{-8}$). This is why the LR in Adam is approximately how much each weight moves per step, whatever the gradient scale. B is what would happen with plain SGD, and A forgets that the square root undoes the square.
+    source: |-
+      Summary 03, section 2 (What the learning rate means in Adam)
+    refs:
+      - { material: 03-slides-1, pages: "35" }
   - id: 03-warmup
     topic: |-
       Warmup
     status: published
     stem: |-
-      Which reason for the learning-rate warmup was given in the lecture?
+      Why do we start training with a learning-rate warmup?
     options:
       A: |-
         The moments $m$ and $v$ have not stabilized and the loss landscape is initially sharp
@@ -236,7 +286,11 @@ questions:
         The weight decay needs time to shrink the initial weights before large updates are safe
     answer: A
     explanation: |-
-      **A.** The moments average over $1/(1-\beta)$ steps, so they are unreliable at the start, and the landscape is sharp at initialization. The bias correction is well defined from step 1, which is exactly its purpose (section 2, scheduling).
+      **A.** Adam's $m$ and $v$ are averages over about $1/(1-\beta)$ steps, so during the first steps they rest on very few gradients and the step they produce is unreliable. The loss landscape is also sharp around a random initialization, so a large step can easily overshoot. Starting with a small LR limits the damage from both, and a few percent of the run is a cheap price. C is tempting, but the step counter starts at $t = 1$, where the bias correction is well defined, and its purpose is precisely to fix the zero initialization of $m$ and $v$.
+    source: |-
+      Summary 03, section 2 (Scheduling)
+    refs:
+      - { material: 03-slides-1, pages: "36" }
   - id: 03-reading-a-wsd-curve
     topic: |-
       Reading a WSD curve
@@ -254,7 +308,11 @@ questions:
         Cosine is better at this length, but WSD would win on a run twice as long
     answer: C
     explanation: |-
-      **C.** In the chess experiment WSD was at 1.50 against 1.43 for cosine at 500k games, yet both ended at exactly 1.283 after the decay. The loss you see mid-run is not what you get after cooling down (section 2, exercise 2).
+      **C.** WSD (warmup, stable, decay) keeps the LR at its peak until a short final decay, while cosine has been lowering it since the start. With a high LR the weights keep bouncing around the minimum, so the loss looks worse until the LR comes down. On an 800k-parameter chess model trained on 1M games, WSD was at about 1.50 against 1.43 for cosine halfway through, yet both finished at a validation loss of 1.283. So the mid-run gap does not predict the final one (B), and it is no sign of a badly chosen peak LR (A).
+    source: |-
+      Summary 03, section 2 (Exercise 2: cosine vs WSD)
+    refs:
+      - { material: 03-slides-1, pages: "41" }
   - id: 03-why-wsd-helps-scaling-experiments
     topic: |-
       Why WSD helps scaling experiments
@@ -272,7 +330,12 @@ questions:
         Its linear decay gives a lower final loss than cosine at every run length, so fewer runs are needed
     answer: C
     explanation: |-
-      **C.** With cosine, the LR at step 5000 depends on the total length, so each length needs its own run. With WSD, one long stable run plus several short decays gives many data points (six branches from one run in the chess exercise). WSD matches cosine, it does not beat it, and the optimal LR still decreases with data (section 2, WSD).
+      **C.** With cosine, the LR at step 5000 depends on the total length you planned, so each dataset size needs its own run from scratch. The stable phase of WSD does not depend on the final length, so you can take any checkpoint from one long run, add a short decay, and read the loss that a run of that length would reach. One chess run gave six data sizes this way, from 100k to 3.2M games. D is wrong because WSD matches cosine rather than beating it, and A because the best LR still goes down as the data grows.
+    source: |-
+      Summary 03, section 2 (Scheduling); Summary 03, section 2 (Exercise 2: cosine vs WSD)
+    refs:
+      - { material: 03-slides-1, pages: "38" }
+      - { material: 03-slides-1, pages: "42" }
   - id: 03-stopping-a-cosine-run-early
     topic: |-
       Stopping a cosine run early
@@ -290,13 +353,17 @@ questions:
         The 1M run had seen fewer distinct games at that point because of data repetition
     answer: A
     explanation: |-
-      **A.** Both 500k runs had cooled down by the end, while the 1M cosine run was mid-schedule with a high LR. Cooling down is where much of the gain is realized, and interrupting a cosine run gives you an un-decayed model (section 2, exercise 2).
+      **A.** Halfway through a schedule planned for 1M games, the LR was still above half of its peak, so the weights were still making large moves around the minimum. The two dedicated 500k runs had brought their LR down to 10% of the peak by then, and they ended with validation losses of 1.359 (cosine) and 1.355 (WSD branch). Cooling down is where a good part of the gain appears, and an interrupted cosine run never gets it. Overfitting (B) would push the training loss down, not up, and all runs used the same batch size and had seen the same number of games.
+    source: |-
+      Summary 03, section 2 (Exercise 2: cosine vs WSD)
+    refs:
+      - { material: 03-slides-1, pages: "40-41" }
   - id: 03-shape-of-the-lr-curve
     topic: |-
       Shape of the LR curve
     status: published
     stem: |-
-      After a log-grid sweep, the validation loss is nearly flat between two candidate LRs, but you can only afford one main run and are unsure where the optimum is. Following the lecture, which do you choose and why?
+      After a log-grid sweep, the validation loss is nearly flat between two candidate LRs, but you can only afford one main run and are unsure where the optimum is. Which do you choose and why?
     options:
       A: |-
         The higher one, because the optimal LR increases as the dataset grows from the sweep size to the main run
@@ -308,13 +375,18 @@ questions:
         The higher one, because higher LRs converge faster and the loss curve is symmetric in log LR
     answer: C
     explanation: |-
-      **C.** The loss-vs-LR curve is asymmetric: a broad flat bottom and a cliff on the high side (2.43 at 0.032 against 1.64 at 0.011 to 0.023 in chess). Hence "lower is safer". A gets the data scaling backwards: more data calls for a lower LR (section 3, exercise 3a).
+      **C.** The loss as a function of the LR is not symmetric: it rises slowly when the LR is too small and jumps when it is too large. On an 800k-parameter chess model the loss was flat around 1.64 for LRs from 0.011 to 0.023, then jumped to 2.43 at 0.032, while going down to 0.0057 only cost about 0.06. If the two candidates look equal, the lower one is further from that cliff. A gets the data scaling backwards: the best LR goes down as the dataset grows, which is one more reason to go low.
+    source: |-
+      Summary 03, section 3 (Exercise 3a: the optimal learning rate)
+    refs:
+      - { material: 03-slides-1, pages: "47" }
+      - { material: 03-slides-1, pages: "66" }
   - id: 03-early-warning-signal
     topic: |-
       Early warning signal
     status: published
     stem: |-
-      Looking at runs with increasing LR in the chess sweep, which signal best warns that the LR is too high before the loss itself blows up?
+      You log several signals during a training run. Which one best warns that the learning rate is too high?
     options:
       A: |-
         The Adam second moment $v$ shrinking towards $\epsilon$ in most weights
@@ -326,43 +398,57 @@ questions:
         The pre-clipping gradient norm becoming noisy and often crossing the threshold
     answer: D
     explanation: |-
-      **D.** At good LRs the gradient norm stayed steady around 0.2-0.3, below the clipping threshold of 1. At 0.032 it was noisy and often above 1, and at 0.064 it spiked above 100. That is why `clip_grad_norm_` returns the pre-clipping norm, so it can be logged (section 3, anatomy of runs; section 6).
+      **D.** When the LR is too high, updates overshoot into sharp regions where gradients are large and erratic, and this shows in the gradient norm. In an LR sweep on a small chess model, the norm stayed steady around 0.2-0.3 at good LRs, below the clipping threshold of 1. At 0.032 it was noisy and often above 1 while the loss stopped improving, and at 0.064 it spiked above 100. The warning can also come first: in the larger OLMo 0424 7B run, spikes in the gradient norm often preceded the loss spikes. You have to log the norm before clipping, since after clipping it can never exceed the threshold. A goes the wrong way, because larger gradients make $v$ grow.
+    source: |-
+      Summary 03, section 3 (Exercise 3a: the optimal learning rate); Summary 03, section 6 (The main run: monitoring and incidents)
+    refs:
+      - { material: 03-slides-1, pages: "48" }
+      - { material: 03-slides-2, pages: "21" }
   - id: 03-seed-noise
     topic: |-
       Seed noise
     status: published
     stem: |-
-      Two ablations, each run once with a different random initialization, end with validation losses differing by 0.01 nats. Based on the variability experiment in the lecture, what can you say?
+      Eight runs that differ only in initialization spread from 1.65 to 1.73 in validation loss. Two ablations, each run once with a different initialization, differ by 0.01 nats. What can you say?
     options:
       A: |-
         The difference is meaningful only if the two runs used the same data order
       B: |-
         The difference is within seed noise, which spans a few hundredths of a nat; you need several seeds to conclude
       C: |-
-        The worse ablation must have diverged, since initialization changes final loss by less than 0.001
+        The worse ablation must have diverged, since a gap of 0.01 cannot come from the initialization alone
       D: |-
         The better ablation is significantly better, since GPU nondeterminism only causes differences of about 0.004
     answer: B
     explanation: |-
-      **B.** Same seed and data agree within 0.004 (GPU nondeterminism), but a new initialization spread final losses from 1.649 to 1.733. A 0.01 gap is well inside that. D uses the wrong noise source as a reference (section 3, exercise 3b).
+      **B.** When a small chess model was trained eight times with only the initialization changed, the final validation losses went from 1.649 to 1.733. A gap of 0.01 is well inside that spread, so it may come from the seed and not from the ablation. D compares with the wrong noise: 0.004 is the spread between runs with the same seed and data, and here the initializations differ. A does not help either, because those eight runs already shared the same games.
+    source: |-
+      Summary 03, section 3 (Exercise 3b: variability)
+    refs:
+      - { material: 03-slides-1, pages: "50" }
   - id: 03-critical-batch-size
     topic: |-
       Critical batch size
     status: published
     stem: |-
-      Below the critical batch size, how did the optimal learning rate depend on the batch size $B$ in the chess sweep, and why?
+      Below the critical batch size, how does the optimal learning rate of Adam typically depend on the batch size $B$, and why?
     options:
       A: |-
-        It grew linearly in $B$, since one step on a batch $k$ times larger is worth $k$ small steps
+        It grows linearly in $B$, since one step on a batch $k$ times larger is worth $k$ small steps
       B: |-
-        It grew like $\sqrt B$, since the gradient noise $\sigma/\sqrt B$ falls and allows larger steps
+        It grows like $\sqrt B$, since the gradient noise $\sigma/\sqrt B$ falls and allows larger steps
       C: |-
-        It was independent of $B$, since Adam normalizes the gradient scale away
+        It is independent of $B$, since Adam normalizes the gradient scale away
       D: |-
-        It decreased like $1/\sqrt B$, since a larger batch leaves fewer steps for the same data
+        It decreases like $1/\sqrt B$, since a larger batch leaves fewer steps for the same data
     answer: B
     explanation: |-
-      **B.** The best LR grew like $0.001\sqrt B$ from batch 16 to about 256, matching the $\sigma/\sqrt B$ noise argument. Above the critical batch it dropped instead. Adam normalizes the scale of the gradient, not its noise, which rules out C (section 3, exercise 3c).
+      **B.** Averaging $B$ per-example gradients divides their noise by $\sqrt B$, and a cleaner direction lets you take a larger step. In an LR sweep on a small chess model with 100k games, the best LR followed roughly $0.001\sqrt B$ from batch 16 to 256, then dropped for larger batches because too few steps were left. C is tempting because Adam does normalize the scale of the gradient, but it does not remove its noise. A is the linear rule often used with SGD, and it would predict a 16 times larger LR between 16 and 256, where the sweep showed about 4 times.
+    source: |-
+      Summary 03, section 3 (Exercise 3c: LR and batch size sweep)
+    refs:
+      - { material: 03-slides-1, pages: "52" }
+      - { material: 03-slides-1, pages: "57" }
   - id: 03-too-large-a-batch
     topic: |-
       Too large a batch
@@ -377,10 +463,14 @@ questions:
       C: |-
         The optimal learning rate for batch 1024 is above the stability cliff, so every candidate LR diverged
       D: |-
-        There were only about 100 optimizer steps, and the warmup took a large share of them
+        There were only about 100 optimizer steps, too few for the model to learn much
     answer: D
     explanation: |-
-      **D.** Beyond the critical batch size, larger batches make more progress per step but run out of steps for a fixed token budget, and the 10k-game warmup is a big fraction of 100 steps. Larger batches have *less* noisy gradients, and the best LR at 1024 actually decreased (section 3, exercise 3c).
+      **D.** With 100k games and batches of 1024 there are only about 98 optimizer steps, against more than 6,000 with batches of 16. Each step is a bit better with a large batch, but not 64 times better, so the run ends before the model has learned much. The warmup takes about 10% of the run at every batch size, so it does not explain the gap. B is backwards, since larger batches give less noisy gradients. C is wrong because the best LR at batch 1024 was about 0.008 and that run trained normally, it simply ran out of steps.
+    source: |-
+      Summary 03, section 3 (Exercise 3c: LR and batch size sweep)
+    refs:
+      - { material: 03-slides-1, pages: "55-57" }
   - id: 03-lr-and-dataset-size
     topic: |-
       LR and dataset size
@@ -398,13 +488,17 @@ questions:
         About 0.5
     answer: A
     explanation: |-
-      **A.** $4^{-0.36} = (2^{-0.36})^2 \approx 0.78^2 \approx 0.61$: two doublings of the data, each lowering the LR by about 20%. 0.78 is the factor for a single doubling, and 0.25 would be a $D^{-1}$ law (section 3, exercise 3d).
+      **A.** Multiplying $D$ by 4 multiplies the LR by $4^{-0.36} = (2^{-0.36})^2 \approx 0.78^2 \approx 0.61$. In other words there are two doublings of the data, and each one lowers the LR by about 20%. 0.78 is the factor for a single doubling, 0.5 would need an exponent of $-0.5$, and 0.25 would be a $D^{-1}$ law.
+    source: |-
+      Summary 03, section 3 (How the optimal LR changes with dataset size)
+    refs:
+      - { material: 03-slides-1, pages: "64" }
   - id: 03-lr-and-width
     topic: |-
       LR and width
     status: published
     stem: |-
-      In standard parametrization, wider models need smaller learning rates. Which argument from the lecture explains it?
+      In standard parametrization, wider models need smaller learning rates. Which argument explains it?
     options:
       A: |-
         Updates are correlated with the inputs, so the $d$ terms of $\sum_j \Delta W_{ij} x_j$ add up to about $d\eta$
@@ -416,13 +510,17 @@ questions:
         Wider models have more parameters, so the gradient norm grows like $\sqrt d$ and clipping becomes active
     answer: A
     explanation: |-
-      **A.** Since the gradient of $W$ is built from $x$, the $d$ terms add coherently rather than as a random walk, so the output change grows like $d\eta$. Keeping it width-independent requires $\eta \sim 1/d$. The measured exponent in standard parametrization was steeper ($-1.58$), but the direction is the same (section 3, LR vs model size).
+      **A.** In Adam each weight moves by about $\eta$ per step, whatever the size of its gradient. The gradient of $W$ is built from the input $x$, so the terms $\Delta W_{ij} x_j$ tend to have the same sign and add up to about $d\eta$, instead of partly cancelling like a random walk. A model twice as wide therefore changes its outputs twice as much with the same LR, and keeping that change constant requires $\eta \sim 1/d$. In chess runs from width 64 to 1024 the best LR fell even faster, like $d^{-1.58}$. D does not hold because Adam divides out the gradient norm.
+    source: |-
+      Summary 03, section 3 (How the LR changes with model size)
+    refs:
+      - { material: 03-slides-1, pages: "68-70" }
   - id: 03-mup-recipe
     topic: |-
       μP recipe
     status: published
     stem: |-
-      Which of the following matches the μP recipe given in the lecture?
+      Which of the following matches the μP recipe for scaling the hyperparameters with the width of a model trained with Adam?
     options:
       A: |-
         Keep the learning rate fixed and scale the weight decay as $1/\text{width}$ so the forgetting time grows with width
@@ -434,25 +532,34 @@ questions:
         Scale the learning rate of matrices as $1/\sqrt{\text{width}}$ and the initialization standard deviation as $1/\text{width}$
     answer: C
     explanation: |-
-      **C.** μP finds a base LR on a small model, scales only the matrix LR as $1/\text{width}$, leaves gains and embeddings alone, and raises $\lambda$ proportionally to width to keep the forgetting time fixed. Then the optimal LR transfers across widths and wider is always better (section 3, μP).
+      **C.** With Adam, the output of a matrix with input width $d$ changes by about $d\eta$ per step, so its LR has to go down as $1/\text{width}$ to keep that change constant. Norm gains and embeddings do not sum over $d$ inputs, so their LR stays as it is, which rules out B. The weights forget their past over $1/(\eta\lambda)$ steps, so when $\eta$ goes down, $\lambda$ has to go up in proportion to keep that time fixed. A does the opposite, with a fixed LR and a smaller $\lambda$. With these rules, the best LR found on a small model can be reused on a wide one.
+    source: |-
+      Summary 03, section 3 (μP: Maximal Update Parametrization)
+    refs:
+      - { material: 03-slides-1, pages: "71" }
+      - { material: 03-slides-1, pages: "69" }
   - id: 03-testing-mup
     topic: |-
       Testing μP
     status: published
     stem: |-
-      The lecture checked μP by measuring the RMS of the logits during the first optimizer steps at widths 64 to 1024. What did standard parametrization show, compared with μP?
+      To check μP, you measure the RMS of the logits during the first optimizer steps at widths 64 to 1024. What do you expect under standard parametrization, compared with μP?
     options:
       A: |-
-        Under μP the logits grew with width while under standard parametrization they were flat, which is why μP needs a smaller LR
+        Under μP the logits grow with width while under standard parametrization they are flat, which is why μP needs a smaller LR
       B: |-
-        Under standard parametrization the logits grew with width, while under μP they were flat across widths
+        Under standard parametrization the logits grow with width, while under μP they are flat across widths
       C: |-
-        Under standard parametrization the logits shrank with width, so wide models learned too slowly; μP made them grow
+        Under standard parametrization the logits shrink with width, so wide models learn too slowly; μP makes them grow
       D: |-
-        Both parametrizations gave identical logits, and the difference only appeared in the final loss
+        Both parametrizations give identical logits, and the difference only appears in the final loss
     answer: B
     explanation: |-
-      **B.** With the same LR, wide models moved too much in standard parametrization: logits at step 1 were 10x larger at width 1024 than at 64. Under μP the activations and logits stayed flat across widths at every step, which is the whole point of the parametrization (section 3, testing μP).
+      **B.** In standard parametrization the same LR moves the output of a wide layer more, because more correlated terms add up in each output. On small chess models this was visible from the first step, when the logits were about 10 times larger at width 1024 than at width 64. μP divides the LR of the matrices by the width to cancel this effect, and the logits were then nearly the same at all widths, at every step. A swaps the two cases. D fails because the gap shows up right away, long before any final loss.
+    source: |-
+      Summary 03, section 3 (μP: Maximal Update Parametrization)
+    refs:
+      - { material: 03-slides-1, pages: "72" }
   - id: 03-chinchilla-allocation
     topic: |-
       Chinchilla allocation
@@ -470,7 +577,11 @@ questions:
         $N \times 2$, $D \times 2$
     answer: D
     explanation: |-
-      **D.** $N^* \propto C^{1/2}$ and $D^* \propto C^{1/2}$, so both double. B is roughly the Kaplan allocation ($N \propto C^{0.73}$), which favoured larger models trained on fewer tokens (section 4, Kaplan and Chinchilla).
+      **D.** Training compute is $C = 6ND$, so the budget has to be split between a bigger model and more tokens. Chinchilla found that the best split grows both equally, $N^* \propto C^{1/2}$ and $D^* \propto C^{1/2}$, so 4 times more compute means $\sqrt 4 = 2$ times more of each. B is roughly the earlier allocation of Kaplan et al. ($N \propto C^{0.73}$, and $4^{0.73} \approx 2.8$), which favoured large models trained on few tokens. A and C put the whole budget on one side, and the side left behind then limits the loss.
+    source: |-
+      Summary 03, section 4 (Kaplan and Chinchilla)
+    refs:
+      - { material: 03-slides-1, pages: "77" }
   - id: 03-tokens-per-parameter
     topic: |-
       Tokens per parameter
@@ -488,7 +599,12 @@ questions:
         About 20B
     answer: A
     explanation: |-
-      **A.** $D \approx 20N = 200$B tokens. 37T would be the over-trained SmolLM3 ratio of ~3700 tokens per parameter, which is not compute-optimal for training (section 4).
+      **A.** For language models, the Chinchilla experiments put the compute-optimal point at about 20 training tokens per parameter, so $D \approx 20 \cdot 10\text{B} = 200\text{B}$ tokens. 20B would be only 2 tokens per parameter, about the ratio of GPT-3 (300B tokens for 175B parameters), which was undertrained. 37T corresponds to about 3700 tokens per parameter, the ratio of SmolLM3. That model is trained far past the optimum on purpose, to get a small model that is cheap to serve.
+    source: |-
+      Summary 03, section 4 (Kaplan and Chinchilla); Summary 03, section 4 (What scaling laws tell you, and the caveat)
+    refs:
+      - { material: 03-slides-1, pages: "77-78" }
+      - { material: 03-slides-1, pages: "82" }
   - id: 03-parametric-loss-fit
     topic: |-
       Parametric loss fit
@@ -506,7 +622,11 @@ questions:
         The penalty for training on finite data, which vanishes as $N \to \infty$
     answer: C
     explanation: |-
-      **C.** $E$ is the floor reached as both $N$ and $D$ go to infinity. The finite-model penalty is $A/N^\alpha$ and the finite-data penalty is $B/D^\beta$, which vanishes as $D \to \infty$, not $N$ (section 4, third method).
+      **C.** When both $N$ and $D$ go to infinity the two fractions vanish and only $E$ is left, so $E$ is the loss that no amount of scaling can remove. It corresponds to the entropy of the data, since even a perfect model cannot guess the next token with certainty. $A/N^\alpha$ is the penalty for a finite model and $B/D^\beta$ the penalty for finite data. D describes that last term, and gets it wrong too, because it vanishes as $D \to \infty$ and not as $N \to \infty$.
+    source: |-
+      Summary 03, section 4 (Kaplan and Chinchilla)
+    refs:
+      - { material: 03-slides-1, pages: "80" }
   - id: 03-isoflop-profiles
     topic: |-
       IsoFLOP profiles
@@ -524,7 +644,12 @@ questions:
         Large models use the GPU better, so their MFU drops less than small models at the right of the curve
     answer: B
     explanation: |-
-      **B.** With $C = 6ND$ fixed, increasing $N$ decreases $D$. On the left the model-size term dominates the loss, on the right the data term does, and the optimum sits in between. Compute is counted in FLOPs, so MFU plays no role in the curve (section 4, isoFLOP curves).
+      **B.** The compute $C = 6ND$ is fixed along a curve, so a larger $N$ leaves fewer tokens $D$. On the left the model is too small to make use of all the tokens it sees, on the right it is large but stops after too few of them, and the lowest loss sits in between. C is tempting, but the small models are limited by their capacity, and more data does not make them overfit. D does not apply because the budget is counted in FLOPs, so how efficiently the GPU runs them changes the time and not the curve.
+    source: |-
+      Summary 03, section 4 (Kaplan and Chinchilla)
+    refs:
+      - { material: 03-slides-1, pages: "79" }
+      - { material: 03-slides-1, pages: "84-85" }
   - id: 03-over-training
     topic: |-
       Over-training
@@ -542,7 +667,12 @@ questions:
         Chinchilla's law was shown to be wrong, and the true optimum is around 3700 tokens per parameter
     answer: C
     explanation: |-
-      **C.** Chinchilla-optimal minimizes the training bill only. Since inference dominates the lifetime cost, it pays to spend more training compute on a smaller model. A is false: for a target loss, over-training uses more training compute than the Chinchilla allocation (section 4, caveat).
+      **C.** The 20 tokens per parameter minimize the training bill only. A model that is used a lot costs far more at inference than in training, and the inference cost grows with the number of parameters. So it pays to spend extra training compute to bring a small model to the loss that a larger one would reach. A is false because, for a given loss, this route uses more training compute than the Chinchilla split. D confuses the two goals: Chinchilla's law still holds for what it optimizes.
+    source: |-
+      Summary 03, section 4 (What scaling laws tell you, and the caveat)
+    refs:
+      - { material: 03-slides-1, pages: "82" }
+      - { material: 03-slides-1, pages: "23" }
   - id: 03-kaplan-vs-chinchilla
     topic: |-
       Kaplan vs Chinchilla
@@ -560,13 +690,17 @@ questions:
         Kaplan used a different tokenizer, so token counts and hence $D$ were not comparable across papers
     answer: B
     explanation: |-
-      **B.** Correcting these three issues recovers Chinchilla's square-root law. Porian et al. also found that careful LR decay is not essential for the Chinchilla law, which rules out A. The lesson: get hyperparameters right at every scale before fitting scaling laws (section 4, discrepancy).
+      **B.** Porian et al. first reproduced Kaplan's exponent and then fixed three things: counting the compute of the last layer, the warmup duration, and tuning the optimizer at each scale. With the three corrected they recovered Chinchilla's square-root law. These errors matter because they do not affect all model sizes equally. The last layer, for example, is a large share of the compute of a small model and a tiny one of a big model, so ignoring it bends the fitted exponent. A is ruled out because they also found that careful LR decay is not essential to get the Chinchilla law.
+    source: |-
+      Summary 03, section 4 (The Kaplan/Chinchilla discrepancy)
+    refs:
+      - { material: 03-slides-1, pages: "83" }
   - id: 03-chess-scaling-laws
     topic: |-
       Chess scaling laws
     status: published
     stem: |-
-      On chess the lecture found $N_\text{opt} \propto C^{0.51}$, $D_\text{opt} \propto C^{0.49}$ and $D \approx 65N$ at the optimum. What does this suggest?
+      Scaling laws fitted on chess games, with $N$ parameters, $D$ training tokens and compute $C$, give $N_\text{opt} \propto C^{0.51}$, $D_\text{opt} \propto C^{0.49}$ and $D \approx 65N$ at the optimum. What does this suggest?
     options:
       A: |-
         Chess models should be over-trained for inference reasons, which raises the ratio from 20 to 65
@@ -578,7 +712,11 @@ questions:
         The square-root exponents transfer to new data, but the tokens-per-parameter constant does not
     answer: D
     explanation: |-
-      **D.** The exponents nearly match Chinchilla's (0.49 and 0.51) on completely different data, while the constant is 65 instead of 20. The 65 is a compute-optimal measurement, not a deliberate over-training choice (section 4, chess exercise).
+      **D.** Chinchilla measured exponents of 0.49 and 0.51 on text, so getting 0.51 and 0.49 on chess games means the rule of growing $N$ and $D$ equally survives a complete change of data. The number of tokens per parameter does change, 65 instead of 20, so it has to be measured again for each kind of data. A is wrong because 65 is the measured minimum of the loss at fixed compute, not a deliberate choice to over-train. B is wrong because a result on chess says nothing about the constant for text, and C because the points do follow clean power laws.
+    source: |-
+      Summary 03, section 4 (Exercise: scaling laws on chess)
+    refs:
+      - { material: 03-slides-1, pages: "87" }
   - id: 03-extrapolation
     topic: |-
       Extrapolation
@@ -596,7 +734,12 @@ questions:
         The fit extrapolated well: within about 1%, and slightly pessimistic
     answer: D
     explanation: |-
-      **D.** The actual loss was a little lower than predicted, so the fit was slightly pessimistic but within about 1%. Marin predicted a run 300x past its fit within 0.2%. The LR came from the pre-set recipe, not from tuning towards the prediction (section 4, the big run and Marin).
+      **D.** The run ended at 0.904, slightly below the predicted 0.916, so the error is $0.012/0.916 \approx 1.3\%$ and the fit was a little pessimistic. That is a good result at 10 times the largest budget used in the fit. A reverses the sign, since an optimistic fit would have predicted a loss lower than the real one. B is wrong because the LR was set in advance by the scaling rules found on small runs, not tuned to match the prediction. The same approach works at larger scale too: the Marin project predicted the loss of a run 300 times past its fit within 0.2%.
+    source: |-
+      Summary 03, section 4 (Exercise: scaling laws on chess); Summary 03, section 4 (Pre-registered predictions: Marin)
+    refs:
+      - { material: 03-slides-1, pages: "88-90" }
+      - { material: 03-slides-1, pages: "81" }
   - id: 03-evaluating-data-choices
     topic: |-
       Evaluating data choices
@@ -614,7 +757,11 @@ questions:
         Validation loss is too noisy at the small scale of data ablations to separate filters
     answer: C
     explanation: |-
-      **C.** Filtering changes what the model is trained on (and what a matching held-out set would look like), so a lower loss may just mean easier data. Benchmarks give a fixed yardstick. Base models do compute losses fine; it is generation-based scoring they are bad at, which is why benchmarks are scored by the log-likelihood of the answer (section 5, FineWeb pipeline).
+      **C.** A loss only compares two models if both predict the same kind of text. A filter changes the training text, and a held-out set taken from the filtered data changes with it, so a lower loss may just mean that the remaining text is easier to predict. Benchmarks are the same for every filter, and they measure what we care about, which is how good the model is at tasks. B is false because any language model can compute a loss on held-out text, with or without instruction tuning.
+    source: |-
+      Summary 03, section 5 (The FineWeb pipeline)
+    refs:
+      - { material: 03-slides-2, pages: "4" }
   - id: 03-scoring-base-models
     topic: |-
       Scoring base models
@@ -632,7 +779,11 @@ questions:
         Generation would require a larger context window than the ablation models have
     answer: B
     explanation: |-
-      **B.** Base models are not trained to follow a question-answer format, so they are scored by which appended answer they find most likely. It does nothing against contamination, which is handled with canary strings and filtering (section 5).
+      **B.** A base model has only learned to continue text. Asked a question, it may go on with more questions or with a long paragraph, and there is no clean answer to grade. Instead you append each candidate answer to the question, compute its log-likelihood, and take the most likely one as the model's choice. C is wrong because a model that saw the benchmark during training would also give the right answer a high likelihood, so contamination still inflates the score.
+    source: |-
+      Summary 03, section 5 (The FineWeb pipeline)
+    refs:
+      - { material: 03-slides-2, pages: "4" }
   - id: 03-minhash
     topic: |-
       MinHash
@@ -650,7 +801,11 @@ questions:
         One minimum is noisy, since changing one fragment can change it; agreement over many is robust
     answer: D
     explanation: |-
-      **D.** Two near-duplicates share the minimum often but not always (one edit to the fragment that held the minimum is enough to change it). Agreement over $K$ hashes is a much more reliable similarity signal. MinHash works on shared n-grams, so it does not catch paraphrases with different wording (section 5, deduplication).
+      **D.** MinHash cuts a document into overlapping fragments (5-grams for example), hashes each one and keeps the smallest hash as a signature. If two documents differ in a single fragment they usually share that minimum, but if the edit falls on the fragment that held it, the signatures differ even though the texts are almost identical. With $K$ hash functions you get $K$ minimums and can ask for a large enough fraction of them to match, which is far more reliable than a single yes or no. C is wrong on both counts: one minimum can already match near-duplicates, and paraphrases with different words share few fragments, so no number of hashes catches them.
+    source: |-
+      Summary 03, section 5 (Deduplication and MinHash)
+    refs:
+      - { material: 03-slides-2, pages: "11-12" }
   - id: 03-canary-strings
     topic: |-
       Canary strings
@@ -668,7 +823,11 @@ questions:
         It marks pages excluded by robots.txt, so crawlers skip them
     answer: B
     explanation: |-
-      **B.** The unique GUID is embedded in benchmark files, so any document containing it can be removed, and a model that can reproduce it has seen the benchmark. Robots.txt exclusions are a separate item of the removal step (section 5, removal).
+      **B.** The benchmark's authors put the string, with its unique GUID, inside their files. That GUID appears nowhere else, so whoever builds a training corpus can drop every document that contains it. It also helps to detect contamination: a model that can complete the GUID must have seen the benchmark files. C has the direction reversed, since the string is there to keep the data out of training, and D describes robots.txt, which is a separate mechanism for websites.
+    source: |-
+      Summary 03, section 5 (Deduplication and MinHash, Removal)
+    refs:
+      - { material: 03-slides-2, pages: "13" }
   - id: 03-aggressive-filtering
     topic: |-
       Aggressive filtering
@@ -686,7 +845,11 @@ questions:
         They discard about 90% of the data, too few unique tokens for 15T-token runs
     answer: D
     explanation: |-
-      **D.** The accuracy gains of these datasets come from throwing away most of the web, which becomes a problem when a run needs trillions of tokens. Nemotron-CC combines classifier ensembles, synthetic rephrasing and fewer heuristic filters to keep 4x more unique real tokens (section 5, rephrasing).
+      **D.** FineWeb-Edu and DCLM improve benchmark scores by keeping only the best-rated pages, which throws away about 90% of the data. That is fine for a short run, but a run of 15T tokens would have to repeat the little that is left many times. Nemotron-CC combines several classifiers, rephrases web text with a model and relies less on heuristic filters, and it keeps 4 times more unique real tokens than DCLM for the same MMLU score. A is the opposite of the problem, since these filters are too strict.
+    source: |-
+      Summary 03, section 5 (Rephrasing and synthetic data)
+    refs:
+      - { material: 03-slides-2, pages: "15" }
   - id: 03-mid-training
     topic: |-
       Mid-training
@@ -704,7 +867,12 @@ questions:
         During decay the LR is low, so the model cannot overfit a small dataset
     answer: C
     explanation: |-
-      **C.** The WSD experiments showed that cooling down is where a lot of the gain is realized, and mid-training exploits this with a high-quality mix (math, code, reasoning, instructions in Olmo 3's Dolmino). Optimizer states are kept, not reset (section 5, mid-training).
+      **C.** In a warmup-stable-decay schedule the loss drops sharply once the LR starts to go down: on a small chess model it went from about 1.44 to 1.28 in the last 20% of the run. The model settles into its final weights during that phase, so the data it sees then has a strong influence on the result. High-quality data is scarce, so it makes sense to spend it there, and Olmo 3 does so with a 100B-token mix rich in math, code, reasoning and instructions. B is wrong because the optimizer states are kept through the decay, and D because a low LR does not prevent overfitting.
+    source: |-
+      Summary 03, section 5 (Mid-training and long context)
+    refs:
+      - { material: 03-slides-2, pages: "17" }
+      - { material: 03-slides-1, pages: "41" }
   - id: 03-stability-fixes
     topic: |-
       Stability fixes
@@ -722,7 +890,11 @@ questions:
         QK-norm reduces the KV cache size and z-loss regularizes the embeddings
     answer: A
     explanation: |-
-      **A.** QK-norm applies RMSNorm to queries and keys before attention, bounding $q^\top k$; z-loss is an extra loss term keeping the output logits small. Both address growing logits linked to spikes and divergence (section 6).
+      **A.** Both stop logits from growing without limit, which is a common cause of loss spikes and divergence. QK-norm normalizes queries and keys with RMSNorm before attention, so the product $q^\top k$ cannot explode even if the weights grow. Z-loss adds a term to the loss that penalizes large logits at the output of the model. C is tempting because the names suggest replacements, but both are additions: positions are still encoded with RoPE, and gradient clipping acts on gradients, not on logits.
+    source: |-
+      Summary 03, section 6 (The main run: monitoring and incidents)
+    refs:
+      - { material: 03-slides-2, pages: "21" }
   - id: 03-fixing-a-run-mid-flight
     topic: |-
       Fixing a run mid-flight
@@ -740,7 +912,11 @@ questions:
         Added QK-norm, kept the weights and optimizer states, and re-warmed the LR
     answer: D
     explanation: |-
-      **D.** They patched the architecture mid-run: the loss first jumped during the re-warmup, then caught up with the old run in about 6.5B tokens and settled slightly better. The lesson is that patching is far cheaper than restarting (section 6).
+      **D.** After the spike the loss settled slightly above its previous level, a sign that the model was damaged. The team added QK-norm, which keeps attention logits from growing too large, started from the existing weights and optimizer states, and raised the LR again from a low value. The loss jumped at first, during the new warmup, then caught up with the old run after about 6.5B tokens and ended slightly better. The run was already past 2.6T tokens, so this was far cheaper than starting again (A). B would not have removed the cause of the spikes.
+    source: |-
+      Summary 03, section 6 (The main run: monitoring and incidents)
+    refs:
+      - { material: 03-slides-2, pages: "22-23" }
   - id: 03-bf16-vs-fp16
     topic: |-
       BF16 vs FP16
@@ -758,7 +934,11 @@ questions:
         BF16 has more fraction bits than FP16, so small gradients are represented exactly
     answer: A
     explanation: |-
-      **A.** Loss scaling exists because FP16's 5-bit exponent lets small gradients underflow. BF16 has 8 exponent bits (same range as FP32) and only 7 fraction bits, so it trades precision, not range. D is backwards: BF16 has fewer fraction bits than FP16 (section 7).
+      **A.** The exponent bits set the range of a format and the fraction bits its precision. FP16 has only 5 exponent bits, so very small gradients round to zero, and loss scaling avoids this by multiplying the loss (and so all gradients) by a large factor. BF16 keeps the 8 exponent bits of FP32, so those gradients can be represented without any trick. It pays for this with precision, 7 fraction bits against 10 in FP16, which makes D backwards.
+    source: |-
+      Summary 03, section 7 (Number formats); Summary 03, section 7 (Mixed precision)
+    refs:
+      - { material: 03-slides-2, pages: "25-26" }
   - id: 03-activation-recomputation
     topic: |-
       Activation recomputation
@@ -776,4 +956,8 @@ questions:
         Lower precision for less memory, most useful when the optimizer states dominate
     answer: A
     explanation: |-
-      **A.** Activations are not stored but recomputed during the backward pass. For an 8B model, memory without recomputation grew to about 460GB at sequence length 8192, almost all activations, while selective recomputation kept it around 105-140GB. It does not touch weights, gradients or optimizer state (section 7).
+      **A.** The backward pass needs the activations of the forward pass. Instead of storing them all, you keep only some and compute the rest again when they are needed, which costs extra compute and saves memory. Activations grow with the sequence length while weights, gradients and optimizer state do not, so long sequences are where it helps most. For an 8B model at length 8192, total memory was about 460GB without recomputation and about 140GB when part of the activations were recomputed. D fails because recomputation changes neither the precision nor the size of the optimizer state.
+    source: |-
+      Summary 03, section 7 (Activation recomputation)
+    refs:
+      - { material: 03-slides-2, pages: "29-30" }

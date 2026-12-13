@@ -20,7 +20,12 @@ questions:
         Both directions equal $\log 2$, since KL is symmetric on two outcomes
     answer: B
     explanation: |-
-      **B.** $\mathrm{KL}(P\|Q)$ averages over samples of $P$, and $P$ produces Lyon, which $Q$ gives probability 0, so the log-ratio is infinite. $\mathrm{KL}(Q\|P)$ averages over samples of $Q$, which only produce Paris, giving $1\cdot\log(1/0.5) = \log 2$. KL is asymmetric, which rules out D. (Prerequisite: KL divergence)
+      **B.** $\mathrm{KL}(P\|Q)$ averages $\log(P/Q)$ over samples of $P$. $P$ produces Lyon half of the time and $Q$ gives it probability 0, so that log-ratio is infinite and so is the average. $\mathrm{KL}(Q\|P)$ averages $\log(Q/P)$ over samples of $Q$, which are always Paris, so it equals $1\cdot\log(1/0.5) = \log 2$. A zero in $Q$ is therefore only fatal when $P$ is the one being sampled, which rules out C, and A swaps the two directions. The two values differ, so KL is not symmetric, even on two outcomes (D).
+    source: |-
+      Summary 04, Prerequisite (KL divergence)
+    refs:
+      - { material: 04-slides, anchor: "prerequisite-kl-divergence", label: "Prerequisite: KL divergence" }
+      - { material: 04-slides, anchor: "kl-divergence-examples", label: "KL divergence: examples" }
   - id: 04-what-sft-minimises
     topic: |-
       What SFT minimises
@@ -38,13 +43,18 @@ questions:
         The entropy $H(p_\theta)$ of the model's own distribution
     answer: C
     explanation: |-
-      **C.** $H(p_{\text{data}}, p_\theta) = H(p_{\text{data}}) + \mathrm{KL}(p_{\text{data}}\|p_\theta)$ and the first term is constant in $\theta$, so SFT is maximum likelihood, the mode-covering direction. B and A are the mode-seeking direction used by RL, not SFT. (Prerequisite: KL divergence; Section 2, Why cross-entropy)
+      **C.** The cross-entropy splits as $H(p_{\text{data}}, p_\theta) = H(p_{\text{data}}) + \mathrm{KL}(p_{\text{data}}\|p_\theta)$. The first term is the entropy of the data, which training cannot change, so only the KL is left to minimise. The average is over the data, so the model is heavily penalised for giving low probability to an answer that appears there (mode-covering). A and B average over the model's own samples, but SFT never samples from the model. D would only make the model more confident, whatever the data says.
+    source: |-
+      Summary 04, Prerequisite (KL divergence); Summary 04, section 2 (Why cross-entropy?)
+    refs:
+      - { material: 04-slides, anchor: "why-cross-entropy", label: "Why cross-entropy?" }
+      - { material: 04-notes, anchor: "why-cross-entropy", label: "Why cross-entropy?" }
   - id: 04-why-rl-lowers-entropy
     topic: |-
       Why RL lowers entropy
     status: published
     stem: |-
-      After RL with a KL penalty to the SFT model, the policy's distribution has much lower entropy than the SFT model's. Which explanation matches the course?
+      After RL with a KL penalty to the SFT model, the policy's distribution has much lower entropy than the SFT model's. Which explanation is correct?
     options:
       A: |-
         The reward model subtracts an explicit entropy term from the score of every answer
@@ -56,7 +66,13 @@ questions:
         PPO clipping forbids any token's probability from ever growing by more than a factor $1+\epsilon$
     answer: C
     explanation: |-
-      **C.** The RL penalty is mode-seeking: answers the policy never produces contribute nothing, so it can concentrate on a few high-reward answers and is only penalised for producing answers the reference finds very unlikely. B gets the direction backwards (mode-covering would force spreading), and clipping only limits the change per batch, not over the whole run. (Prerequisite; Section 5, SFT covers, RL sharpens)
+      **C.** $\mathrm{KL}(\pi_\theta\|\pi_{\text{ref}})$ is an average over answers the policy itself produces, so an answer it stops producing adds nothing to the penalty. The policy can then concentrate on a few high-reward answers, and it only pays for producing answers the reference finds very unlikely. B gets the direction backwards, since a mode-covering penalty would force the policy to keep all of the reference's answers. The reward model only scores answers and has no entropy term (A). Clipping limits how far one batch of samples can move the policy, so over many batches a token's probability can still grow a lot (D).
+    source: |-
+      Summary 04, Prerequisite (KL divergence); Summary 04, section 5 (SFT covers, RL sharpens)
+    refs:
+      - { material: 04-slides, anchor: "sft-and-rl-covering-and-sharpening", label: "SFT and RL: covering and sharpening" }
+      - { material: 04-notes, anchor: "sft-and-rl-covering-and-sharpening", label: "SFT and RL: covering and sharpening" }
+      - { material: 04-notes, anchor: "kl-divergence-examples", label: "KL divergence: examples" }
   - id: 04-compute-of-post-training
     topic: |-
       Compute of post-training
@@ -74,7 +90,11 @@ questions:
         About 0.2%
     answer: D
     explanation: |-
-      **D.** $5{,}000 / 2.7\text{M} \approx 0.0019$, about 0.2%. Post-training is cheap in compute but expensive in data (demonstrations, comparisons, checked problems), although the ratio is shifting with RL-heavy reasoning models. (Section 0)
+      **D.** $5{,}000 / 2.7\text{M} \approx 0.0019$, about 0.2%. Post-training is cheap in compute but expensive in data (demonstrations, comparisons, checked problems), although the ratio is shifting with RL-heavy reasoning models.
+    source: |-
+      Summary 04, section 0 (Lifecycle of a language model)
+    refs:
+      - { material: 04-notes, anchor: "post-training", label: "Post-training" }
   - id: 04-superficial-alignment
     topic: |-
       Superficial alignment
@@ -92,7 +112,12 @@ questions:
         Knowledge comes from pre-training, and alignment mainly teaches the format
     answer: D
     explanation: |-
-      **D.** This is the superficial alignment hypothesis. If 1,000 examples are enough, they cannot be adding much knowledge: the model already had it from pre-training and only learns how to present it. That is also why the quality of the examples matters more than their number. B contradicts it, C contradicts LIMA's own result, and post-training tends to lower entropy, not raise it. (Section 2, SFT)
+      **D.** This is the superficial alignment hypothesis. If 1,000 examples are enough, they cannot be adding much knowledge: the model already had it from pre-training and only learns how to present it. That is also why the quality of the examples matters more than their number. B contradicts it, C contradicts LIMA's own result, and post-training tends to lower entropy, not raise it.
+    source: |-
+      Summary 04, section 2 (Supervised fine-tuning)
+    refs:
+      - { material: 04-notes, anchor: "where-does-sft-data-come-from", label: "Where does SFT data come from?" }
+      - { material: 04-slides, anchor: "where-does-sft-data-come-from", label: "Where does SFT data come from?" }
   - id: 04-the-assistant-never-stops
     topic: |-
       The assistant never stops
@@ -110,7 +135,11 @@ questions:
         The learning rate was so high that the base model forgot how documents end
     answer: A
     explanation: |-
-      **A.** With pad equal to EOS, a collator that masks padding by token id also masks every real `<|im_end|>`, so the model never learns to close its own turn. Writing a plausible user turn shows the template was learned (rules out B), and masking prompt tokens is standard practice (C). (Section 1, Interview: the assistant never stops)
+      **A.** Generation stops when the model emits its end-of-turn token, so it must have been trained to produce it. If the padding token is the same token as the end token, a collator that sets every padding label to $-100$ also masks the real end tokens, so the model never gets a loss for closing its turn. The plausible user turn shows that it did learn the template (so not B). Masking the prompt is standard practice, and the model only needs to learn to end its own turns, not the user's (C). A learning rate that damaged the model would not leave correct answers and a clean format (D).
+    source: |-
+      Summary 04, section 1 (Interview: the assistant never stops)
+    refs:
+      - { material: 04-notes, anchor: "interview-the-assistant-never-stops", label: "Interview: the assistant never stops" }
   - id: 04-train-side-or-inference-side
     topic: |-
       Train side or inference side
@@ -128,7 +157,11 @@ questions:
         The end token was masked out of the loss during training
     answer: B
     explanation: |-
-      **B.** A high probability means the model has learned to end its turn, so the training side is fine and the decoding loop is not stopping on that token. D, A and C are all training-side causes, which would show up as a low probability of `<|im_end|>`. (Section 1, Interview: the assistant never stops)
+      **B.** A probability of 0.97 means the model has learned to end its turn at the right place, so training did its job. If generation still continues, the decoding loop is not treating that token as a stop token. This typically happens when `eos_token_id` still refers to the end-of-text token of pre-training instead of the chat template's end-of-turn token. A, C and D are all training problems, and each of them would leave the model giving `<|im_end|>` a low probability.
+    source: |-
+      Summary 04, section 1 (Interview: the assistant never stops)
+    refs:
+      - { material: 04-notes, anchor: "interview-the-assistant-never-stops", label: "Interview: the assistant never stops" }
   - id: 04-loss-masking
     topic: |-
       Loss masking
@@ -146,7 +179,12 @@ questions:
         Their loss is down-weighted to keep a small language modelling signal on them
     answer: A
     explanation: |-
-      **A.** $-100$ is PyTorch's default `ignore_index`: those positions contribute neither loss nor gradient, but the prompt remains in the input so the answer is conditioned on it. The loss is computed on answer tokens only. (Section 2, Loss masking)
+      **A.** $-100$ is the default `ignore_index` of PyTorch's cross-entropy: positions with that label add nothing to the loss and send no gradient. Only the labels change. The prompt tokens stay in the input and the model attends to them, which it must do to condition its answer on the question, so B and C are wrong. The weight of these positions is exactly zero, not a small value (D).
+    source: |-
+      Summary 04, section 2 (Loss masking)
+    refs:
+      - { material: 04-slides, anchor: "loss-masking", label: "Loss masking" }
+      - { material: 04-notes, anchor: "loss-masking", label: "Loss masking" }
   - id: 04-cross-entropy-gradient
     topic: |-
       Cross-entropy gradient
@@ -164,7 +202,11 @@ questions:
         Zero, since only the logit of the target token receives a gradient
     answer: A
     explanation: |-
-      **A.** The gradient with respect to the logits is $p_v - \mathbb{1}[v = y_t]$: the target goes up and every other token goes down in proportion to its current probability. D is a common misconception: the softmax couples all logits. (Section 2, Why cross-entropy)
+      **A.** Write the loss as $-z_{y_t} + \log\sum_v e^{z_v}$, where $z$ are the logits. Its derivative with respect to $z_v$ is $p_v - \mathbb{1}[v = y_t]$, which is just $p_v$ for a wrong token. Gradient descent therefore lowers each wrong logit in proportion to the probability the model gives it, so the likely mistakes are pushed down the most, the opposite of B and C. D forgets the denominator of the softmax, through which every logit affects the probability of the target.
+    source: |-
+      Summary 04, section 2 (Why cross-entropy?)
+    refs:
+      - { material: 04-slides, anchor: "why-cross-entropy", label: "Why cross-entropy?" }
   - id: 04-averaging-under-gradient-accumulation
     topic: |-
       Averaging under gradient accumulation
@@ -182,7 +224,11 @@ questions:
         100 times more
     answer: D
     explanation: |-
-      **D.** Tokens get weights $\frac{1}{2}\cdot\frac{1}{10} = \frac{1}{20}$ and $\frac{1}{2}\cdot\frac{1}{1000} = \frac{1}{2000}$, a factor 100, instead of $1/1010$ each. The fix is to sum token losses and divide by the total number of trained tokens across the accumulated batch (and data-parallel workers). (Section 2, Interview: averaging the SFT loss)
+      **D.** Each micro-batch counts for half of the accumulated gradient, whatever its size. A token of the small one weighs $\frac{1}{2}\cdot\frac{1}{10} = \frac{1}{20}$ and a token of the large one $\frac{1}{2}\cdot\frac{1}{1000} = \frac{1}{2000}$, a factor of 100. A true token average would give every token $1/1010$, which is what A assumes. To get it, sum the token losses and divide by the total number of trained tokens in the accumulated batch (across all workers if training is data-parallel).
+    source: |-
+      Summary 04, section 2 (Interview: averaging the SFT loss)
+    refs:
+      - { material: 04-notes, anchor: "interview-averaging-the-sft-loss", label: "Interview: averaging the SFT loss" }
   - id: 04-packing
     topic: |-
       Packing
@@ -200,7 +246,11 @@ questions:
         Shuffling the order of the packed examples again at every epoch
     answer: C
     explanation: |-
-      **C.** Only a block-diagonal mask stops attention across examples, and FlashAttention's variable-length kernels implement it at no extra cost. A separator with the ordinary causal mask still lets tokens see the previous conversation, and A and D do not touch attention at all. (Section 2, Interview: averaging the SFT loss)
+      **C.** Contamination happens in attention, so the fix has to be in the attention mask. A block-diagonal causal mask lets each token see only the earlier tokens of its own conversation, and restarting the position ids makes each conversation look as if it were alone in the sequence. With the usual causal mask a separator is just one more token, and everything before it stays visible (B). A changes how the losses are weighted and D changes which conversations end up together, but in both cases tokens still attend to the previous conversation.
+    source: |-
+      Summary 04, section 2 (Interview: averaging the SFT loss)
+    refs:
+      - { material: 04-notes, anchor: "interview-averaging-the-sft-loss", label: "Interview: averaging the SFT loss" }
   - id: 04-logit-versus-sequence-level-distillation
     topic: |-
       Logit versus sequence-level distillation
@@ -218,7 +268,12 @@ questions:
         The teacher's full next-token distribution and a shared tokenizer; it shows which wrong tokens are reasonable
     answer: D
     explanation: |-
-      **D.** The loss $\sum_t \mathrm{KL}(p_T\|p_\theta)$ needs the teacher's distribution over a shared vocabulary at every position, so it is done within a model family (Gemma 2, Llama 3.2), and distillation from an API model can only be sequence-level. The probabilities of wrong tokens carry much more information than one sample (Hinton et al.). The KL goes from teacher to student, the forward, mode-covering direction (not B), and training on the student's own prefixes is on-policy distillation (C). (Section 2, Knowledge distillation)
+      **D.** Logit distillation minimises $\sum_t \mathrm{KL}(p_T\|p_\theta)$, which compares the two next-token distributions at every position. It therefore needs the teacher's probabilities and a shared vocabulary, so with an API that only returns text you are limited to sequence-level distillation. In exchange, the student learns how plausible the teacher finds every token, including the wrong ones, instead of seeing one sampled token. A and B are wrong about the direction: this KL goes from teacher to student, so it is the forward, mode-covering one. C describes the data requirement of sequence-level distillation, and training on the student's own prefixes is on-policy distillation, a different method.
+    source: |-
+      Summary 04, section 2 (Knowledge distillation)
+    refs:
+      - { material: 04-slides, anchor: "labels-as-distributions-knowledge-distillation", label: "Labels as distributions: knowledge distillation" }
+      - { material: 04-notes, anchor: "labels-as-distributions-knowledge-distillation", label: "Labels as distributions: knowledge distillation" }
   - id: 04-exposure-bias
     topic: |-
       Exposure bias
@@ -236,7 +291,12 @@ questions:
         The reward model only saw SFT answers, so it becomes unreliable on the policy's own samples
     answer: B
     explanation: |-
-      **B.** SFT data is off-policy: at inference the model continues its own prefixes, and after a mistake it is in a state it never saw in training. D describes reward model overoptimisation, a different problem, and C describes the loss-averaging question. (Section 2, What SFT cannot do)
+      **B.** During SFT the model always predicts the next token after a correct prefix written by a human or a teacher. At inference it continues its own text, so after a mistake it is in a situation it never saw in training, and nothing taught it how to recover. The other options describe different problems: A is overfitting to frequent prompts, C is a consequence of how the loss is averaged, and D is about a reward model, which SFT does not have.
+    source: |-
+      Summary 04, section 2 (What SFT cannot do)
+    refs:
+      - { material: 04-slides, anchor: "what-sft-cannot-do", label: "What SFT cannot do" }
+      - { material: 04-notes, anchor: "what-sft-cannot-do", label: "What SFT cannot do" }
   - id: 04-removing-the-instruction
     topic: |-
       Removing the instruction
@@ -254,13 +314,18 @@ questions:
         Rejection sampling fine-tuning
     answer: C
     explanation: |-
-      **C.** Context distillation trains the model to behave as if the instruction were present. Rationalisation (STaR) is close in spirit, but it gives the correct answer as a hint to justify, not an instruction or specification. (Section 2, SFT)
+      **C.** The model first answers with the instruction in its context, then is trained to give the same answer without it, so the effect of the context is distilled into the weights. Rationalisation is the closest distractor, but there the model is given the correct answer to a problem and asked to justify it, not a set of rules to follow (A). Logit distillation matches a teacher's probabilities at every token (B). Rejection sampling only filters the model's own answers with a checker, and nothing is removed from the prompt (D).
+    source: |-
+      Summary 04, section 2 (Supervised fine-tuning)
+    refs:
+      - { material: 04-notes, anchor: "where-does-sft-data-come-from", label: "Where does SFT data come from?" }
+      - { material: 04-notes, anchor: "self-distillation-the-model-is-its-own-teacher", label: "Self-distillation: the model is its own teacher" }
   - id: 04-rejection-sampling-as-rl
     topic: |-
       Rejection sampling as RL
     status: published
     stem: |-
-      Rejection sampling fine-tuning samples $K$ answers per prompt, keeps those a checker accepts, and fine-tunes on them. In the RL view of the course, it is a special case of:
+      Rejection sampling fine-tuning samples $K$ answers per prompt, keeps those a checker accepts, and fine-tunes on them. Seen as RL, it is a special case of:
     options:
       A: |-
         DPO in which the reference model is the current policy
@@ -272,7 +337,12 @@ questions:
         GRPO with group-normalised advantages and a group size of one
     answer: B
     explanation: |-
-      **B.** The policy gradient is SFT on the model's own samples weighted by reward. With a 0/1 reward and no baseline, only accepted answers are trained on, with weight 1, which is exactly expert iteration. The wrong answers are discarded, so there is no negative signal. (Section 2, Labels from the model itself)
+      **B.** The policy gradient is SFT on the model's own samples, with each answer weighted by its reward. With a 0/1 reward and no baseline, accepted answers get weight 1 and rejected ones get weight 0, which is exactly "keep the good ones and fine-tune on them". A weight of 0 means a wrong answer is ignored, not pushed down. C and D both use a baseline, which would give wrong answers a negative weight (and a group of one has no other answer to compare with). DPO needs pairs of a preferred and a rejected answer (A).
+    source: |-
+      Summary 04, section 2 (Labels from the model itself)
+    refs:
+      - { material: 04-slides, anchor: "the-policy-gradient", label: "The policy gradient" }
+      - { material: 04-notes, anchor: "labels-from-the-model-itself", label: "Labels from the model itself" }
   - id: 04-non-differentiable-rewards
     topic: |-
       Non-differentiable rewards
@@ -290,7 +360,12 @@ questions:
         The reward is passed through a sigmoid, which makes it differentiable in the tokens
     answer: A
     explanation: |-
-      **A.** $\nabla_\theta\mathbb{E}[r] = \mathbb{E}[r(x,y)\nabla_\theta\log\pi_\theta(y\mid x)]$: the reward is never differentiated, so it can be any function. The value model in PPO is a baseline, not a differentiable replacement for the reward. (Section 3, The policy gradient)
+      **A.** Since $\nabla_\theta\pi_\theta = \pi_\theta\nabla_\theta\log\pi_\theta$, the gradient of the expected reward is $\mathbb{E}_{y\sim\pi_\theta}[r(x,y)\nabla_\theta\log\pi_\theta(y\mid x)]$. Only the model's log-probability is differentiated. The reward is a number that says how strongly to reinforce the sampled answer, so it can come from unit tests or a human rating. The value model in PPO is a baseline that reduces variance, not a differentiable copy of the reward (B). C and D try to make the reward differentiable, which is never needed.
+    source: |-
+      Summary 04, section 3 (The policy gradient)
+    refs:
+      - { material: 04-slides, anchor: "the-policy-gradient", label: "The policy gradient" }
+      - { material: 04-notes, anchor: "the-policy-gradient", label: "The policy gradient" }
   - id: 04-the-baseline-is-unbiased
     topic: |-
       The baseline is unbiased
@@ -308,7 +383,11 @@ questions:
         The bias it introduces vanishes as the number of samples per prompt grows
     answer: B
     explanation: |-
-      **B.** Because $b$ does not depend on $y$, its term is $b(x)$ times the expected score function, $\nabla_\theta\sum_y\pi_\theta(y\mid x) = \nabla_\theta 1 = 0$. Any $b(x)$ works for unbiasedness; a good one (close to the prompt's expected reward) reduces variance. D wrongly suggests the unbiasedness is only asymptotic. (Section 3, Baselines and advantages)
+      **B.** Subtracting $b(x)$ adds the term $-b(x)\,\mathbb{E}_{y\sim\pi_\theta}[\nabla_\theta\log\pi_\theta(y\mid x)]$, because $b$ does not depend on $y$ and comes out of the expectation. That expectation equals $\nabla_\theta\sum_y\pi_\theta(y\mid x) = \nabla_\theta 1 = 0$, since probabilities always sum to 1. This holds for any $b(x)$ and any number of samples, so the rewards do not need mean zero (C) and nothing has to vanish asymptotically (D). Detaching $b$ from the graph (A) would not help if it depended on the sampled answer. A good choice of $b$, close to the expected reward, only matters for the variance.
+    source: |-
+      Summary 04, section 3 (Baselines and advantages)
+    refs:
+      - { material: 04-slides, anchor: "reducing-the-variance-the-baseline", label: "Reducing the variance: the baseline" }
   - id: 04-per-token-baseline
     topic: |-
       Per-token baseline
@@ -326,7 +405,12 @@ questions:
         It is trained with the same Bradley-Terry loss as the reward model
     answer: A
     explanation: |-
-      **A.** A token may have its own baseline as long as the baseline does not depend on that token or later ones, and the value model sees only the prompt and the prefix. In PPO the value model is trained, not frozen (B), and it is as big as the policy. (Section 3, Baselines and advantages)
+      **A.** Given the prompt and the prefix $y_{<t}$, the expected gradient of $\log\pi_\theta(y_t\mid x, y_{<t})$ over the possible next tokens is zero. Multiplying it by any number that is fixed before $y_t$ is drawn keeps it at zero, and $V(x, y_{<t})$ is such a number, since it sees only the prompt and the prefix. The other options are not what protects the gradient, and they are false anyway: the value model is trained alongside the policy (B), clipping limits the size of the update (C), and the value model learns to predict the final reward, not to rank pairs of answers (D).
+    source: |-
+      Summary 04, section 3 (Baselines and advantages)
+    refs:
+      - { material: 04-slides, anchor: "where-does-the-baseline-come-from", label: "Where does the baseline come from?" }
+      - { material: 04-notes, anchor: "where-does-the-baseline-come-from", label: "Where does the baseline come from?" }
   - id: 04-leave-one-out
     topic: |-
       Leave one out
@@ -344,7 +428,11 @@ questions:
         GRPO
     answer: A
     explanation: |-
-      **A.** RLOO (Ahmadian et al., 2024) uses the leave-one-out mean. GRPO uses the mean (and std) of the whole group including the answer, PPO a learned value model, and REINFORCE none or a running average. (Section 3, Baselines and advantages)
+      **A.** RLOO stands for REINFORCE leave-one-out: each answer is compared with the mean reward of the other answers to the same prompt. GRPO is the tempting one because it also uses a group, but its mean includes the answer being scored, and it then divides by the group's standard deviation. PPO uses a learned value model, and plain REINFORCE uses no baseline or a running average of past rewards.
+    source: |-
+      Summary 04, section 3 (Baselines and advantages)
+    refs:
+      - { material: 04-slides, anchor: "where-does-the-baseline-come-from", label: "Where does the baseline come from?" }
   - id: 04-estimating-the-kl-penalty
     topic: |-
       Estimating the KL penalty
@@ -362,7 +450,12 @@ questions:
         It is unbiased but can be negative on a single sample, which makes it noisy
     answer: D
     explanation: |-
-      **D.** Since $y\sim\pi_\theta$, its expectation is exactly the KL, but a single sample can give a negative value. GRPO and the lab use Schulman's other unbiased estimator $u - \log u - 1$ with $u = \pi_{\text{ref}}/\pi_\theta$, which is always non-negative. It needs one forward pass of each model, not a vocabulary sum. (Section 3, The KL penalty in practice)
+      **D.** The KL is the average of this log-ratio over answers drawn from $\pi_\theta$, and $y$ is drawn from $\pi_\theta$, so the estimate is right on average. One sample can still be negative, whenever the reference likes that particular answer more than the policy does. It is not exact, because the full KL would sum over all possible answers (A), and it only needs the probabilities of the sampled tokens, not of the whole vocabulary (C). B has the properties backwards. GRPO does penalise the KL, usually through the estimator $u - \log u - 1$ with $u = \pi_{\text{ref}}/\pi_\theta$, which is also unbiased but never negative.
+    source: |-
+      Summary 04, section 3 (The KL penalty in practice)
+    refs:
+      - { material: 04-notes, anchor: "the-kl-penalty-in-practice", label: "The KL penalty in practice" }
+      - { material: 04-slides, anchor: "the-kl-penalty-in-practice", label: "The KL penalty in practice" }
   - id: 04-outcome-versus-process-rewards
     topic: |-
       Outcome versus process rewards
@@ -380,7 +473,11 @@ questions:
         The ORM rewards it, while the PRM penalises the wrong step
     answer: D
     explanation: |-
-      **D.** The ORM scores the whole answer with labels like "is the final answer correct?", while the PRM scores each step. PRMs give a denser signal (Lightman et al.: 78.2% best-of-1,860 with a PRM against 72.4% with an ORM), but R1 dropped them because steps are hard to delimit, labelling is expensive, and learned PRMs get hacked. (Section 3, Outcome and process rewards)
+      **D.** An outcome reward model is trained on one label per solution, "is the final answer correct?", so it cannot see that a step was wrong. A process reward model scores every step, so the wrong one gets a low score even though the result is right. B swaps the two, while A and C treat them as if they used the same labels. The finer signal can help: when choosing the best of 1,860 solutions on MATH, Lightman et al. solved 78.2% of the problems with a PRM and 72.4% with an ORM.
+    source: |-
+      Summary 04, section 3 (Outcome and process rewards)
+    refs:
+      - { material: 04-slides, anchor: "outcome-and-process-rewards", label: "Outcome and process rewards" }
   - id: 04-ppo-clipping-positive-advantage
     topic: |-
       PPO clipping, positive advantage
@@ -398,7 +495,12 @@ questions:
         The unclipped gradient scaled by $1.3$, the current importance ratio
     answer: B
     explanation: |-
-      **B.** $\min(1.3A_t, 1.2A_t) = 1.2A_t$, a constant, so the token stops contributing once it has moved beyond $1+\epsilon$ in the direction the advantage favours. Clipping removes the incentive to go further but does not actively push back (A). (Section 3, Importance sampling and PPO clipping)
+      **B.** PPO maximises $\min(\rho_t A_t,\ \mathrm{clip}(\rho_t, 0.8, 1.2)\,A_t)$. Here that is $\min(1.3A_t, 1.2A_t) = 1.2A_t$, which no longer depends on $\theta$, so its gradient is zero. The token has already moved as far as one batch is allowed to push it. Clipping removes the reason to go further but does not pull the ratio back, because going from 1.3 to 1.2 would not improve the objective (A). C and D describe the unclipped term, which the min did not select.
+    source: |-
+      Summary 04, section 3 (Importance sampling and PPO clipping)
+    refs:
+      - { material: 04-slides, anchor: "the-ppo-update-clipping", label: "The PPO update: clipping" }
+      - { material: 04-notes, anchor: "the-ppo-update-clipping", label: "The PPO update: clipping" }
   - id: 04-ppo-clipping-wrong-direction
     topic: |-
       PPO clipping, wrong direction
@@ -416,7 +518,12 @@ questions:
         It replaces the ratio by $0.8$ and stops updating this token
     answer: C
     explanation: |-
-      **C.** With $A_t < 0$, $1.5A_t < 1.2A_t$, so the min keeps the unclipped term and its gradient. Moves in the wrong direction are always penalised. A is the common mistake of thinking anything outside the interval is ignored. (Section 3, Importance sampling and PPO clipping)
+      **C.** A negative advantage means the token should become less likely, yet its probability has grown by 50%. The objective takes the smaller of $1.5A_t$ and $1.2A_t$, and since $A_t < 0$ that is $1.5A_t$, the unclipped term, which still has a gradient that pushes the probability down. Clipping only stops updates that have already gone far enough in the right direction, here below $\rho_t = 0.8$. A wrongly assumes that any ratio outside the interval is ignored. B has the sign wrong, and D would apply if the ratio had fallen below 0.8.
+    source: |-
+      Summary 04, section 3 (Importance sampling and PPO clipping)
+    refs:
+      - { material: 04-notes, anchor: "the-ppo-update-clipping", label: "The PPO update: clipping" }
+      - { material: 04-slides, anchor: "the-ppo-update-clipping", label: "The PPO update: clipping" }
   - id: 04-ppo-with-one-step-per-batch
     topic: |-
       PPO with one step per batch
@@ -434,7 +541,12 @@ questions:
         DPO on pairs formed from the best and worst answers of the batch
     answer: A
     explanation: |-
-      **A.** At $\theta = \theta_{\text{old}}$, $\rho_t = 1$ and $\nabla\rho_t = \nabla\log\pi_\theta$, so the surrogate gives the policy gradient with the advantage as weight. The clip only acts once $\rho_t$ moves away from 1, which takes a second step on the same batch. (Section 3, Importance sampling and PPO clipping; Section 5, Lab part 5)
+      **A.** At the first step the policy is still the one that generated the batch, so $\rho_t = 1$ for every token, well inside the clipping interval. There $\nabla\rho_t = \nabla\log\pi_\theta$, so the gradient of $\rho_t A_t$ is the ordinary policy gradient weighted by the advantage. The ratio only moves away from 1 from the second step on the same batch. B and C ignore that the weight is the advantage, which varies between tokens and is negative for bad ones. Nothing in PPO forms preference pairs (D).
+    source: |-
+      Summary 04, section 3 (Importance sampling and PPO clipping); Summary 04, section 5 (Lab part 5: GRPO)
+    refs:
+      - { material: 04-slides, anchor: "reusing-samples-importance-sampling", label: "Reusing samples: importance sampling" }
+      - { material: 04-notes, anchor: "the-ppo-update-clipping", label: "The PPO update: clipping" }
   - id: 04-online-and-on-policy
     topic: |-
       Online and on-policy
@@ -452,7 +564,11 @@ questions:
         SFT on answers generated once by a stronger teacher
     answer: B
     explanation: |-
-      **B.** GRPO generates new data during training from the current model. D and A are offline and off-policy, and C is offline and off-policy as well (online DPO would regenerate pairs from the current policy). (Section 3, Online/offline and on-policy/off-policy)
+      **B.** Online means new data is generated during training, and on-policy means the answers come from the model being trained. GRPO samples a fresh group of answers from the current policy at each iteration, so it is both. In A and D another model wrote the answers, so the data is off-policy, and D also fixes it before training. In C the pairs were collected earlier and never change. DPO can be made online, but only by regenerating the pairs from the current policy.
+    source: |-
+      Summary 04, section 3 (Online/offline and on-policy/off-policy)
+    refs:
+      - { material: 04-slides, anchor: "online-and-offline-on-policy-and-off-policy", label: "Online and offline, on-policy and off-policy" }
   - id: 04-why-comparisons
     topic: |-
       Why comparisons
@@ -470,7 +586,12 @@ questions:
         A reward model can only be trained from scalar scores, never from text
     answer: A
     explanation: |-
-      **A.** For prompts like "write a poem about sadness" there is no unique ideal answer, annotators agree more on comparisons, and they can compare in domains where they could not write. A comparison is a sparse signal on a whole answer (B is wrong), and RLHF still needs the KL penalty. (Section 4)
+      **A.** For a prompt like "write a poem about sadness" there is no single ideal answer to demonstrate, but people can usually say which of two poems they prefer, and they agree more on that. They can also judge answers they could not have written themselves. B is backwards, since a comparison gives one bit about two whole answers while a demonstration gives a target at every token. The KL penalty is still needed because the learned reward is imperfect (C). Reward models are in fact trained on pairs of texts, with no scalar scores from annotators (D).
+    source: |-
+      Summary 04, section 4 (Rewards learned from preferences)
+    refs:
+      - { material: 04-slides, anchor: "why-not-just-more-sft", label: "Why not just more SFT?" }
+      - { material: 04-notes, anchor: "why-not-just-more-sft", label: "Why not just more SFT?" }
   - id: 04-bradley-terry-rewards
     topic: |-
       Bradley-Terry rewards
@@ -488,7 +609,12 @@ questions:
         It needs one output head per token, like PPO's value model
     answer: B
     explanation: |-
-      **B.** The Bradley-Terry likelihood depends only on reward differences, so adding a constant to all answers of a prompt changes nothing. In practice the RM is the SFT model with a linear head mapping the last hidden state to one scalar per answer. (Section 4, Collecting preferences and the reward model)
+      **B.** The loss only contains the difference $r_\phi(x,y_w) - r_\phi(x,y_l)$ between two answers to the same prompt. Adding the same constant to every answer of a prompt leaves the loss unchanged, so training never fixes that constant. A score of 3 on one prompt and 1 on another therefore says nothing about the prompts themselves (C). The training labels are comparisons, not ratings (A), and the model outputs one scalar for the whole answer rather than one per token (D).
+    source: |-
+      Summary 04, section 4 (Collecting preferences and the reward model)
+    refs:
+      - { material: 04-notes, anchor: "the-reward-model", label: "The reward model" }
+      - { material: 04-slides, anchor: "the-reward-model", label: "The reward model" }
   - id: 04-overoptimisation-curves
     topic: |-
       Overoptimisation curves
@@ -506,7 +632,11 @@ questions:
         Both rewards peaked at the same KL and then declined together
     answer: A
     explanation: |-
-      **A.** This is Goodhart's law: the policy finds answers where proxy and truth disagree, so the proxy keeps climbing after true quality peaks. Larger RMs and more data push the turning point further out, and best-of-N shows the same rise and fall. (Section 4, Reward hacking)
+      **A.** The proxy is only accurate on answers similar to those it was trained on. At first, improving the proxy also improves the true quality, but further away the policy finds answers that the proxy overrates, so the proxy score keeps climbing while the gold score falls. The proxy does not drop, because it is the very thing being optimised, which rules out B and D. C misses the turning point, which is the reason to stop early or limit the KL. This is Goodhart's law: a measure that becomes a target stops being a good measure.
+    source: |-
+      Summary 04, section 4 (Reward hacking)
+    refs:
+      - { material: 04-notes, anchor: "reward-hacking", label: "Reward hacking" }
   - id: 04-best-of-n-kl
     topic: |-
       Best-of-N KL
@@ -524,7 +654,11 @@ questions:
         About 2.8 nats
     answer: B
     explanation: |-
-      **B.** $\log 16 \approx 2.77$, minus $15/16 \approx 0.94$, gives about 1.8. D is $\log N$ alone and C is the subtracted term alone. Beirami et al. showed this is only an upper bound. Comparing RL with best-of-N at equal KL tells you whether RL buys anything. (Section 4, Interview: reward goes up, users say it got worse)
+      **B.** With the natural logarithm, $\log 16 \approx 2.77$ and $15/16 \approx 0.94$, so the bound is about $2.77 - 0.94 \approx 1.8$ nats. D keeps only $\log N$, C keeps only the subtracted term, and A confuses $N$ with its logarithm. The bound grows only logarithmically, so best-of-N stays fairly close to the original model even for large $N$. That makes it a cheap baseline: an RL run that does no better at the same KL has not bought anything.
+    source: |-
+      Summary 04, section 4 (Interview: reward goes up, users say it got worse)
+    refs:
+      - { material: 04-notes, anchor: "interview-the-reward-goes-up-but-the-model-is-worse-for-users", label: "Interview: the reward goes up, but the model is worse for users" }
   - id: 04-rlcd
     topic: |-
       RLCD
@@ -542,7 +676,11 @@ questions:
         Annotators rank several answers per prompt and all pairs are extracted
     answer: A
     explanation: |-
-      **A.** RLCD skips the comparison step entirely and labels the answer from the encouraging prompt as preferred. C is the RLAIF step of Constitutional AI, D is InstructGPT's labelling, and B resembles INTUITOR's self-certainty reward. (Section 4, RLAIF)
+      **A.** RLCD samples one answer with a prompt that encourages the principle (say, "be harmless") and one with a prompt that discourages it, then labels the first as preferred. The label comes from how the answers were generated, so nobody has to compare them. C is the usual AI feedback of Constitutional AI, where a model does the comparison. D is human labelling by ranking, as in InstructGPT. B uses the model's confidence as the signal, which says nothing about whether a principle is respected.
+    source: |-
+      Summary 04, section 4 (RLAIF)
+    refs:
+      - { material: 04-notes, anchor: "rlaif-ai-feedback-instead-of-human-feedback", label: "RLAIF: AI feedback instead of human feedback" }
   - id: 04-where-z-x-goes
     topic: |-
       Where $Z(x)$ goes
@@ -560,7 +698,11 @@ questions:
         It is estimated by Monte Carlo from a group of sampled answers for each prompt
     answer: C
     explanation: |-
-      **C.** Inverting the closed form gives $r = \beta\log\frac{\pi^*}{\pi_{\text{ref}}} + \beta\log Z(x)$, and the $\beta\log Z(x)$ term cancels in $r(x,y_w) - r(x,y_l)$. B is wrong because $Z(x) = \sum_y\pi_{\text{ref}}e^{r/\beta}$, not $\sum_y \pi_{\text{ref}}$. (Section 4, DPO, Step 3)
+      **C.** The optimal policy is $\pi^*(y\mid x) = \pi_{\text{ref}}(y\mid x)\,e^{r(x,y)/\beta}/Z(x)$. Solving for the reward gives $r(x,y) = \beta\log\frac{\pi^*(y\mid x)}{\pi_{\text{ref}}(y\mid x)} + \beta\log Z(x)$. The last term is the same for both answers to a prompt, so it cancels in $r(x,y_w) - r(x,y_l)$, the only quantity the Bradley-Terry model uses. B is wrong because $Z(x)$ sums $\pi_{\text{ref}}\,e^{r/\beta}$ over all answers, not $\pi_{\text{ref}}$ alone. The cancellation is exact, so it needs no small $\beta$ (A) and no sampling (D).
+    source: |-
+      Summary 04, section 4 (Direct preference optimization, step 3)
+    refs:
+      - { material: 04-slides, anchor: "the-dpo-insight", label: "The DPO insight" }
   - id: 04-dpo-loss-at-initialisation
     topic: |-
       DPO loss at initialisation
@@ -578,25 +720,36 @@ questions:
         $\log 2 \approx 0.693$, whatever the reference prefers
     answer: D
     explanation: |-
-      **D.** Both log-ratios $\log\pi_\theta/\pi_{\text{ref}}$ are zero, so the loss is $-\log\sigma(0) = \log 2$. DPO only asks the policy to prefer $y_w$ more than the reference does, so the reference's own preference is irrelevant. (Section 4, DPO)
+      **D.** The loss is $-\log\sigma(\beta m)$, where the margin $m$ is the log-ratio $\log\frac{\pi_\theta}{\pi_{\text{ref}}}$ of the chosen answer minus that of the rejected one. When the policy equals the reference both log-ratios are 0, so the loss is $-\log\sigma(0) = \log 2$. The values $-42$ and $-40$ cancel out, because DPO only asks the policy to prefer $y_w$ more than the reference does, which rules out A and B. It is not zero (C), since a margin of 0 means the two answers are treated as equally likely to win.
+    source: |-
+      Summary 04, section 4 (Direct preference optimization)
+    refs:
+      - { material: 04-slides, anchor: "the-dpo-loss-in-code", label: "The DPO loss in code" }
+      - { material: 04-notes, anchor: "the-dpo-loss-in-code", label: "The DPO loss in code" }
   - id: 04-how-the-dpo-margin-grows
     topic: |-
       How the DPO margin grows
     status: published
     stem: |-
-      In the lab's DPO run, and often in practice, the implicit reward margin between chosen and rejected answers grows. How does it mostly grow?
+      During DPO training, the margin between the implicit rewards $\beta\log(\pi_\theta/\pi_{\text{ref}})$ of the chosen and rejected answers grows. Why, in most practical runs?
     options:
       A: |-
-        The rejected answers lose probability relative to the reference while the chosen ones barely move
+        Mostly because the rejected answers lose probability relative to the reference, more than the chosen ones gain it
       B: |-
-        The chosen answers gain probability relative to the reference while the rejected ones barely move
+        Mostly because the chosen answers gain probability relative to the reference, more than the rejected ones lose it
       C: |-
         The reference model's log-probabilities drift toward the chosen answers
       D: |-
         Both gain probability relative to the reference, the chosen ones faster
     answer: A
     explanation: |-
-      **A.** Only the margin counts, and lowering $y_l$ is easier, so often both log-likelihoods fall and the rejected one falls faster; mass goes to responses in neither set. The reference is frozen (C). DPO-Positive penalises the chosen likelihood dropping below its reference value. (Section 4, Lab part 4 and Interview: deriving DPO)
+      **A.** The DPO loss only sees the difference between the two log-ratios, so lowering the rejected answer counts as much as raising the chosen one, and it is usually easier. With a 135M model trained on 20 pairs, the implicit rewards averaged over the last five logged steps were about $-1.2$ for the rejected answers and $+0.6$ for the chosen ones, both starting near 0, so two thirds of the margin came from the rejected ones. In larger runs both log-likelihoods often fall, the rejected one faster, and the freed probability goes to answers in neither set. B and D have the chosen answers drive the change, and C is impossible because the reference is frozen.
+    source: |-
+      Summary 04, section 4 (Lab part 4: DPO); Summary 04, section 4 (Interview: deriving DPO and its gradient)
+    refs:
+      - { material: 04-notes, anchor: "fine-tuning-with-dpotrainer", label: "Fine-tuning with DPOTrainer" }
+      - { material: 04-slides, anchor: "the-dpo-loss-in-code", label: "The DPO loss in code" }
+      - { material: 04-notes, anchor: "interview-deriving-dpo", label: "Interview: deriving DPO" }
   - id: 04-dpo-in-memory
     topic: |-
       DPO in memory
@@ -614,7 +767,12 @@ questions:
         The policy and a learned value model
     answer: C
     explanation: |-
-      **C.** DPO has no reward model, no value model and no sampling, but the loss uses $\log\pi_{\text{ref}}$ of both answers (these can even be precomputed). A describes reference-free variants like ORPO or SimPO, not DPO. (Section 4, DPO and preference optimization zoo)
+      **C.** The DPO loss compares $\log\pi_\theta$ with $\log\pi_{\text{ref}}$ on both answers, so it needs the policy and a frozen reference. There is no reward model because the policy itself defines an implicit reward, $\beta\log\frac{\pi_\theta}{\pi_{\text{ref}}}$ (B). There is no value model because nothing is sampled and no advantage is estimated (D). Fixed pairs do not remove the need for the reference (A), although its log-probabilities can be computed once before training. Only variants without a reference, such as ORPO and SimPO, train with the policy alone.
+    source: |-
+      Summary 04, section 4 (Direct preference optimization); Summary 04, section 4 (The preference optimization zoo)
+    refs:
+      - { material: 04-slides, anchor: "the-dpo-loss", label: "The DPO loss" }
+      - { material: 04-slides, anchor: "the-preference-optimization-zoo", label: "The preference optimization zoo" }
   - id: 04-dpo-or-ppo
     topic: |-
       DPO or PPO
@@ -632,7 +790,11 @@ questions:
         The equivalence holds at the optimum over all responses, but DPO only constrains the dataset's responses
     answer: D
     explanation: |-
-      **D.** With finite offline data, DPO's implicit reward is constrained only on dataset responses (written by an older model), so mass can move to responses nothing measures, while PPO samples from the current policy and queries the RM there. Both share the same KL-regularised objective (C is false), and $\beta$ does appear in the DPO loss. (Section 4, Interview: DPO or PPO?)
+      **D.** The two methods share the same optimum in theory, when the objective covers every possible response and is fully optimised. With 100,000 pairs, DPO only constrains its implicit reward on those responses, which an older model wrote, so probability can drift to responses that nothing has evaluated. PPO samples from the current policy and scores those samples, so it sees its own mistakes. C is false because both start from the same objective, a reward minus $\beta\,\mathrm{KL}(\pi\|\pi_{\text{ref}})$. PPO can use preferences through a reward model (A), and $\beta$ does appear in the DPO loss (B).
+    source: |-
+      Summary 04, section 4 (Interview: DPO or PPO?)
+    refs:
+      - { material: 04-notes, anchor: "interview-dpo-or-ppo", label: "Interview: DPO or PPO?" }
   - id: 04-ipo
     topic: |-
       IPO
@@ -650,7 +812,11 @@ questions:
         DPO sums token log-probabilities instead of averaging them over length
     answer: C
     explanation: |-
-      **C.** When a preference is deterministic, $\pi(y_l)$ can go to zero whatever $\beta$ is, and IPO uses a bounded objective that overfits less. A is KTO's motivation and D is SimPO's, true statements about other methods that do not answer the question. (Section 4, The preference optimization zoo)
+      **C.** If one answer always wins in the data, $-\log\sigma(\beta m)$ keeps decreasing as the margin $m$ grows, so DPO always gains by pushing the rejected answer further down, far from the reference. IPO uses a bounded objective, which removes that incentive and overfits less. B is false, since DPO already works without a reward model. A is a real limit of DPO, but it is the one KTO addresses, and length normalisation (D) is the idea of SimPO.
+    source: |-
+      Summary 04, section 4 (The preference optimization zoo)
+    refs:
+      - { material: 04-notes, anchor: "the-preference-optimization-zoo", label: "The preference optimization zoo" }
   - id: 04-thumbs-up-thumbs-down
     topic: |-
       Thumbs up, thumbs down
@@ -668,7 +834,12 @@ questions:
         IPO, which regresses the preference margin to a fixed target
     answer: C
     explanation: |-
-      **C.** KTO learns from single answers labelled good or bad, and its two weights handle class imbalance. Bradley-Terry and DPO need pairs on the same prompt, so pairing across prompts (B) is meaningless since only same-prompt differences count. (Section 4, KTO)
+      **C.** KTO takes single answers labelled good or bad. It raises the probability of the good ones relative to the reference and lowers that of the bad ones, and the weights $\lambda_D$ and $\lambda_U$ compensate for having many more thumbs up than down. The other methods all need two answers to the same prompt. Pairing answers across prompts (B) does not fix this, because preferring an answer to one question over an answer to another says nothing about which answer is better for either. Bradley-Terry (A) and IPO (D) are also defined on same-prompt pairs.
+    source: |-
+      Summary 04, section 4 (KTO)
+    refs:
+      - { material: 04-slides, anchor: "kto-thumbs-up-and-thumbs-down", label: "KTO: thumbs up and thumbs down" }
+      - { material: 04-notes, anchor: "kto-loss", label: "KTO loss" }
   - id: 04-grpo-advantages
     topic: |-
       GRPO advantages
@@ -686,7 +857,12 @@ questions:
         Exactly $-1$
     answer: C
     explanation: |-
-      **C.** The mean is $1/8$ and the std is $\sqrt{(1/8)(7/8)} \approx 0.33$, so a wrong answer gets $-0.125/0.33 \approx -0.38$ and the correct one $\sqrt 7 \approx 2.65$. B forgets the std division, and A is the magnitude of the correct answer's advantage. (Section 5, Interview: which prompts teach a reasoning model?)
+      **C.** The advantage is $(r_i - \bar r)/\sigma_r$. With one success in 8 the mean is $1/8$ and the standard deviation is $\sqrt{(1/8)(7/8)} \approx 0.33$, so a wrong answer gets $-0.125/0.33 \approx -0.38$. B forgets to divide by the standard deviation. A is the advantage of the correct answer, $\sqrt 7 \approx 2.65$, with the sign flipped: the rare outcome gets the large advantage, and the seven common ones share the opposite total. D would need half of the answers to be correct.
+    source: |-
+      Summary 04, section 5 (Interview: which prompts teach a reasoning model?)
+    refs:
+      - { material: 04-slides, anchor: "grpo-group-relative-policy-optimization", label: "GRPO (Group Relative Policy Optimization)" }
+      - { material: 04-notes, anchor: "interview-which-prompts-teach-a-reasoning-model", label: "Interview: which prompts teach a reasoning model?" }
   - id: 04-a-solved-prompt
     topic: |-
       A solved prompt
@@ -704,7 +880,13 @@ questions:
         A negative signal, since the group's standard deviation is zero
     answer: A
     explanation: |-
-      **A.** Every reward equals the group mean, so all advantages are zero. That is why DAPO's dynamic sampling filters such groups. C is the intuitive but wrong answer: GRPO only reinforces answers that beat their group. (Section 5, quiz question and GRPO)
+      **A.** GRPO compares each answer with the mean reward of its own group. If all 8 are correct, every reward equals the mean and every advantage is $1 - 1 = 0$, so the reward pushes nothing. C is the tempting answer, but a high reward alone is not reinforced, only a reward above the group's average. A zero standard deviation does not create a negative signal (D), since the numerator is also zero and implementations guard the division. This is why some variants, such as DAPO, drop these groups and sample other prompts.
+    source: |-
+      Summary 04, section 5 (GRPO)
+    refs:
+      - { material: 04-slides, anchor: "grpo-group-relative-policy-optimization", label: "GRPO (Group Relative Policy Optimization)" }
+      - { material: 04-slides, anchor: "quiz-grpo", label: "Quiz: GRPO" }
+      - { material: 04-slides, anchor: "fixing-grpo-2025", label: "Fixing GRPO (2025)" }
   - id: 04-empty-groups
     topic: |-
       Empty groups
@@ -722,7 +904,11 @@ questions:
         About 92%
     answer: A
     explanation: |-
-      **A.** A group is uninformative when all answers agree, with probability $p^G + (1-p)^G = 0.9^8 + 0.1^8 \approx 0.43$. 66% corresponds to $p = 0.95$ and 92% to $p = 0.01$. As training succeeds prompts get easy, which is why practitioners select prompts by pass rate. (Section 5, Interview: which prompts teach a reasoning model?)
+      **A.** A group gives no signal when all its answers get the same reward, because then every advantage is zero. That happens if all 8 are right or all 8 are wrong, with probability $0.9^8 + 0.1^8 \approx 0.43$. B is the chance that a single answer is wrong. C and D use the right formula with another success rate: 66% corresponds to $p = 0.95$ and 92% to $p = 0.01$. The waste grows as the model improves, so it pays to keep choosing prompts that it solves only some of the time.
+    source: |-
+      Summary 04, section 5 (Interview: which prompts teach a reasoning model?)
+    refs:
+      - { material: 04-notes, anchor: "interview-which-prompts-teach-a-reasoning-model", label: "Interview: which prompts teach a reasoning model?" }
   - id: 04-dr-grpo
     topic: |-
       Dr. GRPO
@@ -740,7 +926,12 @@ questions:
         Long correct answers get more weight per token, so correct answers grow longer
     answer: B
     explanation: |-
-      **B.** With a negative advantage, each token of a long answer gets a smaller penalty, so wrong answers grow, which can be mistaken for "thinking more" (and short right answers are favoured). C is true but describes the std division, the other normalisation Dr. GRPO removes. (Section 5, Fixing GRPO)
+      **B.** Dividing by $|y_i|$ spreads an answer's advantage over its tokens. A wrong answer has a negative advantage, so if it is long each token gets only a small penalty, and over training wrong answers drift longer, which can look like the model "thinking more". A and D reverse the effect: short wrong answers are penalised more per token, and it is short correct answers that are favoured. C is a real bias that Dr. GRPO also removes, but it comes from dividing by the standard deviation, not by the length.
+    source: |-
+      Summary 04, section 5 (Fixing GRPO)
+    refs:
+      - { material: 04-slides, anchor: "fixing-grpo-2025", label: "Fixing GRPO (2025)" }
+      - { material: 04-notes, anchor: "fixing-grpo-2025", label: "Fixing GRPO (2025)" }
   - id: 04-the-format-bonus-that-was-never-learned
     topic: |-
       The format bonus that was never learned
@@ -758,7 +949,11 @@ questions:
         The KL penalty with $\beta = 0.02$ was too strong for the output format to change
     answer: B
     explanation: |-
-      **B.** A behaviour that is never sampled never gets an advantage, so RL cannot reinforce it. This is why R1 needed a cold-start SFT. C is impossible here: the lab takes one gradient step per batch, so the ratio is 1 and no clipping is applied. (Section 5, Lab part 5)
+      **B.** RL can only reinforce what the model samples. If no answer in a group is a bare number, none of them earns the bonus and it has no effect on the advantages. A is wrong because size was not the limit: in a group where every answer is correct, a single bare number would have had the only positive advantage. The run took one gradient step per batch, so the probability ratio was always 1 and clipping never acted (C), and the KL penalty was weak enough for accuracy to go from 52% to 79% (D). The usual cure is a short SFT phase first, so that the model already produces the wanted format sometimes.
+    source: |-
+      Summary 04, section 5 (Lab part 5: GRPO)
+    refs:
+      - { material: 04-notes, anchor: "grpo-from-scratch-on-a-real-model", label: "GRPO from scratch on a real model" }
   - id: 04-grpo-memory
     topic: |-
       GRPO memory
@@ -776,7 +971,13 @@ questions:
         The value model, replaced by the group mean reward; and the reward model, replaced by a verifier
     answer: D
     explanation: |-
-      **D.** The group mean is a Monte Carlo baseline that replaces PPO's value network, and a program checks the answer instead of a learned RM. The frozen reference stays for the KL term, so for a 70B model the weights take 280 GB against 560 GB for PPO. Clipping limits the policy's change per batch and replaces neither model. (Section 5, GRPO and Lab part 5 memory comparison)
+      **D.** The value model's job is to predict the expected reward, to serve as a baseline, and GRPO replaces it with the average reward of several answers to the same prompt. A program that checks the answer replaces the learned reward model. The policy and the frozen reference remain, the latter for the KL penalty, so the weights of a 70B model take about 280 GB instead of 560 GB. A and C drop the reference and give its role to something else, but clipping only limits how far one batch moves the policy. B swaps the roles, since the group mean is a baseline, not a source of rewards.
+    source: |-
+      Summary 04, section 5 (GRPO); Summary 04, section 5 (Lab part 5: GRPO)
+    refs:
+      - { material: 04-slides, anchor: "rlhf-with-ppo-four-models", label: "RLHF with PPO: four models" }
+      - { material: 04-slides, anchor: "grpo-group-relative-policy-optimization", label: "GRPO (Group Relative Policy Optimization)" }
+      - { material: 04-notes, anchor: "why-grpo-is-cheaper-than-ppo", label: "Why GRPO is cheaper than PPO" }
   - id: 04-does-rl-add-abilities
     topic: |-
       Does RL add abilities?
@@ -794,7 +995,12 @@ questions:
         Base models win at small $k$, and RL models win at large $k$
     answer: C
     explanation: |-
-      **C.** RL sharpens the distribution (better pass@1) but the base model, sampled enough, finds correct answers on problems where the RL model became confidently wrong. A sparse reward mostly reweights what the model already samples, while denser rewards (Clay et al.) reach further. (Section 5, Does RL create new abilities?)
+      **C.** pass@k is the probability that at least one of $k$ sampled answers is correct. RL concentrates probability on the answers it rewards, so the first try is right more often. On some problems, though, it becomes confident in a wrong answer, while the more diverse base model still finds the right one if sampled enough. So RL mostly reweighted answers the base model could already produce, which contradicts A. The gain at small $k$ rules out B, and D reverses the two regimes.
+    source: |-
+      Summary 04, section 5 (Does RL create new abilities?)
+    refs:
+      - { material: 04-slides, anchor: "does-rl-create-new-abilities", label: "Does RL create new abilities?" }
+      - { material: 04-notes, anchor: "does-rl-create-new-abilities", label: "Does RL create new abilities?" }
   - id: 04-plug-in-pass-k
     topic: |-
       Plug-in pass@k
@@ -812,7 +1018,11 @@ questions:
         It is biased downward, since $1-(1-p)^k$ is concave in $p$
     answer: D
     explanation: |-
-      **D.** By Jensen, a concave function of an unbiased $\hat p$ underestimates. The bias is worst with few correct samples and large $k$: with $n = 200$, $c = 1$, $k = 100$ the unbiased $1-\binom{n-c}{k}/\binom{n}{k}$ gives 0.5 while the plug-in gives about 0.39. (Section 5, Interview: estimating pass@k)
+      **D.** $\hat p = c/n$ is right on average, but it is then passed through $1-(1-p)^k$, which is concave in $p$. By Jensen's inequality, the average of a concave function is below the function of the average, so the estimate is too low on average. With $n = 200$, $c = 1$ and $k = 100$ it gives about 0.39. The unbiased estimator $1-\binom{n-c}{k}/\binom{n}{k}$ gives 0.5, as it should, since half of the subsets of 100 samples contain the correct one. A gets the curvature wrong, B denies the bias, and C is wrong because the bias comes from the curvature, not from one value of $c$.
+    source: |-
+      Summary 04, section 5 (Interview: estimating pass@k)
+    refs:
+      - { material: 04-notes, anchor: "interview-estimating-passk", label: "Interview: estimating pass@k" }
   - id: 04-maj-k
     topic: |-
       maj@k
@@ -830,7 +1040,12 @@ questions:
         It equals pass@k whenever the verifier is perfect
     answer: B
     explanation: |-
-      **B.** Majority voting only needs comparable answers, usually lands between pass@1 and pass@k, and drops below pass@1 if the mode is wrong. D describes best-of-k with a perfect verifier. (Section 5, pass@k and variants)
+      **B.** maj@k returns the most frequent final answer among $k$ samples, so it only needs to compare the answers with each other. If the model's most common answer to a problem is wrong, voting selects it almost every time, while a single sample would sometimes be right, so maj@k ends up below pass@1. It can never exceed pass@k on the same samples, because the majority answer can only be correct if at least one sample is (C). A and D describe best-of-k, where a verifier picks the answer, and only a perfect verifier reaches pass@k.
+    source: |-
+      Summary 04, section 5 (pass@k and variants)
+    refs:
+      - { material: 04-notes, anchor: "passk", label: "pass@k" }
+      - { material: 04-slides, anchor: "passk", label: "pass@k" }
   - id: 04-maximum-likelihood-rl
     topic: |-
       Maximum likelihood RL
@@ -848,13 +1063,18 @@ questions:
         It keeps only the pass@1 term, so hard prompts get little weight
     answer: D
     explanation: |-
-      **D.** RL maximises $p$ = pass@1, while maximum likelihood maximises $\log p$, a mixture of all pass@k. The per-prompt weights are 1 for REINFORCE against $1/p$ for maximum likelihood, so hard prompts (small $p$) are under-weighted. MaxRL keeps the first $N$ terms by averaging gradients over correct answers only. (Section 5, MaxRL)
+      **D.** Standard RL maximises the expected reward, which with a binary reward is $p$ itself, and $p$ is pass@1, the $k=1$ term of the sum. Since $\nabla\log p = \frac{1}{p}\nabla p$, maximum likelihood gives a prompt solved 1% of the time 100 times the weight that RL gives it. So RL under-weights hard prompts, the opposite of C, and it does not already maximise $\log p$ (A). The number of samples per prompt does not change what RL optimises, it only reduces the noise (B). With $N$ answers per prompt, MaxRL recovers the first $N$ terms of the sum by averaging the gradients over the correct answers only.
+    source: |-
+      Summary 04, section 5 (Maximum likelihood RL)
+    refs:
+      - { material: 04-slides, anchor: "maximum-likelihood-rl-2026", label: "Maximum likelihood RL (2026)" }
+      - { material: 04-slides, anchor: "maxrl-the-algorithm", label: "MaxRL: the algorithm" }
   - id: 04-test-time-compute
     topic: |-
       Test-time compute
     status: published
     stem: |-
-      Snell et al. compared ways of spending inference compute on MATH. Which finding matches the course?
+      Snell et al. compared ways of spending inference compute on MATH problems. What did they find?
     options:
       A: |-
         Best-of-N is optimal at every difficulty; a small model can beat a 14× larger one, even on the hardest problems
@@ -866,13 +1086,18 @@ questions:
         Sequential revisions always beat search; a small model can beat a 14× larger one on every problem
     answer: C
     explanation: |-
-      **C.** Allocating compute per question by estimated difficulty is more than 4× as efficient as best-of-N, and a small model can beat a 14× larger one on problems it solves sometimes but not on the hardest, where pre-training compute is still better. Test-time compute is paid per query. (Section 5, Test-time compute)
+      **C.** No single strategy won everywhere. Choosing how to spend the compute from the estimated difficulty of each question was more than 4 times as efficient as always using best-of-N, so A, B and D are wrong to name one winner. At equal FLOPs, a small model that spent more compute at inference beat a 14× larger one, but only on problems it already solved some of the time. On the hardest problems, extra samples or revisions rarely contain a correct answer, and a bigger pre-trained model helps more.
+    source: |-
+      Summary 04, section 5 (Test-time compute)
+    refs:
+      - { material: 04-slides, anchor: "test-time-compute", label: "Test-time compute" }
+      - { material: 04-notes, anchor: "test-time-compute", label: "Test-time compute" }
   - id: 04-spurious-rewards
     topic: |-
       Spurious rewards
     status: published
     stem: |-
-      On Qwen2.5-Math-7B, even random rewards raised MATH-500 by about 21 points (29 with the true reward), but the effect did not appear on Llama or OLMo. What lesson does the course draw?
+      On Qwen2.5-Math-7B, even random rewards raised MATH-500 by about 21 points (29 with the true reward), but the effect did not appear on Llama or OLMo. What is the main lesson?
     options:
       A: |-
         Qwen2.5-Math had memorised MATH-500, so any update would reveal the stored answers
@@ -884,7 +1109,12 @@ questions:
         GRPO's clipping caused the gain, so clipping should be removed from RL for reasoning
     answer: B
     explanation: |-
-      **B.** Part of RLVR's gain on some models comes from the optimisation itself, as GRPO's clipping amplifies pre-existing behaviours like reasoning in code. That explains the effect but does not make clipping a bug to remove (D), and a random reward carries no information about correctness by construction (C). Since it held on one family only, the lesson is about experimental controls. (Section 6, Rewards without labels)
+      **B.** A random reward carries no information about which answers are right, so the 21 points cannot come from the reward. They come from the optimisation itself, where GRPO's clipping amplified habits that this model already had, such as reasoning in code. Testing only Qwen2.5-Math with the true reward would have credited the reward with the full 29 points. Other model families and a random-reward baseline reveal the mistake. C contradicts what random means, A is not shown by this experiment, and D turns the explanation of one effect into a general rule.
+    source: |-
+      Summary 04, section 6 (Rewards without labels)
+    refs:
+      - { material: 04-notes, anchor: "rewards-without-labels", label: "Rewards without labels" }
+      - { material: 04-slides, anchor: "rewards-without-labels", label: "Rewards without labels" }
   - id: 04-rlcr-optimum
     topic: |-
       RLCR optimum
@@ -902,7 +1132,11 @@ questions:
         0.85
     answer: B
     explanation: |-
-      **B.** $\mathbb{E}[(q-c)^2] = (q-p)^2 + p(1-p)$, minimised at $q = p$. The Brier score is a proper scoring rule, so stating your true belief is optimal; the correctness term does not depend on $q$. (Section 6, RLCR)
+      **B.** The stated confidence only affects the penalty, whose expected value is $p(1-q)^2 + (1-p)q^2 = (q-p)^2 + p(1-p)$. The second part does not depend on $q$, so the best choice is $q = p = 0.7$. With it the expected reward is $0.7 - 0.21 = 0.49$, against $0.7 - 0.3 = 0.4$ for claiming certainty with $q = 1$. Overstating (A, D) and understating (C) both lose, which is why the Brier score is called a proper scoring rule: reporting your true belief is optimal.
+    source: |-
+      Summary 04, section 6 (Rewarding calibrated confidence: RLCR)
+    refs:
+      - { material: 04-slides, anchor: "rewarding-calibrated-confidence", label: "Rewarding calibrated confidence" }
   - id: 04-brier-versus-log-score
     topic: |-
       Brier versus log score
@@ -920,7 +1154,12 @@ questions:
         Both are proper, but the log score is unbounded, so a confident wrong answer costs infinitely
     answer: D
     explanation: |-
-      **D.** Damani et al. prove that correctness plus a bounded proper rule do not conflict, so the optimum is the most likely answer with its true probability. The log score is also proper (C is false), but its unbounded penalty dominates the reward. (Section 6, RLCR)
+      **D.** Both scores are proper, meaning that stating your true belief minimises the expected penalty, so C is false. The difference is the worst case. A wrong answer stated with confidence 1 costs at most 1 under the Brier score but $-\log 0 = \infty$ under the log score. That penalty would swamp the +1 for being correct and make training unstable, while a bounded rule can be added without changing which answer is best. A is wrong because a confidence written as text can be read as a number for either score, and B is wrong because the Brier score rewards the true probability, not certainty.
+    source: |-
+      Summary 04, section 6 (Rewarding calibrated confidence: RLCR)
+    refs:
+      - { material: 04-notes, anchor: "rewarding-calibrated-confidence", label: "Rewarding calibrated confidence" }
+      - { material: 04-notes, anchor: "interview-calibrating-a-reasoning-model", label: "Interview: calibrating a reasoning model" }
   - id: 04-when-to-abstain
     topic: |-
       When to abstain
@@ -938,7 +1177,12 @@ questions:
         0.75
     answer: D
     explanation: |-
-      **D.** Answering pays when $p - \lambda(1-p) > 0$, i.e. $p > \lambda/(1+\lambda) = 3/4$. This sets one fixed threshold and gives no graded confidence, which is what RLCR's Brier term adds. With the plain binary reward ($\lambda = 0$) answering always beats abstaining, which teaches guessing. (Section 6, Interview: calibrating a reasoning model)
+      **D.** Answering earns $p - \lambda(1-p)$ on average and abstaining earns 0, so answering pays when $p > \lambda/(1+\lambda) = 3/4$. C is the threshold for $\lambda = 1$, where a mistake costs as much as a success earns, and A is $1/(1+\lambda)$, the complement. B would correspond to $\lambda = 9$. With no penalty ($\lambda = 0$) the threshold is 0 and the model should always guess, which is why a plain right-or-wrong reward teaches confident guessing.
+    source: |-
+      Summary 04, section 6 (Interview: calibrating a reasoning model)
+    refs:
+      - { material: 04-notes, anchor: "interview-calibrating-a-reasoning-model", label: "Interview: calibrating a reasoning model" }
+      - { material: 04-slides, anchor: "binary-rewards-imply-guessing", label: "Binary rewards imply guessing" }
   - id: 04-rubrics-as-rewards
     topic: |-
       Rubrics as rewards
@@ -956,7 +1200,12 @@ questions:
         Rubrics remove the need for any judge, since a program checks each criterion
     answer: C
     explanation: |-
-      **C.** A 1-to-10 judge is a reward model in disguise with the same taste for long, confident answers, so it is biased, not just noisy (A). Rubrics are written per prompt by experts or a strong model, and a judge model still checks each criterion. (Section 6, Rubrics as rewards)
+      **C.** "Rate this answer from 1 to 10" is vague, and a judge tends to fill the gap with a taste for long, confident answers. "Does it mention that the symptoms need urgent care?" is close to a yes/no fact that even a small judge gets right. The problem with the single score is therefore a systematic bias that the policy can exploit, not only noise (A). Rubrics are written for each prompt, not once for the dataset (B), and a judge model still has to check each criterion (D).
+    source: |-
+      Summary 04, section 6 (Rubrics as rewards)
+    refs:
+      - { material: 04-slides, anchor: "rubrics-as-rewards", label: "Rubrics as rewards" }
+      - { material: 04-notes, anchor: "rubrics-as-rewards", label: "Rubrics as rewards" }
   - id: 04-on-policy-distillation-objective
     topic: |-
       On-policy distillation objective
@@ -974,7 +1223,11 @@ questions:
         The Jensen-Shannon divergence between teacher and student
     answer: C
     explanation: |-
-      **C.** The expectation is over the student's own samples, which makes it the reverse KL: the student only has to avoid what the teacher would not say. B and A describe logit distillation and SFT on teacher answers. Qwen3-8B reached 74.4 on AIME 2024 this way against 67.6 with RL, for about a tenth of the GPU hours. (Section 7, On-policy distillation)
+      **C.** The answers are sampled from the student, so the expected sum of rewards is $\mathbb{E}_{y\sim\pi_\theta}\left[\log\frac{\pi_T(y\mid x)}{\pi_\theta(y\mid x)}\right] = -\mathrm{KL}(\pi_\theta\|\pi_T)$. Maximising it minimises the reverse KL, which is mode-seeking: the student pays for saying things the teacher would not say, but not for leaving out some of what the teacher could say. B and A both need answers sampled from the teacher, and in expectation they are the same objective up to a constant. The Jensen-Shannon divergence (D) compares each model with the average of the two, which does not appear here.
+    source: |-
+      Summary 04, section 7 (On-policy distillation)
+    refs:
+      - { material: 04-slides, anchor: "on-policy-distillation", label: "On-policy distillation" }
   - id: 04-which-distillation-direction
     topic: |-
       Which distillation direction
@@ -992,7 +1245,11 @@ questions:
         The teacher must be served during training, which makes SFT the more expensive option
     answer: C
     explanation: |-
-      **C.** SFT on teacher samples minimises the forward KL, which forces a small student to cover everything, and it trains on prefixes the student never reaches itself (exposure bias). A is the risk of the reverse KL, and D is the cost of on-policy distillation, not SFT, whose data is generated once. (Section 7, Interview: which direction for distillation?)
+      **C.** SFT on teacher samples minimises the forward KL, which is very large wherever the teacher says something the student finds unlikely, so the student must put some probability on everything the teacher does. A 1B model cannot represent all of it, so it ends up with mass between the modes, for instance mixing two solution strategies. A is the opposite risk, that of the reverse KL. D is the cost of the on-policy method, because SFT answers are generated once and reused. A student trained only to imitate does not overtake its teacher (B).
+    source: |-
+      Summary 04, section 7 (Interview: which direction for distillation?)
+    refs:
+      - { material: 04-notes, anchor: "interview-which-direction-for-distillation", label: "Interview: which direction for distillation?" }
   - id: 04-the-teacher-s-context
     topic: |-
       The teacher's context
@@ -1010,7 +1267,12 @@ questions:
         Reverse KL must be used whenever the teacher is below 50% accuracy
     answer: A
     explanation: |-
-      **A.** Distilling from the 48% teacher would teach a new style rather than addition. The earlier-turn teacher writes like the student, and with it held-out accuracy went from 52% to 86% (GRPO reached 79%). The teacher is the model itself, so C is false, and B overgeneralises from one template. (Section 7, Lab part 6)
+      **A.** The student is trained to match the teacher's next-token distribution, so it copies everything the teacher does, style included. The teacher that writes long explanations would mostly teach the student to write long explanations, not to add. The one that saw the question answered in an earlier turn is nearly always right and writes like the student, and distilling from it raised accuracy on held-out additions from 52% to 86%. That teacher is the same model with a better context, so a larger one is not required (C). One template failing on one very small model does not show that reference solutions are useless (B), and the KL direction would not repair a poor teacher (D).
+    source: |-
+      Summary 04, section 7 (Lab part 6: on-policy self-distillation on additions)
+    refs:
+      - { material: 04-notes, anchor: "writing-the-teachers-context", label: "Writing the teacher's context" }
+      - { material: 04-notes, anchor: "distillation-on-the-students-own-answers", label: "Distillation on the student's own answers" }
   - id: 04-counting-lora-parameters
     topic: |-
       Counting LoRA parameters
@@ -1028,7 +1290,12 @@ questions:
         65,536
     answer: D
     explanation: |-
-      **D.** $B\in\mathbb{R}^{d\times r}$ and $A\in\mathbb{R}^{r\times d}$ give $2dr = 65{,}536$, against $d^2\approx 16.8$M for the full matrix, a ratio of 256. B counts only one of the two factors. (Section 8, LoRA)
+      **D.** LoRA freezes the original matrix and learns an update $\Delta W = BA$, with $B$ of size $4096\times 8$ and $A$ of size $8\times 4096$. Each factor has 32,768 entries, so the total is $2dr = 65{,}536$. B counts only one of the two factors, A is just $d$, and C is the full matrix, $d^2 \approx 16.8$ million, which has 256 times more parameters than the adapter.
+    source: |-
+      Summary 04, section 8 (LoRA)
+    refs:
+      - { material: 04-slides, anchor: "lora-low-rank-adaptation", label: "LoRA (Low-Rank Adaptation)" }
+      - { material: 04-slides, anchor: "lora-implementation", label: "LoRA implementation" }
   - id: 04-lora-in-sft
     topic: |-
       LoRA in SFT
@@ -1046,7 +1313,12 @@ questions:
         LoRA learns as much as full fine-tuning and forgets just as much
     answer: A
     explanation: |-
-      **A.** Full fine-tuning updates had rank 10 to 100× higher than typical LoRA ranks and learned more, while the low-rank constraint acts as a regulariser that limits forgetting. The lab saw the same pattern: LoRA's loss plateaued near 0.9 against 0.3 for full SFT. (Section 8, LoRA in SFT and in RL; Lab part 7)
+      **A.** A low-rank update can only change the weights in a few directions. On hard targets that is not enough: full fine-tuning learned updates whose rank was 10 to 100 times higher than typical LoRA ranks, and it reached better results. The same restriction keeps the model close to where it started, so it loses less of what it already knew. B is right that the constraint regularises, but that limits learning here instead of improving it. C draws the wrong conclusion from the few directions, and D ignores the capacity gap.
+    source: |-
+      Summary 04, section 8 (LoRA in SFT and in RL); Summary 04, section 8 (Lab part 7: LoRA)
+    refs:
+      - { material: 04-slides, anchor: "in-sft-lora-learns-less-and-forgets-less", label: "In SFT, LoRA learns less and forgets less" }
+      - { material: 04-notes, anchor: "in-sft-lora-learns-less-and-forgets-less", label: "In SFT, LoRA learns less and forgets less" }
   - id: 04-a-free-reference
     topic: |-
       A free reference
@@ -1064,7 +1336,12 @@ questions:
         $\pi_{\text{ref}}$ is the base model with the adapter off, so no second copy is needed
     answer: D
     explanation: |-
-      **D.** The frozen base weights are already in memory, and disabling the adapter gives exactly the starting policy; TRL does this for GRPO and DPO. $B = 0$ only makes $\Delta W = 0$ at the start, and the reference is needed throughout training. (Section 8, LoRA in SFT and in RL)
+      **D.** LoRA never modifies the base weights, it only adds $BA$ on top of them. Switching the adapter off gives back exactly the model training started from, which is the reference, so one copy of the weights serves both. Full fine-tuning overwrites the weights and needs a second frozen copy. B is wrong because the reference log-probabilities are needed for new samples or pairs throughout training, not just at the start. Merging the adapter at every step (A) would destroy the reference, and the KL depends on the models' output probabilities, which cannot be read off the factors (C).
+    source: |-
+      Summary 04, section 8 (LoRA in SFT and in RL)
+    refs:
+      - { material: 04-slides, anchor: "lora-in-rl", label: "LoRA in RL" }
+      - { material: 04-notes, anchor: "lora-in-rl", label: "LoRA in RL" }
   - id: 04-is-the-new-model-better
     topic: |-
       Is the new model better?
@@ -1082,7 +1359,11 @@ questions:
         It is significantly worse once the judge's position bias is removed
     answer: A
     explanation: |-
-      **A.** The standard error is $\sqrt{0.25/500}\approx 2.2$ points, the 95% interval is about [48.6%, 57.4%], and significance at 53% would need about 1,070 comparisons. 53% is indeed about 21 Elo points, but B's significance claim is false, and position bias could explain the gap but nothing shows the model is worse. (Section 9, Interview: is the new model better?)
+      **A.** If the two models were equally good, the win rate over 500 comparisons would vary around 50% with a standard error of $\sqrt{0.25/500} \approx 2.2$ points. A result of 53% is only about 1.3 standard errors away, so chance alone could easily produce it. The 95% interval is about [48.6%, 57.4%], which includes 50%. B has the right Elo conversion but the wrong significance: a 53% win rate would need about 1,070 comparisons to be significant. C ignores sampling noise, and D claims a result nobody measured, since position bias is a reason to check the judge, not evidence that the model is worse.
+    source: |-
+      Summary 04, section 9 (Interview: is the new model better?)
+    refs:
+      - { material: 04-notes, anchor: "interview-is-the-new-model-better", label: "Interview: is the new model better?" }
   - id: 04-goodhart-in-the-arena
     topic: |-
       Goodhart in the arena
@@ -1100,4 +1381,9 @@ questions:
         All models shift up by the same amount, since the offset absorbs the bonus
     answer: B
     explanation: |-
-      **B.** F goes from 855 to 926 Elo, above E, while the others shift slightly down. LMArena's style control puts length and formatting in the Bradley-Terry fit so the scores measure what remains. The bonus changes F's wins, so C is wrong, and F does not reach the top. (Section 9, Lab part 8)
+      **B.** Bradley-Terry turns votes into scores and cannot know why a vote was won. The bonus makes F win more battles, so its score rises, in this simulation from 855 to 926 Elo. That puts it above E (900) but far from the leader (1121), so A is wrong. C is wrong because more wins means a higher score, and D because the bonus goes to one model only, while a shift shared by all models would change no ranking. Style control adds length and formatting as extra variables in the fit, so that they absorb the style effect and the model scores measure what remains.
+    source: |-
+      Summary 04, section 9 (Lab part 8: simulated arena)
+    refs:
+      - { material: 04-notes, anchor: "lab-arena", label: "Lab: arena leaderboards are Bradley-Terry fits" }
+      - { material: 04-slides, anchor: "arena-scores-are-bradley-terry", label: "Arena scores are Bradley-Terry" }

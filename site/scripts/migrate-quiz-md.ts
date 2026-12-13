@@ -7,9 +7,12 @@ import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { Document, isScalar, parse as parseYaml, Scalar, visit } from 'yaml';
 import { QUIZ_DIR, SESSIONS_FILE } from '../src/lib/content/paths';
-import type { QuizFile } from '../src/lib/content/schema';
+import type { QuestionSource, QuizFile as CurrentQuizFile } from '../src/lib/content/schema';
 import { questionId } from '../src/lib/content/slugify';
 import type { Letter } from '../src/lib/content/types';
+
+/** The format at migration time, before questions had a source and refs. */
+export type QuizFile = Omit<CurrentQuizFile, 'questions'> & { questions: Omit<QuestionSource, 'source' | 'refs'>[] };
 
 export interface ParsedQuestion {
   topic: string;
