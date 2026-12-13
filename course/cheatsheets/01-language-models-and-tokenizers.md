@@ -1,6 +1,6 @@
 # Cheat sheet, session 1: Language models, intro and tokenizers
 
-Source: the [session 1 summary](../summaries/01-language-models-and-tokenizers.md) (David Louapre, slides p. 1 to 79, plus the companion post "NLP before LLMs").
+Source: the [session 1 summary](../summaries/01-language-models-and-tokenizers.md) (David Louapre, slides p. 1 to 79). What comes only from the optional post "NLP before LLMs" is kept apart at the end of section 2.
 
 ## 1. NLP tasks are conditional distributions
 
@@ -12,25 +12,31 @@ Source: the [session 1 summary](../summaries/01-language-models-and-tokenizers.m
 
 ## 2. From counts to transformers
 
-**n-grams.** Unigram $p(x_i) = C(x_i)/N$, bigram $p(x_i \mid x_{i-1}) = C(x_{i-1},x_i)/C(x_{i-1})$. On WikiText-2 ($V = 33\,277$): unigram perplexity about 1,000, bigram perplexity infinite (21.7% of validation pairs unseen, so probability 0), 95.2% unseen at $n=5$. **Curse of dimensionality:** contexts grow like $V^{n-1}$, the corpus does not. Add-one smoothing is useless (31,024), interpolation 277.7, Kneser-Ney 219.3 (test).
+**Bag of words.** Sparse vector of counts over a vocabulary of size $V$ (slide suggests 10,000). **TF-IDF** weights count $C_v$ by $-\log f$, with $f$ the fraction of documents containing the word: a word in every document gets weight 0, rare words weigh more. First problem: synonyms get orthogonal vectors ("excellent movie" vs "superb film" have cosine 0).
 
-**Bag of words.** Sparse vector of counts over a vocabulary of size $V$ (slide suggests 10,000). **TF-IDF** weights count $C_v$ by $\text{idf}(v) = \log(N/N_v)$: a word in every document gets weight 0, rare words ("boring") weigh more. On IMDB: counts 87.6%, TF-IDF 88.4%. TF-IDF helps under a point because a learned per-word weight absorbs any fixed per-word rescaling. Two problems: synonyms get orthogonal vectors ("excellent movie" vs "superb film" have cosine 0), and word order is lost.
+**Dense embeddings.** Matrix $W \in \mathbb{R}^{D \times V}$, one column per word. Similarity by cosine $\frac{A\cdot B}{\|A\|\|B\|}$. Three ways to aggregate $L$ vectors: average (size $D$), weighted average (size $D$), concatenation of the last $N$ (size $N\times D$).
 
-**Dense embeddings.** Matrix $W \in \mathbb{R}^{D \times V}$, one column per word, $D \ll V$; lookup = $W$ times one-hot. Similarity by cosine $\frac{A\cdot B}{\|A\|\|B\|}$. Three ways to aggregate $L$ vectors: average (size $D$), weighted average (size $D$), concatenation of the last $N$ (size $N\times D$).
-
-- **Bengio 2003, neural n-gram LM:** concatenate the last few embeddings, MLP, softmax over $V$. Key idea: **embeddings and head learned jointly**. Similar words share statistical strength, so an unseen context is no longer a dead end. 3 words of context: perplexity 208.5, beating Kneser-Ney 5-gram. Cost dominated by the softmax over $V$.
-- **DAN (Iyyer 2015):** average embeddings, feed-forward layers, classify. Average $= Wf$ with $f$ the word frequencies, so it is a compressed bag of words. With a linear head it is just logistic regression on frequencies (score weight per word $h\cdot w_v$). Gains only from hidden layers after the average or from a good pre-trained $W$. From scratch on IMDB: 88.1%, no better than TF-IDF.
-- **Word2Vec (Mikolov 2013):** pre-train $W$ on a label-free task (predict a masked word from its context), then throw the network away and keep only the embeddings. Cosines: cat/dog 0.76, Paris/France 0.63, Paris/dog about 0. Analogy: Paris − France + Spain ≈ Madrid, relations are directions. Real word2vec (CBOW averages context, skip-gram predicts context from the word) has no hidden layer and uses **negative sampling**: binary "real or fake" loss with $k$ negatives, $k=5$ gives 6 dot products instead of a softmax over 33,277. Rests on the distributional hypothesis.
-- **Transfer learning:** pre-trained encoder plus task head, frozen or fine-tuned. With 20k labels: scratch 87.6, frozen GloVe 83.3, fine-tuned 88.1. With 100 labels: scratch 69.2, **frozen 75.2**, fine-tuned 73.4. Pre-training pays when labels are scarce. Frozen GloVe is bad with many labels because "bad" sits next to "good" (same contexts).
-- **Limits of averaging:** sarcasm and word order ("I only checked my watch twenty times"), polysemy (one vector for "score").
-- **RNN:** $h_t = \tanh(W_h h_{t-1} + W_x x_t + b)$, last state is the text representation. Gradient $\partial h_L/\partial h_t$ is a product of $L-t$ Jacobians, vanishes or explodes. **LSTM/GRU:** additive cell $c_t = f_t\odot c_{t-1} + i_t \odot g_t$, gradient only multiplied by the forget gate. Better, not a cure. LSTM LM perplexity 155.8; LSTM classifier 87.2% but finally sensitive to order.
-- **ULMFiT (Howard and Ruder 2018):** (a) LM pre-training on general text, (b) LM fine-tuning on target text, (c) classifier fine-tuning. Plain AWD-LSTM. 18 to 24% error reduction; 100 labels match scratch on 100x more data; IMDB 95.4%. **ELMo:** contextual embeddings from LSTM states.
-- **Bahdanau 2014 attention:** removes the fixed-length bottleneck of RNN encoder-decoders. Context $c_N = \sum_j \alpha_{N,j} h_j$, $\alpha = \text{softmax}(e)$, simplest $e_{N,j} = s_N\cdot h_j$. Digit reversal of length 30: 0% without attention, 82.1% with; weights form an anti-diagonal.
-- **Transformer (Vaswani 2017):** attention only, no recurrence. Made for translation. Gradients between distant words in one step, all positions in parallel. Big model 28.4 BLEU En-De.
+- **Bengio 2003, neural n-gram LM:** concatenate the last few embeddings and predict the next word. Key idea: **embeddings and head learned jointly**. Similar words get nearby vectors, so the model generalizes to word sequences it never saw. This is how it fights the curse of dimensionality of n-grams.
+- **DAN (Iyyer 2015):** average the embeddings, feed-forward layers, linear classification.
+- **Word2Vec (Mikolov 2013):** pre-train $W$ on a label-free task with a lot of data (predict a masked word from its context), then throw the network away and keep only the embeddings. Cosines: cat/dog 0.76, Paris/France 0.63, Paris/dog about 0. Analogy: Paris − France + Spain ≈ Madrid, relations are directions.
+- **Transfer learning:** pre-training plus a downstream task. The pre-trained part can be frozen or fine-tuned.
+- **Limit of averaging:** sarcasm ("I only checked my watch twenty times"), since the positive words dominate the average.
+- **RNN:** reads the words in order, and the last state is the fixed-size representation of the text. Problem: gradient flow during training. Solutions: LSTM, GRU.
+- **ULMFiT (Howard and Ruder 2018):** (a) LM pre-training on general text, (b) LM fine-tuning on target text, (c) classifier fine-tuning. Plain AWD-LSTM. 18 to 24% error reduction; 100 labels match training from scratch on 100x more data.
+- **Bahdanau 2014 attention:** removes the fixed-length bottleneck of RNN encoder-decoders. The weight $\alpha_{ij}$ says how much encoder state $h_j$ matters for the next decoder step.
+- **Transformer (Vaswani 2017):** attention only, no recurrence, more parallelizable. Made for translation. Big model 28.4 BLEU En-De.
 - **BERT (2018):** encoder only, bidirectional, pre-trained by masked LM and next sentence prediction. Prepends **`<CLS>`**, head reads $h_\text{CLS}$.
-- **GPT-1 (2018):** decoder only, causal, next-token prediction. Appends **`<extract>`** because only the last token sees everything.
+- **GPT-1 (2018):** causal (masked) attention, next-token prediction. Appends **`<extract>`** because only the last token sees everything.
 - **GPT-2 (2019):** 1.5B, no task head, zero-shot, performance log-linear in capacity. **GPT-3 (2020):** 175B, few-shot in the prompt, no gradient updates. **InstructGPT (2022):** demonstrations then RLHF; 1.3B InstructGPT preferred over 175B GPT-3.
-- What gets transferred: embeddings, then the encoder, then everything but the head, then even the head disappears (task in the prompt).
+
+### Optional, from the post "NLP before LLMs" (not covered in the lecture)
+
+- **Count n-grams:** one unseen n-gram gives probability 0 and infinite perplexity. Contexts grow like $V^{n-1}$, the corpus does not. Interpolation and Kneser-Ney smoothing help.
+- **TF-IDF barely beats counts** on IMDB (88.4% vs 87.6%), because a learned per-word weight absorbs any fixed rescaling.
+- **DAN with a linear head** is a logistic regression on word frequencies: the average is $Wf$, with $f$ the frequencies.
+- **Negative sampling** replaces word2vec's softmax over $V$ with a binary "real or fake" loss on $k$ negatives.
+- **Frozen or fine-tuned:** frozen GloVe wins with 100 labels and loses with 20,000, partly because "bad" sits next to "good".
+- **RNN gradients** are a product of Jacobians, so they vanish or explode. The LSTM cell is updated additively, which helps but is not a cure.
 
 ## 3. LLM API (only what matters conceptually)
 
@@ -85,7 +91,6 @@ Libraries: Transformers, Tokenizers, Datasets, PEFT, TRL (post-training), Tracki
 - BERT's `<CLS>` goes first because attention is bidirectional; GPT-1's `<extract>` goes last because attention is causal.
 - Bahdanau attention still used RNNs; the transformer is what dropped recurrence.
 - Word2Vec keeps the embeddings and discards the predictor; ULMFiT keeps the whole encoder.
-- Freezing beats fine-tuning only with very few labels.
 - AdamW's decay is outside the $\sqrt{\hat v}$ division; Adam + L2 is inside.
 - Byte-level BPE has no unknown tokens; word-level vocabularies do.
 - More merges: bigger vocab, shorter sequences, not the reverse.
@@ -93,7 +98,7 @@ Libraries: Transformers, Tokenizers, Datasets, PEFT, TRL (post-training), Tracki
 ## If you remember only five things
 
 1. Every model before transformers answers "how to get a fixed-size representation": counts, concat (Bengio), average (DAN), RNN state, then a special token (`<CLS>` first, `<extract>` last).
-2. Embeddings share strength between similar words, beating the $V^{n-1}$ curse of n-grams; pre-training helps most when labels are scarce.
+2. Embeddings share strength between similar words, which fights the curse of dimensionality of n-grams; pre-training lets a few labels go much further (ULMFiT).
 3. $\nabla L_{CE} = \nabla D_{KL}$ and $\mathcal{P} = \exp(L_{CE})$, uniform over $V$ gives $V$.
 4. AdamW = momentum + per-coordinate rescaling + decoupled weight decay; LLMs pre-train for about 1 epoch.
 5. Byte-level BPE: 256 base tokens, greedy most-frequent-pair merges inside regex chunks, trading vocab size against sequence length, with side effects (language imbalance, spelling, arithmetic).

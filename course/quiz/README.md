@@ -6,7 +6,7 @@ These sets mimic that format: conceptual questions with four options and one cor
 
 | File | Topic | Questions |
 |---|---|---|
-| [01](01-language-models-and-tokenizers.yaml) | Language models, NLP before LLMs, ML reminders, tokenizers | 42 |
+| [01](01-language-models-and-tokenizers.yaml) | Language models, NLP before LLMs, ML reminders, tokenizers | 30 |
 | [02](02-transformers.yaml) | Transformers, attention, FLOPs, sampling | 40 |
 | [03](03-pretraining-and-scaling-laws.yaml) | Pre-training, optimization, scaling laws, data | 43 |
 | [04](04-post-training-and-alignment.yaml) | SFT, RL, RLHF, DPO, GRPO, distillation, LoRA, evaluation | 61 |

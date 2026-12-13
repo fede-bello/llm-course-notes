@@ -4,7 +4,7 @@
 - **Lecturer:** David Louapre (Hugging Face)
 - **Materials used:**
   - [Lecture 1 slides](https://nathanael-fijalkow.github.io/LLM-Course/david/lecture01.pdf) (79 slides, read page by page, with a text extraction to double check)
-  - Hugging Face Space "Natural Language Processing before LLMs" by David Louapre, https://huggingface.co/spaces/dlouapre/nlp-before-llms . It is linked from the course site and presents itself as "a written version of the first lecture". It was published on 2026-10-21, after the session, and covers part 1 of the lecture (NLP before LLMs) in much more depth, with exercises, hints and checkpoint numbers. I read its text through the Space's `llms.txt` export. Below it is called "the companion post" and cited by its section numbers, like "(post §3.2)". The interactive D3 figures of the post could not be rendered, only their captions.
+  - Hugging Face Space "Natural Language Processing before LLMs" by David Louapre, https://huggingface.co/spaces/dlouapre/nlp-before-llms . It is linked from the course site and presents itself as "a written version of the first lecture". It was published on 2026-10-21, after the session, and covers part 1 of the lecture (NLP before LLMs) in much more depth, with exercises, hints and checkpoint numbers. I read its text through the Space's `llms.txt` export. It was not part of the lecture, so treat it as optional reading. Below it is called "the post" and cited by its section numbers, like "(post §3.2)". The interactive D3 figures of the post could not be rendered, only their captions.
 
 ## Overview
 
@@ -14,9 +14,11 @@ This first session sets up the course and gives the background that the rest of 
 
 The course runs on Thursday afternoons in changing locations, with a Discord server and a Hugging Face organisation for the class (p. 2). David Louapre introduces himself through images: a physics and ML background, years at Ubisoft working on AI for games, and the French science YouTube channel ScienceEtonnante (p. 3). At Hugging Face he works on mechanistic interpretability, LLM evaluation, agents for science, agents for learning and robotics (p. 4).
 
-The quote attributed to Confucius, "I hear, and I forget. I see, and I remember. I do, and I understand" (p. 5), is followed by the question "How to learn in a world of code agents?" (p. 6), illustrated only by two pictures, a football player strapping a tracker to his ankle and the knight from the video game Dark Souls, with no text to say how to read them. The companion post (introduction) gives the intended point: you learn by doing, even more so now that agents can code for you, so the exercises should be done "without the help of a coding agent".
+The quote attributed to Confucius, "I hear, and I forget. I see, and I remember. I do, and I understand" (p. 5), is followed by the question "How to learn in a world of code agents?" (p. 6), illustrated only by two pictures, a football player strapping a tracker to his ankle and the knight from the video game Dark Souls, with no text to say how to read them. The optional post "NLP before LLMs" (see section 1) gives the intended point: you learn by doing, even more so now that agents can code for you, so the exercises should be done "without the help of a coding agent".
 
 ## 1. NLP before LLMs
+
+> **Optional reading.** David Louapre also wrote a longer post, ["NLP before LLMs"](https://huggingface.co/spaces/dlouapre/nlp-before-llms), published after the session. Everything below that is introduced by "the post", cited as "(post §...)" or under a heading that starts with "Optional" comes from it and was not covered in the lecture. The practice questions do not use it.
 
 ### 1.1 The typical tasks (slides p. 10 to 13)
 
@@ -40,7 +42,7 @@ $$p(y_{N+1} \mid y_1 \dots y_N;\ x_1 \dots x_L).$$
 
 It is hard because the two sentences have different lengths and the word order can differ completely between languages. **Tagging** assigns a class to each word, as in part-of-speech tagging or named entity recognition, and the post writes it $p(t_i \mid x_1 \dots x_L)$ with $t_i$ the tag of word $i$. It is not developed further.
 
-#### Companion post: n-grams, the first language models (post §2)
+#### Optional: n-grams, the first language models (post §2)
 
 The slides only name the Markov chain exercise, but the post builds a section around it. The **unigram** model draws each word from its frequency, $p(x_i) = C(x_i)/N$, where $C(x_i)$ is the count of the word and $N$ the size of the corpus. The **bigram** (Markov chain) model assumes $p(x_i \mid x_1 \dots x_{i-1}) = p(x_i \mid x_{i-1}) = C(x_{i-1}, x_i)/C(x_{i-1})$, and an **n-gram** model conditions on the $n-1$ previous words, storing only the n-grams that actually occur.
 
@@ -98,7 +100,7 @@ The **Word2Vec demo** (p. 23 to 26) loads the pre-trained `GoogleNews-vectors-ne
 
 Exercise boxes: "Investigate word2vec / Glove arithmetics", "Use averaged Word2Vec embeddings + classifier on IMDB review. Impact of TF-IDF weighting? Test on sarcastic reviews", "Train your own Word2Vec on text8".
 
-#### Companion post: how word2vec actually trains (post §5)
+#### Optional: how word2vec actually trains (post §5)
 
 The slide shows a "concat" model, which is closer to Bengio's model. The post describes the two real word2vec models: **CBOW** predicts the middle word from the *average* of the context embeddings, and **skip-gram** predicts each context word from the middle word. Neither has a hidden layer, which is what makes them fast. Skip-gram learns two matrices, the embeddings $v_w$ (columns of $W$) and output vectors $u_c$, with
 
@@ -148,7 +150,7 @@ with the simplest score being the dot product $e_{N,j} = s_N \cdot h_j$ between 
 
 The post (§10.3) ties this to the lecture's second question, what can be transferred: first only the embeddings (word2vec), then the whole encoder (ULMFiT, ELMo), then everything but the head (BERT, GPT-1), and with GPT-3 even the head disappears, because the task is written in the prompt and the answer is just the next words.
 
-#### Companion post: the scoreboard
+#### Optional: the scoreboard of the post
 
 The numbers quoted above, gathered from §2 to §8 of the post (its own table in §6 stops before the LSTM).
 
@@ -340,7 +342,7 @@ The slide announces "10-12 seminal papers in the field of pre-LLM NLP or ML" and
 - The central problem before transformers was turning a variable-length text into a fixed-size representation for a head: counting (bag of words, TF-IDF), concatenating the last words (n-grams, Bengio), averaging (DAN), reading in order (RNN, LSTM), and finally a special token (`<CLS>` in BERT, `<extract>` in GPT-1).
 - Dense embeddings let similar words share statistical strength, which fixes the curse of dimensionality of n-gram counts. Their geometry encodes relations as directions (Paris − France + Spain ≈ Madrid).
 - Transfer learning grew step by step: pre-trained embeddings (word2vec), pre-trained encoders (ULMFiT, ELMo), pre-trained transformers fine-tuned with a head (BERT, GPT-1), and finally no task-specific training at all (GPT-2, GPT-3), then instruction tuning (InstructGPT). Pre-training helps most when labels are scarce.
-- Attention was born to remove the fixed-size bottleneck of RNN encoder-decoders, and transformers kept attention while dropping recurrence, which fixes gradient flow and parallelism.
+- Attention was born to remove the fixed-size bottleneck of RNN encoder-decoders, and transformers kept attention while dropping recurrence, which makes training much more parallelizable.
 - Training a causal LM with cross-entropy on observed tokens minimises the KL divergence to the true next-token distribution, and perplexity is $\exp$ of the average cross-entropy.
 - Backprop is the chain rule on a computational graph, and AdamW combines momentum, per-coordinate rescaling and decoupled weight decay.
 - An LLM API is a list of role-tagged messages serialized with special tokens into one sequence. Tool calls are structured outputs that the client executes and feeds back.
@@ -350,13 +352,10 @@ The slide announces "10-12 seminal papers in the field of pre-LLM NLP or ML" and
 ## Self-check questions
 
 1. **Why is next-word prediction "a classification task"?** Because it outputs a probability distribution over a finite set (the vocabulary), exactly as a classifier does over its classes. Only the number of classes differs (tens of thousands instead of a few).
-2. **Why does an n-gram model's perplexity become infinite on held-out text, and how does Bengio's model avoid it?** Any n-gram never seen in training gets probability zero, and one zero is enough to make the product of probabilities zero and the perplexity infinite. The neural model computes probabilities from embeddings with a softmax, so every word gets a non-zero probability, and similar contexts get similar predictions.
-3. **Show that averaging embeddings is a compressed bag of words.** $\frac{1}{L}\sum_i e_i = W f$ with $f$ the vector of word frequencies, so the average is the bag-of-words vector multiplied by $W$. With a linear head and $W$ learned jointly, it is just a logistic regression on frequencies.
-4. **When does freezing pre-trained embeddings beat fine-tuning them?** When labeled data is very scarce (100 reviews in the companion post): most words never appear in the labeled data, and frozen vectors keep their pre-trained meaning. With many labels, fine-tuning is better, partly because pre-trained vectors put antonyms like "good" and "bad" close together.
-5. **Why is $\nabla_\theta L_{CE} = \nabla_\theta D_{KL}(p\|q_\theta)$?** $D_{KL} = -H(p) + H(p, q_\theta)$, and the entropy $H(p)$ of the data distribution does not depend on $\theta$.
-6. **A model has perplexity 20 on a text. What does that mean, and what is the average cross-entropy?** On average, it is as uncertain as a uniform choice between 20 tokens, and the average cross-entropy is $\ln 20 \approx 3.0$ nats per token.
-7. **How do BERT and GPT-1 get a fixed-size vector for classification, and why do they put the special token at different ends?** BERT prepends `<CLS>`, GPT-1 appends `<extract>`. BERT's attention is bidirectional, so a token at the start sees everything. GPT-1's attention is causal, so only the last token has seen the whole text.
-8. **Run two BPE merges on `aaabdaaabac`.** "aa" is the most frequent pair (4 occurrences, counting overlaps in "aaa"), giving Z = aa and `ZabdZabac` (left-to-right replacement). Then "Za" and "ab" both occur twice: taking Y = ab gives `ZYdZYac`. Different tie-breaking gives a different vocabulary.
+2. **Why is $\nabla_\theta L_{CE} = \nabla_\theta D_{KL}(p\|q_\theta)$?** $D_{KL} = -H(p) + H(p, q_\theta)$, and the entropy $H(p)$ of the data distribution does not depend on $\theta$.
+3. **A model has perplexity 20 on a text. What does that mean, and what is the average cross-entropy?** On average, it is as uncertain as a uniform choice between 20 tokens, and the average cross-entropy is $\ln 20 \approx 3.0$ nats per token.
+4. **How do BERT and GPT-1 get a fixed-size vector for classification, and why do they put the special token at different ends?** BERT prepends `<CLS>`, GPT-1 appends `<extract>`. BERT's attention is bidirectional, so a token at the start sees everything. GPT-1's attention is causal, so only the last token has seen the whole text.
+5. **Run two BPE merges on `aaabdaaabac`.** "aa" is the most frequent pair (4 occurrences, counting overlaps in "aaa"), giving Z = aa and `ZabdZabac` (left-to-right replacement). Then "Za" and "ab" both occur twice: taking Y = ab gives `ZYdZYac`. Different tie-breaking gives a different vocabulary.
 
 ## Further reading
 
@@ -379,7 +378,7 @@ Papers shown or cited on the slides:
 - V. Zouhar et al., "A Formal Perspective on Byte-Pair Encoding", Findings of ACL 2023, https://arxiv.org/abs/2306.16837
 - The homework list adds: Glorot and Bengio 2010, Kingma and Ba 2014, Sutskever et al. 2014 (https://arxiv.org/abs/1409.3215), Raffel et al. 2020 (T5, https://arxiv.org/abs/1910.10683), Clark et al. 2022 (CANINE).
 
-Course companion:
+Optional reading, not part of the lecture:
 
 - D. Louapre, "Natural Language Processing before LLMs", Hugging Face Space, 2026, https://huggingface.co/spaces/dlouapre/nlp-before-llms
 

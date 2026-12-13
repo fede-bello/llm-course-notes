@@ -1,2 +1,14 @@
 # Question ids deleted on purpose after being published, one per line, never to be reused.
 # check-id-stability.ts accepts their removal; see CONTRIBUTING.md.
+01-n-gram-perplexity
+01-curse-of-dimensionality
+01-why-tf-idf-barely-helps
+01-averaging-is-a-compressed-bag-of-words
+01-why-bengio-beats-counts
+01-cost-of-bengio-s-model
+01-negative-sampling
+01-frozen-vs-fine-tuned-embeddings
+01-why-frozen-glove-hurts-sentiment
+01-vanishing-gradients-in-rnns
+01-lstm
+01-what-gets-transferred
