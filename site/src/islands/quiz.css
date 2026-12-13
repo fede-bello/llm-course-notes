@@ -53,3 +53,18 @@
 @media (min-width: 640px) {
   .sheet { left: 50%; right: auto; width: 560px; margin-left: -280px; }
 }
+
+/* Practice: dice and seed */
+.results-bar__actions { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2) var(--space-3); }
+.dice-btn[disabled] { opacity: 0.5; cursor: progress; }
+.dice { display: inline-flex; }
+.results-bar .dice .icon { width: 18px; height: 18px; }
+.dice--rolled { animation: dice-roll 350ms ease-out; }
+@keyframes dice-roll { from { transform: rotate(-180deg) scale(0.8); } }
+.seed { display: inline-flex; align-items: center; gap: var(--space-2); font-weight: 600; color: var(--text); }
+.seed .input { width: 4.75rem; min-height: 36px; font-size: var(--step--1); font-variant-numeric: tabular-nums; appearance: textfield; -moz-appearance: textfield; }
+.seed .input::-webkit-inner-spin-button { display: none; }
+@media (max-width: 759px) {
+  /* 16px keeps iOS from zooming in on focus */
+  .seed .input { min-height: 44px; font-size: 1rem; }
+}

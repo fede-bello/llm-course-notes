@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import {
   DEFAULT_FILTERS,
   filterQuestions,
@@ -8,6 +8,7 @@ import {
   serializeFilterParams,
   statusOf,
 } from '../../src/lib/quiz/filters';
+import { parsePracticeSeed, rollPracticeSeed } from '../../src/lib/quiz/prng';
 import { numberInSet, parseSetParam, setLabel } from '../../src/lib/quiz/sets';
 import { recordAnswer, recordReveal } from '../../src/lib/quiz/storage';
 import fixture from '../fixtures/questions.json';
@@ -78,9 +79,27 @@ describe('query string', () => {
       shuffle: true,
     });
     expect(serializeFilterParams({ sets: ['08', '04'], query: ' dpo ', only: 'unseen', shuffle: true, seed: 4 })).toBe(
-      'set=04,08&q=dpo&only=unseen&shuffle=1',
+      'set=04,08&q=dpo&only=unseen&shuffle=1&seed=4',
     );
     expect(serializeFilterParams(DEFAULT_FILTERS)).toBe('');
+  });
+  it('reads a shared seed, which turns shuffle on, and ignores invalid ones', () => {
+    expect(parseFilterParams(new URLSearchParams('seed=42'))).toEqual({ shuffle: true, seed: 42 });
+    expect(parseFilterParams(new URLSearchParams('shuffle=0&seed=42'))).toEqual({ shuffle: false, seed: 42 });
+    for (const bad of ['0', '10000', '-3', '1.5', 'x', '']) {
+      expect(parseFilterParams(new URLSearchParams({ seed: bad }))).toBeNull();
+    }
+  });
+  it('rolls seeds in range that never repeat the previous one', () => {
+    const random = vi.spyOn(Math, 'random');
+    for (const r of [0, 0.5, 0.99999]) {
+      random.mockReturnValue(r);
+      const first = rollPracticeSeed();
+      const next = rollPracticeSeed(first);
+      expect(next).not.toBe(first);
+      for (const s of [first, next]) expect(parsePracticeSeed(String(s))).toBe(s);
+    }
+    random.mockRestore();
   });
   it('labels and numbers sets', () => {
     expect(setLabel('08')).toBe('HW2');

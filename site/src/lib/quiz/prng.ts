@@ -22,6 +22,21 @@ export function shuffle<T>(items: readonly T[], rng: Rng): T[] {
   return out;
 }
 
+/** Practice seeds are short enough to read out or type. */
+export const MAX_PRACTICE_SEED = 9999;
+
+export function parsePracticeSeed(raw: string): number | null {
+  if (!/^\d{1,4}$/.test(raw.trim())) return null;
+  const n = Number(raw);
+  return n >= 1 ? n : null;
+}
+
+/** A random practice seed that always differs from `previous`, so every roll changes the order. */
+export function rollPracticeSeed(previous?: number): number {
+  const n = Math.floor(Math.random() * MAX_PRACTICE_SEED) + 1;
+  return n === previous ? (n % MAX_PRACTICE_SEED) + 1 : n;
+}
+
 export function randomSeed(): number {
   return Math.floor(Math.random() * 2 ** 31) + 1;
 }

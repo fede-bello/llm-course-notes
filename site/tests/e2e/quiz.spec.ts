@@ -198,3 +198,34 @@ test('exam: the submit dialog keeps a side margin on a narrow screen', async ({ 
   expect(box.x).toBeGreaterThanOrEqual(12);
   expect(390 - (box.x + box.width)).toBeGreaterThanOrEqual(12);
 });
+
+test('practice: the dice reshuffles, and a seed gives the same order again', async ({ page, browser }) => {
+  await page.goto('/practice/?set=04');
+  const topics = () => page.locator('.q-card .q-card__topic').allTextContents();
+  await expect(page.locator('.q-card').first()).toBeVisible();
+  const inOrder = await topics();
+
+  await page.getByRole('button', { name: 'Shuffle', exact: true }).click();
+  const seed = page.getByLabel('Seed');
+  await expect(seed).toBeVisible();
+  const rolled = await seed.inputValue();
+  await page.getByRole('button', { name: 'Reshuffle' }).click();
+  await expect(seed).not.toHaveValue(rolled);
+
+  await seed.fill('42');
+  await seed.press('Enter');
+  await expect(page).toHaveURL(/seed=42/);
+  const shuffled = await topics();
+  expect(shuffled).not.toEqual(inOrder);
+
+  await seed.fill('0');
+  await seed.press('Enter');
+  await expect(seed).toHaveValue('42');
+
+  const other = await browser.newContext({ baseURL: new URL(page.url()).origin });
+  const friend = await other.newPage();
+  await friend.goto('/practice/?set=04&seed=42');
+  await expect(friend.getByLabel('Seed')).toHaveValue('42');
+  await expect(friend.locator('.q-card .q-card__topic')).toHaveText(shuffled);
+  await other.close();
+});

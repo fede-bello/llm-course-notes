@@ -9,12 +9,12 @@ import {
   progressStats,
   serializeFilterParams,
 } from '../lib/quiz/filters';
-import { randomSeed } from '../lib/quiz/prng';
+import { MAX_PRACTICE_SEED, parsePracticeSeed, rollPracticeSeed } from '../lib/quiz/prng';
 import { numberInSet, parseSetParam, setLabel, setPrefix } from '../lib/quiz/sets';
 import { KEYS, type Progress, QuizStore, recordAnswer, recordReveal } from '../lib/quiz/storage';
 import { ConfirmDialog } from './ConfirmDialog';
 import { QuestionCard } from './QuestionCard';
-import { IconArrowLeft, IconArrowRight, IconGithub, IconSearch, IconShuffle } from './icons';
+import { IconArrowLeft, IconArrowRight, IconDice, IconGithub, IconSearch } from './icons';
 import { plural, practiceUrl, reportUrl, suggestUrl } from './links';
 import { useQuestions } from './useQuestions';
 import './quiz.css';
@@ -34,7 +34,8 @@ function filtersFromPrefs(raw: unknown): Partial<PracticeFilters> {
   if (typeof p.query === 'string') out.query = p.query;
   if (p.only === 'wrong' || p.only === 'unseen' || p.only === 'all') out.only = p.only;
   if (typeof p.shuffle === 'boolean') out.shuffle = p.shuffle;
-  if (typeof p.seed === 'number' && Number.isFinite(p.seed)) out.seed = p.seed;
+  const seed = parsePracticeSeed(String(p.seed ?? ''));
+  if (seed !== null) out.seed = seed;
   return out;
 }
 
@@ -61,7 +62,7 @@ export default function PracticeApp({ sets, repoUrl }: Props) {
     setPersistent(store.persistent);
     const fromUrl = parseFilterParams(new URLSearchParams(location.search));
     const fromPrefs = filtersFromPrefs(store.loadPrefs().practice);
-    const seed = fromPrefs.seed ?? randomSeed();
+    const seed = fromUrl?.seed ?? fromPrefs.seed ?? rollPracticeSeed();
     const typed = searchRef.current?.value ?? '';
     setFilters({ ...DEFAULT_FILTERS, ...(fromUrl ?? fromPrefs), ...(typed ? { query: typed } : {}), seed });
     setRestored(true);
@@ -234,14 +235,6 @@ export default function PracticeApp({ sets, repoUrl }: Props) {
               </div>
             </div>
             <div class="filter-actions">
-              <button
-                class="link-btn"
-                type="button"
-                disabled={!restored || !filters.shuffle}
-                onClick={() => update({ seed: randomSeed() })}
-              >
-                <IconShuffle /> Reshuffle
-              </button>
               <button class="link-btn link-btn--danger" type="button" disabled={!restored} onClick={() => setConfirmReset(true)}>
                 Reset progress
               </button>
@@ -267,9 +260,40 @@ export default function PracticeApp({ sets, repoUrl }: Props) {
               'Loading questions…'
             )}
           </span>
-          <a href={suggestUrl(repoUrl)} target="_blank" rel="noopener">
-            <IconGithub /> Suggest a question
-          </a>
+          <div class="results-bar__actions">
+            <button
+              class="chip dice-btn"
+              type="button"
+              disabled={!restored}
+              onClick={() => update({ shuffle: true, seed: rollPracticeSeed(filters.seed) })}
+            >
+              <span key={filters.seed} class={filters.shuffle ? 'dice dice--rolled' : 'dice'}>
+                <IconDice />
+              </span>
+              {filters.shuffle ? 'Reshuffle' : 'Shuffle'}
+            </button>
+            {filters.shuffle && (
+              <label class="seed" title="The same seed always gives the same order">
+                Seed
+                <input
+                  class="input"
+                  type="number"
+                  inputMode="numeric"
+                  min={1}
+                  max={MAX_PRACTICE_SEED}
+                  value={filters.seed}
+                  onChange={(e) => {
+                    const seed = parsePracticeSeed(e.currentTarget.value);
+                    if (seed === null) e.currentTarget.value = String(filters.seed);
+                    else if (seed !== filters.seed) update({ seed });
+                  }}
+                />
+              </label>
+            )}
+            <a href={suggestUrl(repoUrl)} target="_blank" rel="noopener">
+              <IconGithub /> Suggest a question
+            </a>
+          </div>
         </div>
         {singleSet?.descriptionHtml && (
           <div class="notice notice--info set-note" dangerouslySetInnerHTML={{ __html: singleSet.descriptionHtml }} />

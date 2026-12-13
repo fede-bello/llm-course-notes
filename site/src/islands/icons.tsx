@@ -30,9 +30,10 @@ export const IconSearch = () => (
     <path d="M20 20l-4-4" />
   </Svg>
 );
-export const IconShuffle = () => (
+export const IconDice = () => (
   <Svg>
-    <path d="M16 3h5v5M4 20L21 3M21 16v5h-5M15 15l6 6M4 4l5 5" />
+    <rect x="3.5" y="3.5" width="17" height="17" rx="3.5" />
+    <path d="M8.25 8.25h.01M15.75 8.25h.01M12 12h.01M8.25 15.75h.01M15.75 15.75h.01" stroke-width="2.6" stroke-linecap="round" />
   </Svg>
 );
 export const IconGithub = () => (
