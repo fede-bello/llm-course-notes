@@ -1,5 +1,5 @@
 import type { QuestionData, SetId } from '../content/types';
-import { mulberry32, shuffle } from './prng';
+import { mulberry32, parsePracticeSeed, shuffle } from './prng';
 import { parseSetParam } from './sets';
 import type { Progress, ProgressEntry } from './storage';
 
@@ -80,7 +80,10 @@ export function progressStats(questions: readonly QuestionData[], progress: Prog
   return { total: questions.length, answered, right, missed: answered - right };
 }
 
-/** Reads `?set=04,08&q=dpo&only=wrong&shuffle=1`; returns null when no filter parameter is present. */
+/**
+ * Reads `?set=04,08&q=dpo&only=wrong&shuffle=1&seed=42`; returns null when no filter parameter is
+ * present. A valid `seed` turns shuffle on by itself.
+ */
 export function parseFilterParams(params: URLSearchParams): Partial<PracticeFilters> | null {
   const out: Partial<PracticeFilters> = {};
   let any = false;
@@ -105,6 +108,12 @@ export function parseFilterParams(params: URLSearchParams): Partial<PracticeFilt
     any = true;
     out.shuffle = sh === '1' || sh === 'true';
   }
+  const seed = parsePracticeSeed(params.get('seed') ?? '');
+  if (seed !== null) {
+    any = true;
+    out.seed = seed;
+    out.shuffle ??= true;
+  }
   return any ? out : null;
 }
 
@@ -113,6 +122,9 @@ export function serializeFilterParams(f: PracticeFilters): string {
   if (f.sets.length > 0) params.set('set', [...f.sets].sort().join(','));
   if (f.query.trim()) params.set('q', f.query.trim());
   if (f.only !== 'all') params.set('only', f.only);
-  if (f.shuffle) params.set('shuffle', '1');
+  if (f.shuffle) {
+    params.set('shuffle', '1');
+    params.set('seed', String(f.seed));
+  }
   return params.toString().replace(/%2C/g, ',');
 }
