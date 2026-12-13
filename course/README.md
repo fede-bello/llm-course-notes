@@ -10,7 +10,7 @@ David's lectures come as PDF slides. Nathanaël's come as HTML slides, longer le
 - `fetch_materials.sh`: downloads the official files from the course site into a local, gitignored folder, for reading offline. Nothing from it is committed or published.
 - `summaries/`: one complete summary per session, written from the materials. Anything that did not come from the course is marked with a "Beyond the course" block and a source.
 - `cheatsheets/`: one dense revision sheet per session, for the night before the exam.
-- `quiz/`: 419 practice multiple choice questions with answers, one YAML file per session, plus HW2 and cross-session sets. See [`quiz/README.md`](quiz/README.md) for the format and how to contribute.
+- `quiz/`: 407 practice multiple choice questions with answers, one YAML file per session, plus HW2 and cross-session sets. See [`quiz/README.md`](quiz/README.md) for the format and how to contribute.
 - `STYLE.md`: the writing rules the summaries follow.
 
 Each summary was written by one agent from the materials and then checked by a second, independent one against the same materials, which also verified every outside source and link.
@@ -19,7 +19,7 @@ Each summary was written by one agent from the materials and then checked by a s
 
 | # | Date | Lecturer | Topic | Materials | Summary |
 |---|---|---|---|---|---|
-| 1 | 2026-10-01 | David Louapre | Language models, intro and tokenizers | [slides](https://nathanael-fijalkow.github.io/LLM-Course/david/lecture01.pdf), [HF Space: NLP before LLMs](https://huggingface.co/spaces/dlouapre/nlp-before-llms) | [01](summaries/01-language-models-and-tokenizers.md) |
+| 1 | 2026-10-01 | David Louapre | Language models, intro and tokenizers | [slides](https://nathanael-fijalkow.github.io/LLM-Course/david/lecture01.pdf), optional reading: [NLP before LLMs](https://huggingface.co/spaces/dlouapre/nlp-before-llms) | [01](summaries/01-language-models-and-tokenizers.md) |
 | 2 | 2026-10-29 | Nathanaël Fijalkow | Transformers (and perspectives on generative AI) | [perspectives](https://nathanael-fijalkow.github.io/LLM-Course/slides/00_perspectives.html), [slides](https://nathanael-fijalkow.github.io/LLM-Course/slides/01_transformers_101.html), [notes](https://nathanael-fijalkow.github.io/LLM-Course/notes/01_transformers_101.html), [notebook](https://nathanael-fijalkow.github.io/LLM-Course/notebooks/01_transformers_101.ipynb) | [02](summaries/02-transformers.md) |
 | 3 | 2026-11-05 | David Louapre | Pre-training, scaling laws, data selection and preparation | [part 1](https://nathanael-fijalkow.github.io/LLM-Course/david/lecture03_part1.pdf), [part 2](https://nathanael-fijalkow.github.io/LLM-Course/david/lecture03_part2.pdf) | [03](summaries/03-pretraining-and-scaling-laws.md) |
 | 4 | 2026-11-12 | Nathanaël Fijalkow | Post-training and alignment | [slides](https://nathanael-fijalkow.github.io/LLM-Course/slides/05_post_training.html), [notes](https://nathanael-fijalkow.github.io/LLM-Course/notes/05_post_training.html), [notebook](https://nathanael-fijalkow.github.io/LLM-Course/notebooks/05_post_training.ipynb), recording on the [course site](https://nathanael-fijalkow.github.io/LLM-Course/) | [04](summaries/04-post-training-and-alignment.md) |

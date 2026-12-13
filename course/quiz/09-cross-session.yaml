@@ -782,7 +782,7 @@ questions:
       A caveat for RAG retrieval
     status: published
     stem: |-
-      A RAG retriever (session 7) ranks chunks by cosine similarity of embeddings. Which property seen in sessions 1 and 2 is a real caveat?
+      A RAG retriever (session 7) ranks chunks by cosine similarity of embeddings. Which property of embeddings seen in session 2 is a real caveat?
     options:
       A: |-
         Embeddings of different words are always orthogonal, so two chunks that use synonyms never match
@@ -794,7 +794,7 @@ questions:
         Cosine similarity requires the query and chunk to be tokenized with the same number of tokens
     answer: B
     explanation: |-
-      **B.** Session 1 shows frozen GloVe failing because "bad" sits next to "good", and session 2 notes antonyms are close since they share contexts. Cosine compares directions only, so length or scale do not change it (session 7). Orthogonal synonyms are the bag-of-words problem that dense embeddings fixed (sessions 1, 2, 7).
+      **B.** Session 2 notes that antonyms such as "good" and "bad" are close, since they share contexts. Cosine compares directions only, so length or scale do not change it (session 7). Orthogonal synonyms are the bag-of-words problem that dense embeddings fixed (sessions 1, 2, 7).
   - id: 09-recovering-from-mistakes
     topic: |-
       Recovering from mistakes

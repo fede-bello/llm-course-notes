@@ -11,7 +11,7 @@
   quizSet: "01"
   materials:
     - { kind: slides, label: Slides (PDF), url: "https://nathanael-fijalkow.github.io/LLM-Course/david/lecture01.pdf" }
-    - { kind: post, label: "Companion post: NLP before LLMs (Hugging Face Space)", url: "https://huggingface.co/spaces/dlouapre/nlp-before-llms" }
+    - { kind: post, label: "Optional reading: NLP before LLMs (Hugging Face Space)", url: "https://huggingface.co/spaces/dlouapre/nlp-before-llms" }
   materialsNote: null
 - slug: 02-transformers
   number: 2

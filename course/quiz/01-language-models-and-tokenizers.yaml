@@ -21,42 +21,6 @@ questions:
     answer: D
     explanation: |-
       **D.** The slide marks next-word prediction as "~ classification!": the output is a distribution over a finite set of classes, the vocabulary, only with tens of thousands of classes instead of two. Ranking with a ratio is the other use of a language model, scoring whole sentences, and tagging gives a class to every word of the input (section 1.1).
-  - id: 01-n-gram-perplexity
-    topic: |-
-      n-gram perplexity
-    status: published
-    stem: |-
-      A bigram model estimated by raw counts on WikiText-2 has an infinite perplexity on the validation set. Why?
-    options:
-      A: |-
-        Raw counts overweight frequent words, so rare words get a probability above one
-      B: |-
-        Some validation word pairs never occur in training, so they get probability zero
-      C: |-
-        The bigram model ignores word order, so it cannot assign a probability to a sentence
-      D: |-
-        The vocabulary of 33,277 words is too large for the softmax to be computed
-    answer: B
-    explanation: |-
-      **B.** About 21.7% of validation pairs are unseen in training, and a single zero probability makes the product zero and the perplexity infinite. There is no softmax in a count model, and a bigram model does use the order of the two words (section 1.1, companion post §2).
-  - id: 01-curse-of-dimensionality
-    topic: |-
-      Curse of dimensionality
-    status: published
-    stem: |-
-      For an n-gram model with a vocabulary of size $V$, how does the number of possible contexts grow?
-    options:
-      A: |-
-        Like $(n-1)^V$, exponentially in the vocabulary size
-      B: |-
-        Like $V^2$, whatever the value of $n$
-      C: |-
-        Like $V^{n-1}$, exponentially in the context length
-      D: |-
-        Like $(n-1)\,V$, linearly in the context length
-    answer: C
-    explanation: |-
-      **C.** A context is a sequence of $n-1$ words, each chosen among $V$, so there are $V^{n-1}$ of them, while the corpus stays the same size. This is why at $n = 5$ about 95% of validation 5-grams are unseen. $V^2$ is the number of possible pairs, which only holds for bigrams (section 1.1).
   - id: 01-tf-idf
     topic: |-
       TF-IDF
@@ -75,78 +39,6 @@ questions:
     answer: A
     explanation: |-
       **A.** If $N_v = N$ then $\log(N/N_v) = \log 1 = 0$, so words present everywhere carry no weight. Frequent words get small weights, not large ones. TF-IDF is still a reweighted bag of words: synonyms stay on orthogonal coordinates and order is still lost (section 1.3).
-  - id: 01-why-tf-idf-barely-helps
-    topic: |-
-      Why TF-IDF barely helps
-    status: published
-    stem: |-
-      On IMDB with a logistic regression head, TF-IDF improves over raw counts by less than one point (87.6% to 88.4%). What is the best explanation?
-    options:
-      A: |-
-        The learned per-word weight can absorb any fixed per-word rescaling of the input
-      B: |-
-        IMDB has too few documents for the idf values to be estimated reliably
-      C: |-
-        TF-IDF removes the word order information that the logistic regression relied on
-      D: |-
-        The idf of rare sentiment words like "boring" is negative, which cancels the gain
-    answer: A
-    explanation: |-
-      **A.** The logistic head already learns one weight $w_v$ per word, so multiplying feature $v$ by a constant idf just rescales what $w_v$ can learn anyway. The idf is never negative ($N_v \le N$), and the bag of words had no order information to lose (section 1.3).
-  - id: 01-averaging-is-a-compressed-bag-of-words
-    topic: |-
-      Averaging is a compressed bag of words
-    status: published
-    stem: |-
-      A deep averaging network with no hidden layer averages the word embeddings ($W$ learned from scratch) and applies a linear head. What is it equivalent to?
-    options:
-      A: |-
-        An RNN with a linear cell, since averaging is a running sum over positions
-      B: |-
-        A model strictly more expressive than a bag of words, since $W$ has $D \times V$ parameters
-      C: |-
-        A logistic regression on word frequencies, with weight $h \cdot w_v$ for word $v$
-      D: |-
-        A neural n-gram model in the style of Bengio, since both use embeddings
-    answer: C
-    explanation: |-
-      **C.** The average is $\frac{1}{L}\sum_i e_i = Wf$ with $f$ the frequency vector, and the score $h \cdot Wf = \sum_v (h \cdot w_v) f_v$ is a linear function of the frequencies. The extra parameters add no expressive power, which is why the from-scratch DAN (88.1%) is no better than TF-IDF. Gains need hidden layers after the average or a pre-trained $W$ (section 1.4).
-  - id: 01-why-bengio-beats-counts
-    topic: |-
-      Why Bengio beats counts
-    status: published
-    stem: |-
-      Bengio's neural language model with only 3 words of context beats an interpolated 5-gram model in perplexity. What is the main reason?
-    options:
-      A: |-
-        It uses a longer context than the 5-gram model, so it sees more of the sentence
-      B: |-
-        Its attention mechanism selects the most relevant previous words for each prediction
-      C: |-
-        It stores every observed n-gram, so it never assigns zero probability to training text
-      D: |-
-        Similar words get similar embeddings, so unseen contexts are not dead ends
-    answer: D
-    explanation: |-
-      **D.** If "dog" has an embedding close to "cat", seeing "the cat is walking" already informs "the dog is walking", and the softmax never outputs zero. Its context (3 words) is shorter than the 5-gram's (4 words), it stores no table, and attention only arrives in 2014 (section 1.4).
-  - id: 01-cost-of-bengio-s-model
-    topic: |-
-      Cost of Bengio's model
-    status: published
-    stem: |-
-      Where does almost all of the training time of Bengio's neural language model go?
-    options:
-      A: |-
-        The lookup of the context words in the embedding matrix
-      B: |-
-        Backpropagation through time across the sequence of hidden states
-      C: |-
-        The concatenation of the context embeddings into one vector
-      D: |-
-        The softmax over the full vocabulary at the output
-    answer: D
-    explanation: |-
-      **D.** The output layer computes a score for each of the 33,277 words and normalises over all of them, which dominates the cost. Embedding lookup and concatenation are cheap, and there is no recurrence in this model. Word2vec's negative sampling attacks exactly this softmax cost (section 1.4).
   - id: 01-word2vec-pre-training
     topic: |-
       Word2Vec pre-training
@@ -182,97 +74,7 @@ questions:
         One specific coordinate of each vector encodes whether the word is a capital
     answer: A
     explanation: |-
-      **A.** $\text{Paris} - \text{France} \approx \text{Madrid} - \text{Spain}$ means the same offset vector links each country to its capital. Meaning lives in directions, not in individual coordinates (the losses depend only on dot products and are invariant to rotations), and the printed Paris vector shows no readable coordinate (section 1.5).
-  - id: 01-negative-sampling
-    topic: |-
-      Negative sampling
-    status: published
-    stem: |-
-      In skip-gram with negative sampling, what does the loss $-\log\sigma(u_c \cdot v_w) - \sum_{i=1}^{k}\log\sigma(-u_{n_i}\cdot v_w)$ replace?
-    options:
-      A: |-
-        The averaging of the context embeddings, by a sum over $k$ context words
-      B: |-
-        The subsampling of frequent words, by drawing $k$ random words instead
-      C: |-
-        The hidden layer of the network, which skip-gram did not have room for
-      D: |-
-        The full softmax over the vocabulary, by a binary real-or-fake classification
-    answer: D
-    explanation: |-
-      **D.** The full softmax $q(c \mid w)$ needs a sum over all words. Negative sampling turns it into a binary cross-entropy that separates the real pair $(w, c)$ from $k$ fake ones, so with $k=5$ each pair costs 6 dot products instead of 33,277. Word2vec has no hidden layer at all, and subsampling is a separate trick (companion post §5).
-  - id: 01-frozen-vs-fine-tuned-embeddings
-    topic: |-
-      Frozen vs fine-tuned embeddings
-    status: published
-    stem: |-
-      You train a sentiment classifier on IMDB on top of pre-trained GloVe embeddings, kept frozen, and compare it with the same model whose embeddings are trained from scratch. When does freezing the pre-trained embeddings pay off most?
-    options:
-      A: |-
-        With many labeled reviews, since fine-tuning would overfit the pre-trained vectors
-      B: |-
-        With few labeled reviews, since most words never appear in them but keep a useful vector
-      C: |-
-        With few labeled reviews, since frozen vectors already separate positive and negative words
-      D: |-
-        Never, since fine-tuning can only add task information to the vectors
-    answer: B
-    explanation: |-
-      **B.** With only 100 labeled reviews most of the vocabulary is never seen during training, so a model trained from scratch knows nothing about those words, while frozen vectors still carry their pre-trained meaning (companion post: 69.2% from scratch, 75.2% frozen). With 20,000 reviews freezing is the worst option (83.3%). C is the tempting trap: pre-trained vectors put "good" and "bad" close together, so they do not separate sentiment by themselves (section 1.6).
-  - id: 01-why-frozen-glove-hurts-sentiment
-    topic: |-
-      Why frozen GloVe hurts sentiment
-    status: published
-    stem: |-
-      Why is frozen GloVe a poor input for sentiment classification when many labels are available?
-    options:
-      A: |-
-        GloVe's vocabulary does not contain most sentiment words, which become unknown
-      B: |-
-        GloVe is trained on labeled sentiment data from another domain, which biases it
-      C: |-
-        GloVe vectors are contextual, so the same word gets different vectors in each review
-      D: |-
-        Words in similar contexts, like "good" and "bad", get close vectors
-    answer: D
-    explanation: |-
-      **D.** Embeddings learned from co-occurrence follow the distributional hypothesis: "good" and "bad" appear in the same contexts, so the nearest neighbour of "bad" is "good". Fine-tuning moves "bad" next to "worse" and "awful". GloVe is static (one vector per word) and trained without labels (section 1.6).
-  - id: 01-vanishing-gradients-in-rnns
-    topic: |-
-      Vanishing gradients in RNNs
-    status: published
-    stem: |-
-      For a plain RNN $h_t = \tanh(W_h h_{t-1} + W_x x_t + b)$, why is it hard to learn dependencies between distant words?
-    options:
-      A: |-
-        The tanh activation is unbounded, so hidden states overflow on long sequences
-      B: |-
-        The gradient is a product of $L-t$ Jacobians, so it shrinks or explodes
-      C: |-
-        The embedding matrix is shared across positions, so early words are overwritten
-      D: |-
-        The softmax over the vocabulary dilutes the gradient by a factor $V$ at each step
-    answer: B
-    explanation: |-
-      **B.** Each step back multiplies the gradient by $\text{diag}(1-h_s^2)\,W_h$, so the signal from a word $L-t$ steps away is scaled exponentially in that distance. tanh is bounded in $(-1,1)$, and the softmax only sits at the output (section 1.6, companion post §7).
-  - id: 01-lstm
-    topic: |-
-      LSTM
-    status: published
-    stem: |-
-      What property of the LSTM improves gradient flow compared with a plain RNN?
-    options:
-      A: |-
-        It replaces tanh by a linear activation, so Jacobians are all identity matrices
-      B: |-
-        It attends to all previous hidden states, so no information is squeezed into one vector
-      C: |-
-        Its cell is updated additively, so the gradient through it is only scaled by the forget gate
-      D: |-
-        It processes all positions in parallel, so gradients reach early words in one step
-    answer: C
-    explanation: |-
-      **C.** With $c_t = f_t \odot c_{t-1} + i_t \odot g_t$, the path through the cell multiplies the gradient only by $f_t$. It helps (gradient 50 words back $1.9 \times 10^{-11}$ against $1.6 \times 10^{-17}$ for an RNN) but is not a cure. Parallel positions and one-step paths are what the transformer brings, and attention over states is Bahdanau's fix (section 1.6).
+      **A.** $\text{Paris} - \text{France} \approx \text{Madrid} - \text{Spain}$ means the same offset vector links each country to its capital. The relation lives in a direction, not in an individual coordinate: the printed Paris vector shows no readable coordinate (section 1.5).
   - id: 01-ulmfit
     topic: |-
       ULMFiT
@@ -308,7 +110,7 @@ questions:
         The sequential computation of RNNs, which prevented parallel training over positions
     answer: B
     explanation: |-
-      **B.** RNN encoder-decoders squeezed the source sentence into one vector. Attention lets the decoder build a context $c_N = \sum_j \alpha_{N,j} h_j$ from all encoder states, so it "decides parts of the source sentence to pay attention to". Removing recurrence for parallelism is the later transformer step, bidirectionality is BERT's argument, and rare words are handled by BPE (section 1.7).
+      **B.** RNN encoder-decoders squeezed the source sentence into one vector. Attention weights $\alpha_{ij}$ tell the decoder how much each encoder state $h_j$ matters for its next step, so it "decides parts of the source sentence to pay attention to". Removing recurrence for parallelism is the later transformer step, bidirectionality is BERT's argument, and rare words are handled by BPE (section 1.7).
   - id: 01-cls-versus-extract
     topic: |-
       `<CLS>` versus `<extract>`
@@ -327,24 +129,6 @@ questions:
     answer: C
     explanation: |-
       **C.** In a bidirectional encoder every position attends to every other, so a token at the start can summarise the whole text. In a causal decoder a token only sees what comes before it, so only the last one has seen the full input. BERT is the encoder and is trained with masked language modeling, not next-token prediction (section 1.7).
-  - id: 01-what-gets-transferred
-    topic: |-
-      What gets transferred
-    status: published
-    stem: |-
-      Which sequence correctly describes how the amount of transferred knowledge grew over time?
-    options:
-      A: |-
-        Embeddings (word2vec), then all but the head (GPT-1), then whole encoder (ULMFiT), then no head (GPT-3)
-      B: |-
-        Embeddings (word2vec), then whole encoder (ULMFiT), then all but the head (BERT), then no head (GPT-3)
-      C: |-
-        All but the head (BERT), then whole encoder (ELMo), then embeddings (word2vec), then no head (GPT-3)
-      D: |-
-        Whole encoder (ULMFiT), then embeddings (word2vec), then all but the head (BERT), then no head (GPT-3)
-    answer: B
-    explanation: |-
-      **B.** First only the embeddings were pre-trained, then the whole encoder (ULMFiT, ELMo), then the whole transformer except a task head (BERT, GPT-1), and with GPT-3 even the head disappears because the task is written in the prompt and the answer is the next words. Option A swaps the middle two steps: transferring a whole encoder (ULMFiT) comes before transferring the whole transformer except the head (section 1.7, companion post §10.3).
   - id: 01-cross-entropy-and-kl
     topic: |-
       Cross-entropy and KL
