@@ -20,7 +20,7 @@ questions:
         A classification task over the vocabulary, with one class per possible word
     answer: D
     explanation: |-
-      **D.** The slide marks next-word prediction as "~ classification!": the output is a distribution over a finite set of classes, the vocabulary, only with tens of thousands of classes instead of two. Ranking with a ratio is the other use of a language model, scoring whole sentences, and tagging gives a class to every word of the input (section 1.1).
+      **D.** The output is a distribution over a finite set of classes, the vocabulary, only with tens of thousands of classes instead of two. Ranking with a ratio is the other use of a language model, scoring whole sentences, and tagging gives a class to every word of the input (section 1.1).
   - id: 01-tf-idf
     topic: |-
       TF-IDF
@@ -56,7 +56,7 @@ questions:
         Only the prediction network, which becomes the classification head
     answer: A
     explanation: |-
-      **A.** The slide crosses out the network in red: the point of the label-free task is to learn good embeddings $W$, which are then plugged into a downstream model. Keeping the whole encoder only comes later with ULMFiT and BERT (section 1.5).
+      **A.** Predicting the masked word is only a way to train the embeddings. To guess it well, $W$ has to place words used in similar contexts close together, and that is useful for any other task, so $W$ is plugged into the downstream model. The network on top only knows how to output a missing word, so it is thrown away. Keeping the whole encoder only comes later with ULMFiT and BERT (section 1.5).
   - id: 01-embedding-arithmetic
     topic: |-
       Embedding arithmetic
@@ -74,7 +74,7 @@ questions:
         One specific coordinate of each vector encodes whether the word is a capital
     answer: A
     explanation: |-
-      **A.** $\text{Paris} - \text{France} \approx \text{Madrid} - \text{Spain}$ means the same offset vector links each country to its capital. The relation lives in a direction, not in an individual coordinate: the printed Paris vector shows no readable coordinate (section 1.5).
+      **A.** $\text{Paris} - \text{France} \approx \text{Madrid} - \text{Spain}$ means the same offset vector links each country to its capital. The relation is a direction that mixes many coordinates, so no single one has to encode "is a capital" (D). It also does not need Paris and Madrid to be almost identical (B), only that the two differences match (section 1.5).
   - id: 01-ulmfit
     topic: |-
       ULMFiT
@@ -308,7 +308,7 @@ questions:
         Each token is seen once, so classical overfitting is less of a concern
     answer: D
     explanation: |-
-      **D.** With enough data that every token is seen once, the model cannot memorise the training set by repetition, so overfitting is less of an issue. The same slide still lists AdamW as the way to apply the weight penalty and stresses initialization, so the other knobs still matter (section 3.5).
+      **D.** With enough data that every token is seen once, the model cannot memorise the training set by repetition, so overfitting is less of an issue. The learning rate and weight decay still matter, because they shape how well and how stably the optimization goes, not only overfitting (section 3.5).
   - id: 01-tool-calls
     topic: |-
       Tool calls
@@ -416,7 +416,7 @@ questions:
         6 tokens, ratio 1.5
     answer: C
     explanation: |-
-      **C.** "ab" occurs 3 times, so X = ab and the sequence becomes `XcXcXd` (6 tokens). Then "Xc" and "cX" both occur twice, Y = Xc = "abc", giving `YYXd`, 4 tokens, and a ratio $9/4 = 2.25$ (choosing "cX" instead would give `XYYd`, also 4 tokens). Option D stops after one merge. As in the slide's example, merges build on earlier merges and ties need a rule (section 5.3).
+      **C.** "ab" occurs 3 times, so X = ab and the sequence becomes `XcXcXd` (6 tokens). Then "Xc" and "cX" both occur twice, Y = Xc = "abc", giving `YYXd`, 4 tokens, and a ratio $9/4 = 2.25$ (choosing "cX" instead would give `XYYd`, also 4 tokens). Option D stops after one merge. Merges build on earlier merges and ties need a rule (section 5.3).
   - id: 01-applying-a-trained-bpe
     topic: |-
       Applying a trained BPE
@@ -434,7 +434,7 @@ questions:
         By always matching the longest vocabulary entry from the left
     answer: C
     explanation: |-
-      **C.** The merges are an ordered list of rules, and tokenizing replays them in the training order on the new text. Recounting would give a different tokenization for every text. Longest match and sampling segmentations belong to other algorithms the slide only names (section 5.3).
+      **C.** The merges are an ordered list of rules, and tokenizing replays them in the training order on the new text. Recounting would give a different tokenization for every text. Longest match and sampling segmentations belong to other algorithms (WordPiece and Unigram) (section 5.3).
   - id: 01-splitting-before-bpe
     topic: |-
       Splitting before BPE
@@ -488,7 +488,7 @@ questions:
         Its softmax over 50,000 tokens spreads probability too thinly over letters
     answer: C
     explanation: |-
-      **C.** The model only receives token ids, so the internal spelling of a multi-letter token is not directly visible. Vocabularies do contain single letters (SmolLM2 splits " 2000" into single digits and rare names into short pieces). The lecture's exercise is to expose a letter-counting tool instead (sections 2 and 5.5).
+      **C.** The model only receives token ids, so the internal spelling of a multi-letter token is not directly visible. Vocabularies do contain single letters (SmolLM2 splits " 2000" into single digits and rare names into short pieces). A simple way around it is to give the model a letter-counting tool (sections 2 and 5.5).
   - id: 01-vocabulary-as-fingerprint
     topic: |-
       Vocabulary as fingerprint

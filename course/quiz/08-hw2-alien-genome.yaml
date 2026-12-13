@@ -76,7 +76,7 @@ questions:
         BPE merges the pair with the highest score $\mathrm{freq}(ab)/(\mathrm{freq}(a)\,\mathrm{freq}(b))$, while Unigram merges the most frequent pair.
     answer: A
     explanation: |-
-      **A.** BPE grows the vocabulary bottom-up by merges, Unigram goes top-down by pruning a big candidate set under a probabilistic model of segmentations. B swaps the two. D describes WordPiece, not BPE. Because they build vocabularies so differently, they need not fail on the genome in the same way, which is the point of the question in Part 1. (the lecture only names Unigram, Session 1, §5.5; the description is in its "Beyond the course" block, included here because Part 1 of the statement asks about it directly)
+      **A.** BPE grows the vocabulary bottom-up by merges, Unigram goes top-down by pruning a big candidate set under a probabilistic model of segmentations. B swaps the two. D describes WordPiece, not BPE. Because they build vocabularies so differently, they need not fail on the genome in the same way, which is the point of the question in Part 1. (Statement, Part 1)
   - id: 08-why-sorted-vocabulary-ids
     topic: |-
       Why sorted vocabulary ids

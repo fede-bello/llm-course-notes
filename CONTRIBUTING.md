@@ -66,7 +66,7 @@ What each field is:
 | `stem` | The question itself. |
 | `options` | Exactly four, `A` to `D`, one correct. Try to keep the correct one about as long as the others, otherwise its length gives it away. |
 | `answer` | The letter of the correct option, no quotes. |
-| `explanation` | Starts with the correct letter in bold and a dot, like `**B.**`, then says why it is right and why the others are wrong. |
+| `explanation` | Starts with the correct letter in bold and a dot, like `**B.**`, then says why it is right and why the others are wrong. Give the reason itself: "the slide says so" is a source, not an explanation. |
 | `source` | Where in the course this comes from, e.g. `Summary 04, section 4 (Direct preference optimization)`. Required for new (`proposed`) questions and shown under the explanation. Most existing questions have no `source` field: they name the section inside the explanation instead, so do not add one when you fix them. |
 
 ### The `|-` rule

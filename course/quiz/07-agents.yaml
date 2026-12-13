@@ -74,7 +74,7 @@ questions:
         When the steps are predictable, a good workflow can match an agent more cheaply
     answer: D
     explanation: |-
-      **D.** Agentless and AlphaCode are both shown as workflows that beat or match agents because the steps of their task are predictable. Agentless does use embedding retrieval in localization (B), but that is a detail of the pipeline, not the lesson. (Section 2, Two workflows that beat agents.)
+      **D.** Fixing an issue always goes through the same steps: find the place, write a patch, check it. When the steps are known in advance, an agent spends tokens deciding what to do next and can get lost, while a fixed pipeline puts all the effort into each step. Agentless does use embedding retrieval in localization (B), but that is a detail of the pipeline, not the lesson. (Section 2, Two workflows that beat agents.)
   - id: 07-alphacode-as-a-workflow
     topic: |-
       AlphaCode as a workflow
@@ -164,7 +164,7 @@ questions:
         Summarising each day's news articles and sending one digest email per evening
     answer: A
     explanation: |-
-      **A.** The lecture's criteria for agents are that the subtasks are hard to predict and the number of steps is hard to predict. C, B and D all have steps that can be written down in advance, so a workflow (chaining with a gate, for instance) is cheaper and more predictable. (Section 2, When to use agents.)
+      **A.** An agent chooses its next step from what it has just seen, which pays off when neither the subtasks nor the number of steps can be predicted, so no fixed pipeline can be written. C, B and D all have steps that can be written down in advance, so a workflow (chaining with a gate, for instance) is cheaper and more predictable. (Section 2, When to use agents.)
   - id: 07-rag-motivation
     topic: |-
       RAG motivation
@@ -362,7 +362,7 @@ questions:
         The harness changes cost per task but leaves success rates unchanged
     answer: A
     explanation: |-
-      **A.** For one small model the harness alone moved success from about 31% to about 48%, and the vendor's own harness was best for one model but last for two others. This is why the lecture says agent = model + harness and that harnesses should be disclosed when comparing agents. (Section 5, Agent = model + harness.)
+      **A.** For one small model the harness alone moved success from about 31% to about 48%, and the vendor's own harness was best for one model but last for two others. So a score measures the model and the harness together, and comparing agents only makes sense if the harness is disclosed. (Section 5, Agent = model + harness.)
   - id: 07-context-rot
     topic: |-
       Context rot
@@ -380,7 +380,7 @@ questions:
         Facts stored in the context go out of date as the world changes
     answer: A
     explanation: |-
-      **A.** The plots show scores falling with input length long before the window is full, so a long window is not a usable one. B is a hard limit, not rot, and D is the frozen-knowledge problem that RAG addresses. (Section 5, Context rot.)
+      **A.** The more text there is in the context, the less reliably the model finds and uses the relevant part. Scores fall long before the window is full, so fitting in the window does not mean being used well. B is a hard limit, not rot, and D is the frozen-knowledge problem that RAG addresses. (Section 5, Context rot.)
   - id: 07-context-engineering
     topic: |-
       Context engineering
@@ -398,7 +398,7 @@ questions:
         Isolate
     answer: D
     explanation: |-
-      **D.** The work is done in a separate context, which is partitioning the context across agents; the lecture states that sub-agents are context isolation. Compress means summarising or trimming the agent's own context, Write means saving information outside the window, Select means pulling relevant information back in. (Section 5, Context engineering and Sub-agents.)
+      **D.** The work is done in a separate context, so the 40 files fill the sub-agent's window and the main agent only pays for the short report. Compress means summarising or trimming the agent's own context, Write means saving information outside the window, Select means pulling relevant information back in. (Section 5, Context engineering and Sub-agents.)
   - id: 07-context-engineering-2
     topic: |-
       Context engineering
@@ -560,7 +560,7 @@ questions:
         The model needs more SFT on confirmation dialogues before it can be deployed safely
     answer: A
     explanation: |-
-      **A.** "A sentence in the prompt is not enough": training and prompt instructions are the soft inner layers, while harness permissions (allow/ask/deny), sandboxing and credentials/backups are enforced by code and hold even if the model misbehaves. Read-only tools would make most agents useless and is not the lecture's recommendation. (Section 5, Safety.)
+      **A.** A model can ignore or forget an instruction, so training and prompt rules are only soft layers, while harness permissions (allow/ask/deny), sandboxing and credentials/backups are enforced by code and hold even if the model misbehaves. Read-only tools (B) would make most agents useless, and repeating the rule (C) or training on it (D) still relies on the model obeying. (Section 5, Safety.)
   - id: 07-lethal-trifecta
     topic: |-
       Lethal trifecta
@@ -596,7 +596,7 @@ questions:
         It is blocked automatically if the issue was fetched through an MCP server
     answer: B
     explanation: |-
-      **B.** The lecture lists text, images, web pages, MCP tool outputs and even skills as injection channels. Training is only the innermost soft layer and does not guarantee resistance, and MCP standardises tool access, it does not sanitise outputs. (Section 5, Safety.)
+      **B.** The model reads instructions and data in the same context and has no sure way to tell them apart, so anything it reads can carry an injection: text, images, web pages, MCP tool outputs, even skills. Training is only the innermost soft layer and does not guarantee resistance, and MCP standardises tool access, it does not sanitise outputs. (Section 5, Safety.)
   - id: 07-camel
     topic: |-
       CaMeL
@@ -686,7 +686,7 @@ questions:
         0.125 and 0.875
     answer: C
     explanation: |-
-      **C.** No formula beyond the lecture's definitions is needed: with independent attempts, "all 3 succeed" has probability $p^3 = 0.125$, and "at least one succeeds" is the complement of "all 3 fail", $1 - (1-p)^3 = 0.875$. D swaps them; A is what you get only at $k = 1$, where both equal the success rate. As $k$ grows pass@k rises and pass^k falls. (Section 6, Evaluation metrics.)
+      **C.** With independent attempts, "all 3 succeed" has probability $p^3 = 0.125$, and "at least one succeeds" is the complement of "all 3 fail", $1 - (1-p)^3 = 0.875$. D swaps them; A is what you get only at $k = 1$, where both equal the success rate. As $k$ grows pass@k rises and pass^k falls. (Section 6, Evaluation metrics.)
   - id: 07-multi-agent-systems
     topic: |-
       Multi-agent systems
@@ -722,4 +722,4 @@ questions:
         The final state of the database is checked against the expected one
     answer: D
     explanation: |-
-      **D.** The agent reads and writes a database through tools (for example cancelling a reservation), and success is judged on the resulting database state, which is verifiable. LLM-as-judge is the lecture's tool for open-ended outputs, not for τ-bench. (Section 6, Benchmarks.)
+      **D.** The agent reads and writes a database through tools (for example cancelling a reservation), and success is judged on the resulting database state, which is verifiable. An LLM judge is only needed when the output is open-ended and cannot be checked like this. (Section 6, Benchmarks.)

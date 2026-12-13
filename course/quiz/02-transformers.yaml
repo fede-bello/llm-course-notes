@@ -20,7 +20,7 @@ questions:
         Writing code whose correctness criterion exists only in your head
     answer: C
     explanation: |-
-      **C.** The talk says tasks with an independent check (tests, a reference, a proof assistant, a baseline) can be delegated freely, and the best tasks are hard to produce but cheap to check. A, B and D are exactly the examples it lists as needing care, because nothing outside your head verifies them. (Part 0)
+      **C.** What matters is whether something other than your own judgement can catch a mistake. A task with an independent check (tests, a reference, a proof assistant, a baseline) can be delegated freely, and the best ones are hard to produce but cheap to check. A, B and D need care, because nothing outside your head verifies them. (Part 0)
   - id: 02-failure-modes-of-generated-work
     topic: |-
       Failure modes of generated work
@@ -38,7 +38,7 @@ questions:
         Subtly wrong: a leakage or off-by-one error hidden in the analysis
     answer: A
     explanation: |-
-      **A.** The talk uses this exact situation to define the agreeable failure: the model accepts the premise and produces reasons whether or not it holds. Overconfidence (B) describes how answers are delivered, not accepting a wrong premise, and D and C are about hidden bugs in code or proofs. (Part 0)
+      **A.** This is the agreeable failure: the model accepts the premise and produces reasons whether or not it holds. Overconfidence (B) describes how answers are delivered, not accepting a wrong premise, and D and C are about hidden bugs in code or proofs. (Part 0)
   - id: 02-baseline-loss
     topic: |-
       Baseline loss
@@ -110,7 +110,7 @@ questions:
         It is the inverse geometric mean of the token probabilities
     answer: D
     explanation: |-
-      **D.** $\exp(-\frac{1}{N}\sum \log p_t) = (\prod p_t)^{-1/N}$, the inverse geometric mean. A uniform model has perplexity $V$ (its loss is $\log V$, which is C's mix-up), and the course says post-training usually raises perplexity on web text while making the model better at tasks. (Section 1, Perplexity)
+      **D.** $\exp(-\frac{1}{N}\sum \log p_t) = (\prod p_t)^{-1/N}$, the inverse geometric mean. A uniform model has perplexity $V$ (its loss is $\log V$, which is C's mix-up), and post-training usually raises perplexity on web text while making the model better at tasks. (Section 1, Perplexity)
   - id: 02-evaluation-context
     topic: |-
       Evaluation context
@@ -128,7 +128,7 @@ questions:
         Both give the same perplexity, since it depends only on the model and the tokenizer
     answer: B
     explanation: |-
-      **B.** Tokens at the start of each chunk lose their preceding context, so they are predicted worse and the perplexity rises. This is why the course says perplexities are comparable only with the same context, which rules out D. (Section 1, Interview: comparing perplexities)
+      **B.** Tokens at the start of each chunk lose their preceding context, so they are predicted worse and the perplexity rises. So perplexities are comparable only with the same context, which rules out D. (Section 1, Interview: comparing perplexities)
   - id: 02-the-floor-of-perplexity
     topic: |-
       The floor of perplexity
@@ -182,7 +182,7 @@ questions:
         Attention cannot count beyond the dimension of a single head
     answer: C
     explanation: |-
-      **C.** The course gives this as a failure caused by how tokens are cut: the letters are not in the input, so the model would have to have memorized the spelling of the token. The other options invent mechanisms that the lecture never mentions. (Section 2, Interview: choosing the vocabulary size)
+      **C.** The tokenizer turns the word into one or two ids before the model sees it. The letters are not in the input, so the model can only answer if it has memorized how each token is spelled. The problem comes before the softmax, the positions or the attention heads, so A, B and D look in the wrong place. (Section 2, Interview: choosing the vocabulary size)
   - id: 02-why-the-single-head-is-worse-than-the-mlp
     topic: |-
       Why the single head is worse than the MLP

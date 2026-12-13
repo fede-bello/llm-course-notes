@@ -182,7 +182,7 @@ questions:
         $\beta_2 = 0.95$ averages $v$ over about 20 steps instead of 1000, so it reacts quickly to changing gradients
     answer: D
     explanation: |-
-      **D.** The characteristic averaging window is $1/(1-\beta)$: 20 steps for 0.95, 1000 for 0.999. A slow $v$ lags behind rising gradients, which the lecture links to loss spikes. B reverses the direction: 0.95 averages over fewer steps (section 2, betas).
+      **D.** The characteristic averaging window is $1/(1-\beta)$: 20 steps for 0.95, 1000 for 0.999. When gradients suddenly grow, a slow $v$ is still small, so dividing by $\sqrt{v}$ gives steps that are too large, which can cause loss spikes. B reverses the direction: 0.95 averages over fewer steps (section 2, betas).
   - id: 03-weight-decay-as-an-ema
     topic: |-
       Weight decay as an EMA
@@ -632,7 +632,7 @@ questions:
         Generation would require a larger context window than the ablation models have
     answer: B
     explanation: |-
-      **B.** Base models are not trained to follow a question-answer format, so the lecture scores them by which appended answer they find most likely. It does nothing against contamination, which is handled with canary strings and filtering (section 5).
+      **B.** Base models are not trained to follow a question-answer format, so they are scored by which appended answer they find most likely. It does nothing against contamination, which is handled with canary strings and filtering (section 5).
   - id: 03-minhash
     topic: |-
       MinHash
@@ -650,7 +650,7 @@ questions:
         One minimum is noisy, since changing one fragment can change it; agreement over many is robust
     answer: D
     explanation: |-
-      **D.** Two near-duplicates share the minimum often but not always (in the slide example, changing the fragment that held the minimum changed the signature). Agreement over $K$ hashes is a much more reliable similarity signal. MinHash works on shared n-grams, so it does not catch paraphrases with different wording (section 5, deduplication).
+      **D.** Two near-duplicates share the minimum often but not always (one edit to the fragment that held the minimum is enough to change it). Agreement over $K$ hashes is a much more reliable similarity signal. MinHash works on shared n-grams, so it does not catch paraphrases with different wording (section 5, deduplication).
   - id: 03-canary-strings
     topic: |-
       Canary strings

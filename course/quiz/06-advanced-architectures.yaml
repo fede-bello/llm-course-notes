@@ -236,7 +236,7 @@ questions:
         It approximates the Newton step $H^{-1}g$ at the cost of a few matrix products
     answer: B
     explanation: |-
-      **B.** In Qwen layer 12 the gradients have stable rank between 2 and 4.4 out of 896, so following $M$ moves a handful of directions while $UV^\top$ moves all the directions the batch provides by the same amount. C is the misconception the lab corrects: orthogonalization equalizes existing directions and cannot invent new ones. The update is orthogonal, not the weights, and no Hessian is involved. (Section 1, Muon and Lab: optimizers)
+      **B.** In Qwen layer 12 the gradients have stable rank between 2 and 4.4 out of 896, so following $M$ moves a handful of directions while $UV^\top$ moves all the directions the batch provides by the same amount. C is a common misconception: orthogonalization equalizes existing directions and cannot invent new ones. The update is orthogonal, not the weights, and no Hessian is involved. (Section 1, Muon and Lab: optimizers)
   - id: 06-newton-schulz-coefficients
     topic: |-
       Newton-Schulz coefficients
@@ -506,7 +506,7 @@ questions:
         They make each layer's Jacobian an orthogonal matrix, which preserves gradient norms
     answer: B
     explanation: |-
-      **B.** With $x_{\ell+1} = x_\ell + f_\ell(x_\ell)$ the Jacobian is $I + \partial f_\ell/\partial x_\ell$, and expanding the product gives the identity plus terms through every subset of layers, so paths of every length exist. In the slide example the input gradient after 50 tanh layers is $1.5\times10^{-12}$ without residuals and 78 with them. (Section 3, Vanishing gradients and residual connections)
+      **B.** With $x_{\ell+1} = x_\ell + f_\ell(x_\ell)$ the Jacobian is $I + \partial f_\ell/\partial x_\ell$, and expanding the product gives the identity plus terms through every subset of layers, so paths of every length exist. For example, the input gradient after 50 tanh layers is $1.5\times10^{-12}$ without residuals and 78 with them. (Section 3, Vanishing gradients and residual connections)
   - id: 06-removing-one-layer
     topic: |-
       Removing one layer
@@ -938,7 +938,7 @@ questions:
         It raises the capacity of the state well beyond $d$ associations
     answer: C
     explanation: |-
-      **C.** The update is one gradient step on $\frac12\|Sk_t - v_t\|^2$: it reads what the memory currently returns for $k_t$ and writes only the difference, so values do not pile up. The lecture stresses that this uses the state better but cannot exceed its capacity. (Section 7, The memory of a fixed-size state)
+      **C.** The update is one gradient step on $\frac12\|Sk_t - v_t\|^2$: it reads what the memory currently returns for $k_t$ and writes only the difference, so values do not pile up. This uses the state better but cannot exceed its capacity. (Section 7, The memory of a fixed-size state)
   - id: 06-hybrid-models
     topic: |-
       Hybrid models

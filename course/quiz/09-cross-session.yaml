@@ -308,7 +308,7 @@ questions:
         Raise the RoPE base so that positions beyond $w$ stay within the trained range, which restores both stability and recall of evicted tokens
     answer: A
     explanation: |-
-      **A.** Softmax weights must sum to 1, so heads with nothing to do dump weight on the first token (an attention sink); evicting it changes every head's behaviour. StreamingLLM keeps about four initial tokens plus the window. Session 6 is explicit that this makes generation stable, not memory longer, and BatchNorm is ruled out for decoders (session 5 "Reading fewer bytes", session 6 "Attention sinks").
+      **A.** Softmax weights must sum to 1, so heads with nothing to do dump weight on the first token (an attention sink); evicting it changes every head's behaviour. StreamingLLM keeps about four initial tokens plus the window. This makes generation stable, not memory longer, and BatchNorm is ruled out for decoders (session 5 "Reading fewer bytes", session 6 "Attention sinks").
   - id: 09-sliding-windows-across-layers
     topic: |-
       Sliding windows across layers

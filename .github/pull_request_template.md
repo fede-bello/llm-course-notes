@@ -8,7 +8,7 @@
 - [ ] The distractors are plausible but clearly wrong after reading the explanation.
 - [ ] Consistent with the course summaries, and `source` names the section.
 - [ ] HW2 questions (set 08) test the setup and methods, not the results of the homework.
-- [ ] The explanation starts with the bold letter (`**B.**`) and says why the others are wrong.
+- [ ] The explanation starts with the bold letter (`**B.**`) gives the actual reason (not just "the slide says so") and says why the others are wrong.
 - [ ] New questions have `status: proposed` and a new id (`<set>-<a-few-words>`); edited questions keep their id.
 - [ ] Every text field uses `|-`; math is in `$...$`, tokens like `<eos>` in backticks.
 - [ ] No em dashes, no exclamation marks.

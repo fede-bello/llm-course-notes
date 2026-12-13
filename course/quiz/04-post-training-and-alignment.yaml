@@ -92,7 +92,7 @@ questions:
         Knowledge comes from pre-training, and alignment mainly teaches the format
     answer: D
     explanation: |-
-      **D.** This is the superficial alignment hypothesis, consistent with the slide's "quality beats quantity" and with the idea that post-training changes behaviour more than knowledge. B contradicts it, C contradicts LIMA's own result, and post-training tends to lower entropy, not raise it. (Section 2, SFT)
+      **D.** This is the superficial alignment hypothesis. If 1,000 examples are enough, they cannot be adding much knowledge: the model already had it from pre-training and only learns how to present it. That is also why the quality of the examples matters more than their number. B contradicts it, C contradicts LIMA's own result, and post-training tends to lower entropy, not raise it. (Section 2, SFT)
   - id: 04-the-assistant-never-stops
     topic: |-
       The assistant never stops
@@ -434,7 +434,7 @@ questions:
         DPO on pairs formed from the best and worst answers of the batch
     answer: A
     explanation: |-
-      **A.** At $\theta = \theta_{\text{old}}$, $\rho_t = 1$ and $\nabla\rho_t = \nabla\log\pi_\theta$, so the surrogate gives the policy gradient with the advantage as weight. This is what the lab's GRPO implementation relies on. (Section 3, Importance sampling and PPO clipping; Section 5, Lab part 5)
+      **A.** At $\theta = \theta_{\text{old}}$, $\rho_t = 1$ and $\nabla\rho_t = \nabla\log\pi_\theta$, so the surrogate gives the policy gradient with the advantage as weight. The clip only acts once $\rho_t$ moves away from 1, which takes a second step on the same batch. (Section 3, Importance sampling and PPO clipping; Section 5, Lab part 5)
   - id: 04-online-and-on-policy
     topic: |-
       Online and on-policy
@@ -578,7 +578,7 @@ questions:
         $\log 2 \approx 0.693$, whatever the reference prefers
     answer: D
     explanation: |-
-      **D.** Both log-ratios $\log\pi_\theta/\pi_{\text{ref}}$ are zero, so the loss is $-\log\sigma(0) = \log 2$. DPO only asks the policy to prefer $y_w$ more than the reference does, so the reference's own preference is irrelevant (this is the slide's code example). (Section 4, DPO)
+      **D.** Both log-ratios $\log\pi_\theta/\pi_{\text{ref}}$ are zero, so the loss is $-\log\sigma(0) = \log 2$. DPO only asks the policy to prefer $y_w$ more than the reference does, so the reference's own preference is irrelevant. (Section 4, DPO)
   - id: 04-how-the-dpo-margin-grows
     topic: |-
       How the DPO margin grows
@@ -794,7 +794,7 @@ questions:
         Base models win at small $k$, and RL models win at large $k$
     answer: C
     explanation: |-
-      **C.** RL sharpens the distribution (better pass@1) but the base model, sampled enough, finds correct answers on problems where the RL model became confidently wrong. The course summary is that a sparse reward mostly reweights what the model already samples, while denser rewards (Clay et al.) reach further. (Section 5, Does RL create new abilities?)
+      **C.** RL sharpens the distribution (better pass@1) but the base model, sampled enough, finds correct answers on problems where the RL model became confidently wrong. A sparse reward mostly reweights what the model already samples, while denser rewards (Clay et al.) reach further. (Section 5, Does RL create new abilities?)
   - id: 04-plug-in-pass-k
     topic: |-
       Plug-in pass@k
