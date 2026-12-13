@@ -167,7 +167,7 @@ Slide 26 shows the FlashAttention paper (Dao, Fu, Ermon, Rudra, Ré, 2022), whos
 | $P = \mathrm{softmax}(Z)$ | $5T^2$ | $4T^2$ |
 | $O = PV$ | $2T^2 d$ | $2T^2$ |
 
-The diagram shows $Q$ and $K$ read into SRAM, the $T\times T$ matrix $Z$ written to HBM, read back for the softmax, $P$ written to HBM, read back with $V$ to produce $O$. The slide sums this to an intensity of about $4T^2 d / 8T^2 \approx d/2$ (it counts memory traffic in matrix entries, not bytes). For a head dimension of 128 that is about 64, below the ridge of 300 even before converting entries to bytes, so naive attention is memory bound, and all the traffic comes from materializing the $T\times T$ matrices.
+The diagram shows $Q$ and $K$ read into SRAM, the $T\times T$ matrix $Z$ written to HBM, read back for the softmax, $P$ written to HBM, read back with $V$ to produce $O$. The traffic is in bytes, in bf16: each write or read of a $T\times T$ matrix moves $T^2$ numbers of 2 bytes, so $2T^2$ bytes, and there are four of them ($Z$ and $P$, each written once and read once). $Q$, $K$, $V$ and $O$ are only $T \times d$ and are neglected. The slide sums this to an intensity of about $4T^2 d / 8T^2 \approx d/2$ FLOPs per byte. For a head dimension of 128 that is about 64, well below the ridge of 300, so naive attention is memory bound, and all the traffic comes from materializing the $T\times T$ matrices.
 
 Slide 28 shows the FlashAttention repository figure. The memory pyramid: SRAM 19 TB/s (20 MB), HBM 1.5 TB/s (40 GB), CPU DRAM 12.8 GB/s (>1 TB). The algorithm loops over blocks of $K$ and $V$ (outer loop) and blocks of $Q$ (inner loop), copies blocks to SRAM, computes there and writes only the output to HBM. The bar chart for attention on GPT-2 shows the PyTorch implementation at about 17 ms, split (bottom to top) into matmul, mask, softmax, dropout and matmul kernels, against about 2 ms for FlashAttention's single fused kernel. The pyramid's numbers (20 MB of SRAM, 40 GB of HBM at 1.5 TB/s) are for an older GPU than the H100 of slide 18, but the ratio is the point: on-chip memory is about ten times faster and thousands of times smaller.
 
@@ -383,7 +383,7 @@ So $144 \times 70 \approx 10{,}000$ sequences, matching the batch needed above. 
 | Content | Size |
 |---|---|
 | KV cache: 70 sequences × 4,000 tokens × 70 KB | about 20 GB |
-| Attention weights, all 61 layers | about 4 GB |
+| Attention weights, all 61 layers | about 11 GB |
 | Shared experts (58 layers) and the 3 dense MLPs | about 4 GB |
 | Its 2 routed experts in each of the 58 layers | about 5 GB |
 | Embeddings and output layer | about 2 GB |
@@ -416,7 +416,7 @@ The slide announces the homework "The Alien Genome" (deadline Wednesday 16 Decem
 
 4. **With weights 14 GB, KV 1 GB per sequence, $B=16$ and 3.35 TB/s, estimate TPOT and the two throughputs.** Memory 30 GB, step $\approx 30/3350$ s $\approx 9$ to 10 ms, about 100 tok/s per user, about 1600 tok/s for the GPU.
 
-5. **Why does naive attention have intensity about $d/2$, and what does FlashAttention change?** It does about $4T^2 d$ FLOPs but moves about $8T^2$ elements, because it writes and reads the $T\times T$ matrices $Z$ and $P$ to HBM. FlashAttention computes block by block in SRAM with the online softmax and never materializes them.
+5. **Why does naive attention have intensity about $d/2$, and what does FlashAttention change?** It does about $4T^2 d$ FLOPs but moves about $8T^2$ bytes in bf16, because it writes and reads the $T\times T$ matrices $Z$ and $P$ to HBM. FlashAttention computes block by block in SRAM with the online softmax and never materializes them.
 
 6. **Write the update of the robust online softmax when a new block arrives, and explain the factor $e^{m_{j-1}-m_j}$.** $m_j = \max(m_{j-1}, \max_{B_j} z_s)$, $\ell_j = e^{m_{j-1}-m_j}\ell_{j-1} + \sum_{B_j} e^{z_s-m_j}$, same for $o_j$ with $v_s$. The factor rescales sums computed relative to the old max so that they are relative to the new max.
 

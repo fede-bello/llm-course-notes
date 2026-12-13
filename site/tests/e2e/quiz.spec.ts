@@ -229,3 +229,24 @@ test('practice: the dice reshuffles, and a seed gives the same order again', asy
   await expect(friend.locator('.q-card .q-card__topic')).toHaveText(shuffled);
   await other.close();
 });
+
+test('practice: a checked question links the slides and our summary', async ({ page, request }) => {
+  const { questions } = await (await request.get('/data/questions.json')).json();
+  const q = questions.find((x: { set: string; refs?: { href?: string }[] }) => x.set === '01' && x.refs?.[0]?.href);
+  expect(q).toBeTruthy();
+  await page.goto('/practice/?set=01');
+  const card = page.locator('.q-card').nth(questions.filter((x: { set: string }) => x.set === '01').indexOf(q));
+  await expect(card.locator('.q-explanation__refs')).toHaveCount(0);
+  await card.getByRole('button', { name: 'Reveal answer' }).click();
+
+  const slide = card.locator('.q-explanation__refs a').first();
+  await expect(slide).toContainText(/^Lecture 1 slides, pp?\.\s\d+/);
+  const pageNumber = /pp?\.\s(\d+)/.exec((await slide.textContent())!)![1];
+  await expect(slide).toHaveAttribute('href', `https://nathanael-fijalkow.github.io/LLM-Course/david/lecture01.pdf#page=${pageNumber}`);
+  await expect(slide).toHaveAttribute('target', '_blank');
+
+  const source = card.locator('.q-explanation__source a').first();
+  await expect(source).toContainText(/^Summary 0\d/);
+  const target = await page.request.get((await source.getAttribute('href'))!);
+  expect(target.ok()).toBe(true);
+});

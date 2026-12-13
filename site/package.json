@@ -17,6 +17,7 @@
     "check": "astro check",
     "validate": "tsx scripts/validate-questions.ts",
     "check-ids": "tsx scripts/check-id-stability.ts",
+    "check-refs": "tsx scripts/check-refs.ts",
     "migrate-quiz": "tsx scripts/migrate-quiz-md.ts",
     "schema": "tsx scripts/validate-questions.ts --write-schema",
     "test": "vitest run",

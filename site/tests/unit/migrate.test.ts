@@ -2,9 +2,8 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { parse as parseYaml } from 'yaml';
 import { describe, expect, it } from 'vitest';
-import { parseQuizMarkdown, renderQuizMarkdownBody, roundTripBody, toQuizYaml } from '../../scripts/migrate-quiz-md';
+import { parseQuizMarkdown, renderQuizMarkdownBody, roundTripBody, toQuizYaml, type QuizFile } from '../../scripts/migrate-quiz-md';
 import { questionId } from '../../src/lib/content/slugify';
-import type { QuizFile } from '../../src/lib/content/schema';
 
 const MD_DIR = path.join(__dirname, '../fixtures/quiz-md');
 const mdFiles = fs.readdirSync(MD_DIR).filter((f) => f.endsWith('.md')).sort();

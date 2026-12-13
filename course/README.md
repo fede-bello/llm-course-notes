@@ -7,6 +7,7 @@ David's lectures come as PDF slides. Nathanaël's come as HTML slides, longer le
 ## Layout
 
 - `sessions.yaml`: the session list (date, lecturer, status) with links to the official materials on the course site. The website reads it.
+- `homework.yaml`: homework documents that practice questions can cite.
 - `fetch_materials.sh`: downloads the official files from the course site into a local, gitignored folder, for reading offline. Nothing from it is committed or published.
 - `summaries/`: one complete summary per session, written from the materials. Anything that did not come from the course is marked with a "Beyond the course" block and a source.
 - `cheatsheets/`: one dense revision sheet per session, for the night before the exam.

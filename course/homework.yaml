@@ -1,0 +1,2 @@
+# Homework documents that quiz questions can cite in `refs`. Same fields as the materials in sessions.yaml.
+- { id: 08-statement, kind: statement, label: HW2 statement, url: null, cite: label, name: "HW2 statement" }

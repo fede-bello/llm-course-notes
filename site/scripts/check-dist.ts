@@ -133,6 +133,20 @@ for (const [page, html] of pageText) {
   }
 }
 
+// Links in the question payload: our own pages and anchors exist, official materials are absolute URLs.
+if (existsSync(payloadFile)) {
+  const payload = JSON.parse(readFileSync(payloadFile, 'utf8')) as QuestionsPayload;
+  for (const q of payload.questions) {
+    for (const r of q.refs ?? []) if (r.href && !/^https?:\/\//.test(r.href)) fail(`question ${q.id}: ref link ${r.href} is not absolute`);
+    for (const [, href] of (q.sourceHtml ?? '').matchAll(/href="(\/[^"]*)"/g)) {
+      const url = new URL(href, 'https://x');
+      const target = resolveInternal(url.pathname);
+      if (!target) fail(`question ${q.id}: broken source link ${href}`);
+      else if (url.hash && !idsByPage.get(target)?.has(decodeURIComponent(url.hash.slice(1)))) fail(`question ${q.id}: broken source anchor ${href}`);
+    }
+  }
+}
+
 // One KaTeX version, so the CSS and the server-rendered markup match.
 try {
   const out = execFileSync('npm', ['ls', 'katex', '--all', '--parseable', '--long'], { cwd: SITE, encoding: 'utf8' });

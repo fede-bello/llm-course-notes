@@ -38,7 +38,7 @@ The one idea behind everything: **decode is memory bound**. Producing one token 
 
 ## FlashAttention (appetizer)
 
-- Naive attention materializes $Z=QK^\top$ and $P=\mathrm{softmax}(Z)$, $T\times T$, in HBM: about $4T^2d$ FLOPs for $8T^2$ entries moved, $A_i\approx d/2$ (64 for $d=128$), memory bound. FlashAttention tiles $K,V$ and $Q$ into SRAM (about 10× faster, thousands of times smaller than HBM), fuses everything, and never writes a $T\times T$ matrix. It is **exact**, not an approximation. GPT-2 attention: about 17 ms (PyTorch) vs 2 ms.
+- Naive attention materializes $Z=QK^\top$ and $P=\mathrm{softmax}(Z)$, $T\times T$, in HBM: about $4T^2d$ FLOPs for $8T^2$ bytes moved in bf16 (4 passes over $T^2$ numbers of 2 bytes), $A_i\approx d/2$ FLOP/byte (64 for $d=128$), memory bound. FlashAttention tiles $K,V$ and $Q$ into SRAM (about 10× faster, thousands of times smaller than HBM), fuses everything, and never writes a $T\times T$ matrix. It is **exact**, not an approximation. GPT-2 attention: about 17 ms (PyTorch) vs 2 ms.
 - **Online softmax**: $o = \sum_s e^{z_s}v_s / \sum_s e^{z_s}$ is a ratio of two sums, so accumulate $\ell \mathrel{+}= e^{z_s}$, $\omega \mathrel{+}= e^{z_s}v_s$, output $\omega/\ell$.
 - **Robust softmax** subtracts $M=\max_s z_s$ to avoid overflow; $e^{-M}$ cancels.
 - **Robust online softmax**, block $B_j$: $m_j=\max(m_{j-1},\max_{B_j}z_s)$, $\ell_j = e^{m_{j-1}-m_j}\ell_{j-1}+\sum_{B_j}e^{z_s-m_j}$, $o_j = e^{m_{j-1}-m_j}o_{j-1}+\sum_{B_j}e^{z_s-m_j}v_s$, result $o_J/\ell_J$. The factor $e^{m_{j-1}-m_j}\le 1$ rescales old sums to the new max.

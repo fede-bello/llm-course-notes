@@ -8,16 +8,17 @@ interface Props {
 }
 
 const { session } = Astro.props;
+const published = session.materials.filter((m) => m.url !== null);
 const label = (s: string) => s.replace(/\s*\(linked from the course site\)/, ', on the course site');
 ---
-{session.materials.length > 0 ? (
+{published.length > 0 ? (
   <section class="materials" aria-labelledby="materials-title">
     <div class="materials__head">
       <h2 class="materials__title" id="materials-title">Official materials</h2>
       <span class="materials__note">On the course site, opens in a new tab</span>
     </div>
     <ul class="materials__list">
-      {session.materials.map((m) => (
+      {published.map((m) => (
         <li class="materials__item">
           <a href={m.url} target="_blank" rel="noopener"><Icon name={m.kind} />{label(m.label)}<Icon name="external" class="ext" /></a>
         </li>

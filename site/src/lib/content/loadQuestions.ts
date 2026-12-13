@@ -6,6 +6,8 @@ import { visit } from 'unist-util-visit';
 import { isScalar, LineCounter, parseDocument, Scalar, type Document } from 'yaml';
 import { COURSE_DIR, QUIZ_DIR } from './paths';
 import { renderMarkdown, parseMarkdown } from './renderMarkdown';
+import { checkRef, checkStandalone, loadMaterials, refLink, type Materials } from './refs';
+import { renderSource } from './sourceLinks';
 import type { z } from 'zod';
 import { ID_MAX_LENGTH, ID_PATTERN, questionSchema, quizHeaderSchema, type QuestionSource, type QuizFile } from './schema';
 import { LETTERS, type Letter, type QuestionData, type QuestionsPayload, type QuizSet, type SetId } from './types';
@@ -151,7 +153,7 @@ function setKind(set: SetId): Pick<QuizSet, 'kind' | 'session'> {
   return { kind: 'session', session: set === '10' ? 8 : Number(set) };
 }
 
-function checkQuestion(q: QuestionSource, i: number, set: SetId, rep: FileReporter, warnings: { longCorrect: boolean }): QuestionData {
+function checkQuestion(q: QuestionSource, i: number, set: SetId, rep: FileReporter, warnings: { longCorrect: boolean }, materials: Materials): QuestionData {
   const p: YamlPath = ['questions', i];
   const id = q.id;
   if (!id.startsWith(`${set}-`)) rep.error(rep.lineOf([...p, 'id']), id, `id must start with "${set}-"`);
@@ -169,15 +171,24 @@ function checkQuestion(q: QuestionSource, i: number, set: SetId, rep: FileReport
     if (prev) rep.error(rep.lineOf([...p, 'options', k]), id, `option ${k} has the same text as option ${prev}`);
     seen.set(t, k);
   }
-  if (q.status === 'proposed' && (q.source === undefined || q.source.trim() === '')) {
-    rep.error(rep.lineOf([...p, 'status']), id, 'a proposed question needs a source (the summary section it comes from)');
+  for (const { message, index } of checkStandalone(q.explanation)) {
+    rep.error(rep.lineInField([...p, 'explanation'], q.explanation.slice(0, index).split('\n').length), id, message);
   }
+  q.refs.forEach((ref, n) => {
+    for (const { field, message } of checkRef(ref, materials)) rep.error(rep.lineOf([...p, 'refs', n, field]), id, message);
+    for (const field of ['anchor', 'label'] as const) {
+      if (ref[field] !== undefined) checkText(ref[field], [...p, 'refs', n, field], `refs ${field}`, id, rep, false);
+    }
+  });
 
   const topicHtml = checkAndRender(q.topic, [...p, 'topic'], 'topic', id, rep, true);
   const stemHtml = checkAndRender(q.stem, [...p, 'stem'], 'stem', id, rep, false);
   const options = LETTERS.map((k) => ({ key: k, html: checkAndRender(q.options[k], [...p, 'options', k], `option ${k}`, id, rep, true) }));
   const explanationHtml = checkAndRender(q.explanation, [...p, 'explanation'], 'explanation', id, rep, false);
-  const sourceHtml = q.source !== undefined ? checkAndRender(q.source, [...p, 'source'], 'source', id, rep, true) : undefined;
+  checkAndRender(q.source, [...p, 'source'], 'source', id, rep, true);
+  const source = renderSource(q.source);
+  for (const e of source.errors) rep.error(rep.lineOf([...p, 'source']), id, `source: ${e}`);
+  const refs = q.refs.filter((r) => checkRef(r, materials).length === 0).map((r) => refLink(r, materials.get(r.material)!));
 
   const correctLen = q.options[q.answer].length;
   const longestOther = Math.max(...LETTERS.filter((k) => k !== q.answer).map((k) => q.options[k].length));
@@ -197,7 +208,8 @@ function checkQuestion(q: QuestionSource, i: number, set: SetId, rep: FileReport
     options,
     answer: q.answer,
     explanationHtml,
-    ...(sourceHtml !== undefined ? { sourceHtml } : {}),
+    refs,
+    sourceHtml: source.html,
     ...(q.author !== undefined ? { author: q.author } : {}),
     status: q.status,
     hash: questionHash(q),
@@ -220,11 +232,14 @@ export function relToRepo(file: string): string {
   return path.relative(path.dirname(COURSE_DIR), file).split(path.sep).join('/');
 }
 
+const valueAt = (root: unknown, p: YamlPath): unknown => p.reduce<unknown>((v, k) => (v as Record<string | number, unknown> | null | undefined)?.[k], root);
+
 export function loadQuizFile(
   file: string,
   text: string,
   errors: string[],
   warnings: string[],
+  materials: Materials = loadMaterials(),
 ): { quiz: QuizFile; set: QuizSet; questions: QuestionData[]; lines: Map<string, number> } | undefined {
   const lines = new LineCounter();
   const doc = parseDocument(text, { lineCounter: lines, prettyErrors: false });
@@ -243,7 +258,7 @@ export function loadQuizFile(
       const where = ip.length > 0 ? ` (at ${ip.join('.')})` : '';
       let msg = issue.message;
       if (issue.code === 'unrecognized_keys' && !msg.startsWith('options')) msg = `unknown field ${issue.keys.map((k) => `"${k}"`).join(', ')}`;
-      if (issue.code === 'invalid_type' && issue.input === undefined) msg = `missing field "${String(ip[ip.length - 1])}"`;
+      if (issue.code === 'invalid_type' && valueAt(raw, ip) === undefined) msg = `missing field "${String(ip[ip.length - 1])}"`;
       rep.error(rep.lineOf(ip), qid, `${msg}${where}`);
     }
   };
@@ -267,7 +282,7 @@ export function loadQuizFile(
   if (prefix !== set) rep.error(rep.lineOf(['set']), undefined, `set "${set}" does not match the file name prefix "${prefix}"`);
 
   const flags = { longCorrect: false };
-  const questions = valid.map(({ q, i }) => checkQuestion(q, i, set, rep, flags));
+  const questions = valid.map(({ q, i }) => checkQuestion(q, i, set, rep, flags, materials));
   const idLines = new Map(valid.map(({ q, i }) => [q.id, rep.lineOf(['questions', i, 'id'])]));
 
   const published = quiz.questions.filter((q) => q.status === 'published');
@@ -303,8 +318,9 @@ export function loadQuiz(dir = QUIZ_DIR): QuizLoadResult {
   const sets: QuizSet[] = [];
   const questions: QuestionData[] = [];
   const firstSeen = new Map<string, string>();
+  const materials = loadMaterials();
   for (const file of quizFiles(dir)) {
-    const res = loadQuizFile(file, fs.readFileSync(file, 'utf8'), errors, warnings);
+    const res = loadQuizFile(file, fs.readFileSync(file, 'utf8'), errors, warnings, materials);
     if (!res) continue;
     for (const q of res.questions) {
       const here = `${relToRepo(file)}:${res.lines.get(q.id)}`;
