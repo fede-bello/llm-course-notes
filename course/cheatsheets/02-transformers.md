@@ -57,19 +57,15 @@ so the optimum is $p = \hat q$: the model learns the distribution (calibrated), 
 
 Gradient w.r.t. logits: $\nabla_z\mathcal{L} = p - e_y$ ("prediction minus target"), entries in $[-1,1]$, sum to 0, largest when confidently wrong. Squared error goes through the softmax Jacobian $\mathrm{diag}(p) - pp^\top$, which is near 0 when saturated on a wrong token: no gradient. Log-sum-exp trick: $\log\sum e^{z_j} = m + \log\sum e^{z_j-m}$. `F.cross_entropy` takes raw logits: a softmax before it trains on the wrong loss. The CE gradient is dense, so every output row is updated, unlike the input embedding.
 
-MLP LM (Bengio style) with $k=3$, emb 64, hidden 512, $V=50{,}257$: ~29M params, ~90% in the output layer. Limits of window MLPs: fixed short context, per-slot weights, first layer grows with $k$.
+MLP LM (Bengio style) with $k=3$, emb 64, hidden 512, $V=50{,}257$: embeddings 3.2M + hidden 0.1M + output 25.7M, ~29M params, ~90% in the output layer. The vocabulary drives the size: doubling $V$ nearly doubles it, doubling $k$ only adds 0.1M. Limits of window MLPs: fixed short context, per-slot weights, first layer grows with $k$.
 
 ## FLOPs and the $6ND$ rule
 
-FLOPs = count, FLOP/s = rate (H100 ~$10^{15}$ bf16). MFU typically 35 to 50%.
+In the first version of the slides, removed from the current ones. Session 3 covers it.
 
-- Matrix product $(m\times n)(n\times p)$: $2mnp$ FLOPs.
-- Forward: 2 FLOPs per weight per token, $2N$. Embedding lookup: 0.
-- Backward: $\nabla_X = \nabla_Y W^\top$ and $\nabla_W = X^\top\nabla_Y$, two products of the same size, so $4N$.
-- Training: $C \approx 6ND$ ($D$ = tokens). Ignores attention products. Activation checkpointing adds up to one more forward.
-- GPT-2 small, 10B tokens: $7.4\times10^{18}$ FLOPs, ~5 h on one H100 at 40%. 7B on 2T tokens: $8.4\times10^{22}$, ~2 days on 1,024 H100s.
-
-Per token forward of a Transformer: blocks $24Ld^2$, head $2dV$, attention $4Lnd$. GPT-2 small: $170+77+38 \approx 285$ MFLOPs.
+- Matrix product $(m\times n)(n\times p)$: $2mnp$ FLOPs. FLOPs = count, FLOP/s = rate.
+- Per token: forward $2N$, backward $4N$ (two products of the same size: $\nabla_X = \nabla_Y W^\top$, $\nabla_W = X^\top\nabla_Y$), so training costs $C \approx 6ND$ ($D$ = tokens). 7B on 2T tokens: $8.4\times10^{22}$.
+- Transformer forward, per token: blocks $24Ld^2$, head $2dV$, attention $4Lnd$, embedding lookup 0.
 
 ## Self-attention
 
@@ -98,15 +94,19 @@ x = x + attn(ln1(x))
 x = x + mlp(ln2(x))
 ```
 
-LayerNorm per token: $\gamma\odot\frac{x-\mu}{\sqrt{\sigma^2+\epsilon}}+\beta$, no mixing across positions or batch (BatchNorm couples examples, breaks with variable lengths). **Pre-norm** (modern, GPT-2) leaves the residual path clean; original Transformer was post-norm. **RMSNorm**: $\gamma\odot x/\sqrt{\frac1d\sum x_i^2+\epsilon}$, no mean, no $\beta$, same quality, faster because normalization is memory-bandwidth bound (default since Llama). Residuals: blocks start near identity, gradient flows through additions; the **residual stream** is the sum of all contributions.
+**Why normalize**: each block adds to the token vectors, so their scale drifts with depth, the attention softmax saturates, gradients vanish or explode. Fix: a standard scale before each sub-layer.
+
+LayerNorm per token: $\gamma\odot\frac{x-\mu}{\sqrt{\sigma^2+\epsilon}}+\beta$, no mixing across positions or batch (BatchNorm couples examples, breaks with variable lengths). $\gamma,\beta$ are learned, one value per feature, shared by all tokens: they set a scale per feature but cannot undo the normalization. **Pre-norm** (modern, GPT-2) leaves the residual path clean; original Transformer was post-norm. **RMSNorm** (removed from the current slides, see session 6): no mean, no $\beta$, same quality. Residuals: blocks start near identity, gradient flows through additions; the **residual stream** is the sum of all contributions.
 
 ## Decoder, parameters, generation
 
-One pass over $T$ tokens gives $T$ predictions. **Causal mask** (`tril`, $-\infty$ above diagonal) makes this equal to next-token prediction. Weight tying: output matrix = embedding matrix (GPT-2, MiniGPT).
+A decoder-only Transformer = token + positional embeddings, repeated blocks, a causal mask, an output head.
+
+One pass over $T$ tokens gives $T$ predictions, each with its own loss (a sliding window: "The" → "cat", "The cat" → "sat", ...). Without a mask, position $t$ could copy token $t+1$: trivial training, useless for generation. **Causal mask** (`tril`, scores above the diagonal set to $-\infty$ before the softmax): each position sees itself and the past, so parallel training equals next-token prediction. Weight tying: output matrix = embedding matrix (GPT-2, MiniGPT).
 
 Block params $\approx 12Ld^2$. GPT-2 small: 124.4M = 39.4M embeddings + 85.1M blocks (formula 84.9M). Large models: blocks dominate (quadratic in $d$).
 
-Generation: $n$ tokens need $n$ forward passes; the KV cache works because the mask keeps old keys and values fixed. Batch-one decoding is memory-bandwidth bound. Knobs: temperature $T$ (divide logits; $T\to0$ greedy, $T>1$ flatter), top-$k$, top-$p$ (smallest set with cumulative mass $>p$, adapts to shape; Holtzman et al.), min-$p$. Greedy loops; full sampling derails on the tail. Temperature changes how we sample, not what the model knows.
+Generation: $n$ tokens need $n$ forward passes; the KV cache works because the mask keeps old keys and values fixed. Knobs: temperature $T$ (divide logits; $T\to0$ greedy, $T>1$ flatter), top-$k$, top-$p$ (smallest set with cumulative mass $>p$, adapts to shape; Holtzman et al.), min-$p$. Greedy loops; full sampling derails on the tail. Temperature changes how we sample, not what the model knows.
 
 ## Hugging Face
 
@@ -135,7 +135,6 @@ Generation: $n$ tokens need $n$ forward passes; the KV cache works because the m
 ## Common confusions
 
 - Perplexity 12 vs 20 is not comparable across tokenizers; BPB is.
-- FLOPs (count) is not FLOP/s (rate).
 - Multi-head does not add parameters, and does not shrink the KV cache (GQA does).
 - FlashAttention saves memory, not asymptotic compute, and is exact.
 - Scaling divides by $\sqrt{d_k}$ (std), not $d_k$ (variance).
@@ -148,5 +147,5 @@ Generation: $n$ tokens need $n$ forward passes; the KV cache works because the m
 1. PPL $= e^{\text{loss}}$, uniform baseline $\log V$, compare across tokenizers with bits per byte.
 2. CE $= H(\hat q) + \mathrm{KL}$, gradient $p - e_y$.
 3. $\mathrm{softmax}(QK^\top/\sqrt{d_k})V$; the $\sqrt{d_k}$ prevents saturation; cost $O(n^2)$.
-4. $12Ld^2$ block parameters, $2mnp$ per matmul, $C\approx 6ND$.
+4. $12Ld^2$ block parameters, plus $Vd$ for the embeddings (small models: the vocabulary dominates).
 5. Causal mask makes parallel training valid; residuals and pre-norm make depth trainable; KV cache is $2Ld$ numbers per token.

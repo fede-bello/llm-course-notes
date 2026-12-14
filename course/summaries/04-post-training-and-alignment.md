@@ -187,7 +187,7 @@ SFT cannot do better than its labels, it has no negative signal, and it trains o
 
 The lab prints the masking table for "What is the capital of France?" (prompt tokens masked, answer tokens trained). It then builds 44 hand-written Q&A pairs covering geography, maths, science, history, programming, ML and general topics, formats them with the ChatML template, and fine-tunes the **base** `SmolLM2-135M` (using the instruct tokenizer for its template). The settings are 10 epochs, batch 4, gradient accumulation 2, learning rate 2e-4 and `max_length` 256. The dataset is given as plain text, so the loss here covers prompt tokens too. With such short prompts that makes little difference, and the notes explain how to mask properly (prompt-completion pairs, or `assistant_only_loss=True`).
 
-Training takes 42 seconds on an Apple Silicon GPU. The logged loss goes from 4.63 to 0.30 and mean token accuracy from 0.45 to 0.93, with a reported average training loss of 1.30. The loss curve drops steeply over the first 20 steps and then flattens. The fine-tuned base model then answers "The capital of France is Paris.", "7 × 8 = 56." and the neural network definition exactly as in its training data. A base model learns the chat format and the answers from 44 examples. (These are training questions, so this shows memorisation of format and content, not generalisation.)
+Training takes 38 seconds on an Apple Silicon GPU. The logged loss goes from 4.63 to 0.30 and mean token accuracy from 0.45 to 0.93, with a reported average training loss of 1.30. The loss curve drops steeply over the first 20 steps and then flattens. The fine-tuned base model then answers "The capital of France is Paris.", "7 × 8 = 56." and the neural network definition exactly as in its training data. A base model learns the chat format and the answers from 44 examples. (These are training questions, so this shows memorisation of format and content, not generalisation.)
 
 ## 3. Reinforcement learning for LLMs
 
@@ -583,7 +583,7 @@ The quiz asks what a GRPO prompt with all 8 answers correct contributes. The ans
 
 **Toy GRPO.** A single parameter with $P(\text{correct}) = \sigma(\theta)$ starts at 0.5. After 30 epochs of 60 prompts with groups of 8 and SGD at lr 0.3, it reaches $P(\text{correct}) = 99.91\%$, with the accuracy curve rising above the 50% chance line.
 
-**GRPO from scratch on SmolLM2-135M-Instruct.** The task is two-digit addition, "What is 47 + 38? Answer with only the number." The reward is 1 if the last number in the output is correct, plus 0.2 if the output is a bare number. Each step samples 4 problems × 8 answers at temperature 1 (max 16 new tokens). It computes group-normalised advantages and minimises $-A_i\log\pi_\theta + \beta\,\text{KL}_{k3}$ per token, averaged over each answer's tokens up to the first end token, then averaged over answers. The settings are $\beta = 0.02$, AdamW lr 2e-6, gradient clipping 1.0 and 40 steps. One gradient step per batch means the ratio is 1 and no clipping is needed. The run takes 127 seconds.
+**GRPO from scratch on SmolLM2-135M-Instruct.** The task is two-digit addition, "What is 47 + 38? Answer with only the number." The reward is 1 if the last number in the output is correct, plus 0.2 if the output is a bare number. Each step samples 4 problems × 8 answers at temperature 1 (max 16 new tokens). It computes group-normalised advantages and minimises $-A_i\log\pi_\theta + \beta\,\text{KL}_{k3}$ per token, averaged over each answer's tokens up to the first end token, then averaged over answers. The settings are $\beta = 0.02$, AdamW lr 2e-6, gradient clipping 1.0 and 40 steps. One gradient step per batch means the ratio is 1 and no clipping is needed. The run takes 101 seconds.
 
 The results are as follows:
 
@@ -707,7 +707,7 @@ The lab uses the same task and the same initial model as GRPO. The teacher is th
 - **The OPSD paper's template** ("Here is a reference solution: ... After understanding the reference solution, answer the question."). The teacher's greedy accuracy is only **48%**, and it starts writing long explanations ('To find the answer to the question, "What is 21 + ...'). Distilling from it would teach a new style, not addition, and in the authors' trials it lowered student accuracy.
 - **An earlier turn.** The same question already answered correctly in a previous turn of the conversation, "a + b = answer", in the model's own words, as in SDFT. The teacher reaches **98%** while writing like the student.
 
-The training uses the earlier-turn teacher. Each step samples 32 problems with one answer each (the same 32 samples per step as GRPO's 4×8), computes the full-vocabulary $\mathrm{KL}(\text{teacher}\,\|\,\text{student})$ at every answer token, and averages it. The settings are AdamW lr 1e-5 and 40 steps. The run takes 150 seconds and generates 15,376 tokens.
+The training uses the earlier-turn teacher. Each step samples 32 problems with one answer each (the same 32 samples per step as GRPO's 4×8), computes the full-vocabulary $\mathrm{KL}(\text{teacher}\,\|\,\text{student})$ at every answer token, and averages it. The settings are AdamW lr 1e-5 and 40 steps. The run takes 109 seconds and generates 15,376 tokens.
 
 The results:
 

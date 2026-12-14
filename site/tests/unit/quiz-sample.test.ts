@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { mulberry32, shuffle } from '../../src/lib/quiz/prng';
-import { planSplit, sampleExam, spreadEvenly } from '../../src/lib/quiz/sample';
+import { examPool, planSplit, poolSizes, sampleExam, spreadEvenly } from '../../src/lib/quiz/sample';
 import { makeBank, makeQuestion } from './quizHelpers';
 
 const countBySet = (ids: string[]) =>
@@ -57,16 +57,29 @@ describe('spreadEvenly', () => {
 describe('sampleExam', () => {
   const bank = makeBank();
 
-  it('default exam: 30 course over the 8 course sets and 10 HW2', () => {
+  it('default exam: 30 course over the 9 course sets, session 8 included, and 10 HW2', () => {
     const r = sampleExam(bank, { n: 40, seed: 1 });
     expect(r.ids).toHaveLength(40);
     expect(new Set(r.ids).size).toBe(40);
     expect(r.split).toEqual({ course: 30, hw2: 10 });
     const c = countBySet(r.ids);
     expect(c['08']).toBe(10);
-    const course = ['01', '02', '03', '04', '05', '06', '07', '09'].map((s) => c[s]);
+    const course = ['01', '02', '03', '04', '05', '06', '07', '10', '09'].map((s) => c[s]);
     expect(course.every((x) => x === 3 || x === 4)).toBe(true);
     expect(r.perSet).toEqual(c);
+  });
+
+  it('leaves the official questions out on request', () => {
+    const extra = (['02', '04', '06', '10'] as const).flatMap((set) => Array.from({ length: 60 }, (_, i) => makeQuestion(set, 200 + i, { official: true })));
+    const withOfficial = [...extra, ...bank];
+    const byId = new Map(withOfficial.map((q) => [q.id, q]));
+    const officialIn = (opts: Parameters<typeof sampleExam>[1]) => sampleExam(withOfficial, opts).ids.filter((id) => byId.get(id)!.official).length;
+    for (let seed = 1; seed < 20; seed++) {
+      expect(officialIn({ n: 80, seed })).toBeGreaterThan(0);
+      expect(officialIn({ n: 80, seed, includeOfficial: false })).toBe(0);
+    }
+    expect(sampleExam(withOfficial, { n: 40, seed: 3, includeOfficial: false }).ids).toEqual(sampleExam(bank, { n: 40, seed: 3 }).ids);
+    expect(poolSizes(examPool(withOfficial, false))).toEqual(poolSizes(bank));
   });
 
   it('is deterministic per seed and differs across seeds', () => {

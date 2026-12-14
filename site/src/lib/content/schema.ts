@@ -66,8 +66,31 @@ export const quizFileSchema = z
   })
   .strict();
 
-/** The file without per-question checks, so each question can be validated on its own. */
+/** Sets the official practice questions belong to: sessions 2, 4, 6 and 8. */
+export const OFFICIAL_SETS = ['02', '04', '06', '10'] as const;
+
+/** Questions in the teachers' document; their ids go from official-01 to this number. */
+export const OFFICIAL_COUNT = 36;
+
+/** A question of official.yaml names its own set. No proposals and no contributors: new questions go in the other files. */
+export const officialQuestionSchema = questionSchema.omit({ author: true }).extend({
+  status: z.literal('published', { error: 'status must be "published": official.yaml only holds the teachers\' questions, propose yours in the file of its session' }),
+  set: z.enum(OFFICIAL_SETS, {
+    error: (issue) => (issue.input === undefined ? undefined : `set must be one of ${OFFICIAL_SETS.join(', ')} (quoted), not ${JSON.stringify(issue.input)}`),
+  }),
+});
+
+export const officialFileSchema = z
+  .object({
+    title: z.string().min(1),
+    official: z.literal(true),
+    questions: z.array(officialQuestionSchema),
+  })
+  .strict();
+
+/** The files without per-question checks, so each question can be validated on its own. */
 export const quizHeaderSchema = quizFileSchema.extend({ questions: z.array(z.unknown()) });
+export const officialHeaderSchema = officialFileSchema.extend({ questions: z.array(z.unknown()) });
 
 export type QuestionSource = z.infer<typeof questionSchema>;
 export type QuizFile = z.infer<typeof quizFileSchema>;
@@ -101,7 +124,6 @@ export const sessionSchema = z
     cheatsheet: z.string().nullable(),
     quizSet: setIdSchema.nullable(),
     materials: z.array(materialSchema),
-    materialsNote: z.string().nullable(),
   })
   .strict();
 
@@ -110,7 +132,15 @@ export type SessionSource = z.infer<typeof sessionSchema>;
 
 /** JSON Schema written to course/quiz/schema.json for editor completion, with the ids a ref may use. */
 export function quizJsonSchema(citableIds: string[]): object {
-  const ref = refSchema.extend({ material: z.enum(citableIds) });
-  const question = questionSchema.extend({ refs: z.array(ref).min(1).max(REFS_MAX) });
-  return z.toJSONSchema(quizFileSchema.extend({ questions: z.array(question) }), { target: 'draft-2020-12', io: 'input' });
+  const refs = z.array(refSchema.extend({ material: z.enum(citableIds) })).min(1).max(REFS_MAX);
+  const json = (schema: z.ZodType) => {
+    const { $schema: _dialect, ...rest } = z.toJSONSchema(schema, { target: 'draft-2020-12', io: 'input' });
+    return rest;
+  };
+  return {
+    $schema: 'https://json-schema.org/draft/2020-12/schema',
+    if: { required: ['official'] },
+    then: json(officialFileSchema.extend({ questions: z.array(officialQuestionSchema.extend({ refs })) })),
+    else: json(quizFileSchema.extend({ questions: z.array(questionSchema.extend({ refs })) })),
+  };
 }

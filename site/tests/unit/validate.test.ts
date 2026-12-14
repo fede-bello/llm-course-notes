@@ -3,7 +3,8 @@ import os from 'node:os';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { checkMaterials, checkSchemaFile, checkSessions, quizFileSets, schemaText } from '../../scripts/validate-questions';
-import { buildPayload, loadQuiz, loadQuizFile, questionHash } from '../../src/lib/content/loadQuestions';
+import { buildPayload, loadQuiz, loadQuizFile, OFFICIAL_FILE, questionHash } from '../../src/lib/content/loadQuestions';
+import { compareSets, type SetId } from '../../src/lib/content/types';
 import { QUIZ_DIR, QUIZ_SCHEMA_FILE, SESSIONS_FILE } from '../../src/lib/content/paths';
 
 const FILE = '04-post-training-and-alignment.yaml';
@@ -178,6 +179,13 @@ describe('question validator', () => {
     expect(check(quizYaml({ A: 'Run `pip install --upgrade` and $x--y$' })).errors).toEqual([]);
   });
 
+  it('renders a code block that keeps its spaces and takes keyboard focus', () => {
+    const { errors, res } = check(quizYaml({ stem: 'Look:\n\n      ```python\n      x = f(a)      # (B, T)\n          y = "--"\n      ```' }));
+    expect(errors).toEqual([]);
+    const html = res!.questions[0].stemHtml;
+    expect(html).toContain('<pre tabindex="0" role="group" aria-label="Code"><code class="language-python">x = f(a)      # (B, T)\n    y = "--"\n</code></pre>');
+  });
+
   it('rejects math that KaTeX cannot parse', () => {
     const { errors } = check(quizYaml({ stem: 'What is $\\frac{a}{b$?' }));
     expect(errors).toHaveLength(1);
@@ -190,7 +198,7 @@ describe('question validator', () => {
     for (const latex of ['$\\theta$', '$\\nabla$', '$\\tau$']) {
       const { errors, res } = check(optionA(`"${latex}"`));
       expect(errors, latex).toEqual([at(11, msg)]);
-      expect(res?.quiz.questions[0].options.A).not.toContain('\\');
+      expect(res?.sources[0].options.A).not.toContain('\\');
     }
     expect(check(optionA("'$\\theta$'")).errors).toEqual([]);
   });
@@ -235,7 +243,7 @@ describe('question validator', () => {
     it.each([
       ['a page', '- { material: 01-slides, pages: "22" }'],
       ['a range', '- { material: 03-slides-1, pages: "40-42" }'],
-      ['a PDF without a public URL', '- { material: 07-slides, pages: "3" }'],
+      ['the slides of session 8', '- { material: 08-slides, anchor: "the-logit-lens", label: "The logit lens" }'],
       ['notes', '- { material: 04-notes, anchor: "kto", label: "KTO" }'],
       ['a notebook', '- { material: 02-notebook, label: "A single attention head" }'],
       ['the statement', '- { material: 08-statement, label: "Part 2, The model" }'],
@@ -335,9 +343,84 @@ describe('question validator', () => {
   });
 });
 
+/** official.yaml with one question per entry of `qs`; the question in quizYaml() plus its own set. */
+function officialYaml(qs: Partial<Record<string, string>>[], head = 'title: Official practice questions\nofficial: true'): string {
+  return [head, 'questions:', ...qs.map(({ set = '"04"', ...q }) => quizYaml({ ...q, extra: `    set: ${set}` }, '').split('\n').slice(3).join('\n').trimEnd())].join('\n');
+}
+
+describe('official questions', () => {
+  const official = (...args: Parameters<typeof officialYaml>) => check(officialYaml(...args), OFFICIAL_FILE);
+  const messages = (errors: string[]) => errors.map((e) => e.replace(/^course\/quiz\/official\.yaml:\d+ /, ''));
+
+  it('loads a file whose questions name their own set', () => {
+    const { errors, warnings, res } = official([{ id: 'official-01' }, { id: 'official-21', set: '"10"' }]);
+    expect(errors).toEqual([]);
+    expect(warnings).toEqual([]);
+    expect(res?.set).toBeUndefined();
+    expect(res?.questions.map((q) => [q.id, q.set, q.official])).toEqual([
+      ['official-01', '04', true],
+      ['official-21', '10', true],
+    ]);
+  });
+
+  it.each([
+    ['another id', { id: '04-dpo' }, '[04-dpo] id must be "official-" and a number from 01 to 36, as in the teachers\' document; new questions go in the other files'],
+    ['a number the document does not have', { id: 'official-37' }, '[official-37] id must be "official-" and a number from 01 to 36, as in the teachers\' document; new questions go in the other files'],
+    ['a proposal', { id: 'official-01', status: 'proposed' }, '[official-01] status must be "published": official.yaml only holds the teachers\' questions, propose yours in the file of its session (at questions.0.status)'],
+    ['another set', { id: 'official-01', set: '"03"' }, '[official-01] set must be one of 02, 04, 06, 10 (quoted), not "03" (at questions.0.set)'],
+    ['an unquoted set', { id: 'official-01', set: '10' }, '[official-01] set must be one of 02, 04, 06, 10 (quoted), not 10 (at questions.0.set)'],
+    ['a wrong letter', { id: 'official-01', answer: 'B' }, '[official-01] explanation must start with "**B.**" (the answer)'],
+    ['two equal options', { id: 'official-01', B: 'It anchors the policy' }, '[official-01] option B has the same text as option A'],
+    ['an unknown ref', { id: 'official-01', refs: '- { material: 04-slides }' }, '[official-01] a ref to 04-slides needs anchor and label; "anchor" is missing'],
+  ])('rejects %s', (_name, q, message) => {
+    expect(messages(official([q]).errors)).toContain(message);
+  });
+
+  it('rejects a contributor in official.yaml', () => {
+    expect(messages(official([{ id: 'official-01', set: '"04"\n    author: someone' }]).errors)).toEqual(['[official-01] unknown field "author" (at questions.0)']);
+  });
+
+  it('keeps the wording of the teachers: no check on style or length', () => {
+    const { errors, warnings } = official([
+      { id: 'official-01', explanation: '**A.** The lecture shows it (section 4).', A: 'It anchors the policy so that the KL penalty has a fixed point', stem: `${'x'.repeat(401)}?` },
+    ]);
+    expect(errors).toEqual([]);
+    expect(warnings).toEqual([]);
+  });
+
+  it('only accepts `official` and per-question sets in official.yaml', () => {
+    expect(check(quizYaml({}, 'set: "04"\nofficial: true')).errors).toEqual([`course/quiz/${FILE}:1 unknown field "official"`]);
+    expect(check(quizYaml({ extra: '    set: "04"' })).errors).toEqual([at(4, 'unknown field "set" (at questions.0)')]);
+    expect(check(quizYaml({ id: 'official-01' })).errors).toEqual([at(4, 'id must start with "04-"', 'official-01')]);
+    expect(official([{ id: 'official-01' }], 'title: T').errors).toHaveLength(1);
+    expect(official([{ id: 'official-01' }], 'title: T\nofficial: false').errors).toHaveLength(1);
+  });
+
+  it('merges them first into their sets, with set 10 between 07 and 08', () => {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'quiz-'));
+    for (const set of ['02', '07', '08', '10']) fs.writeFileSync(path.join(dir, `${set}-x.yaml`), quizYamlMany(set, [{ id: `${set}-a` }, { id: `${set}-b` }]));
+    fs.writeFileSync(path.join(dir, OFFICIAL_FILE), officialYaml([{ id: 'official-01', set: '"02"' }, { id: 'official-02', set: '"02"' }, { id: 'official-33', set: '"10"' }]));
+    const res = loadQuiz(dir);
+    expect(res.errors).toEqual([]);
+    expect(res.questions.map((q) => q.id)).toEqual([
+      'official-01', 'official-02', '02-a', '02-b', '07-a', '07-b', 'official-33', '10-a', '10-b', '08-a', '08-b',
+    ]);
+    expect(res.sets.map((s) => [s.id, s.count])).toEqual([['02', 4], ['07', 2], ['10', 3], ['08', 2]]);
+    expect(res.sets.find((s) => s.id === '10')).toMatchObject({ kind: 'session', session: 8 });
+    expect([...quizFileSets(dir)]).toEqual(['02', '07', '08', '10']);
+    const payload = buildPayload(res, false, 'T');
+    expect(payload.questions.filter((q) => q.official).map((q) => q.id)).toEqual(['official-01', 'official-02', 'official-33']);
+    expect(payload.questions.find((q) => q.id === '02-a')).not.toHaveProperty('official');
+
+    fs.rmSync(path.join(dir, '10-x.yaml'));
+    expect(loadQuiz(dir).errors).toEqual([expect.stringContaining('has questions of set "10", which has no valid file')]);
+    fs.rmSync(dir, { recursive: true });
+  });
+});
+
 describe('real course content', () => {
   const res = loadQuiz();
-  const fileSets = [...quizFileSets()].sort();
+  const fileSets = ([...quizFileSets()] as SetId[]).sort(compareSets);
 
   it('loads every quiz file without errors, with at least one question per set', () => {
     expect(res.errors).toEqual([]);
@@ -349,6 +432,17 @@ describe('real course content', () => {
     expect(res.sets.find((s) => s.id === '08')?.descriptionHtml).toMatch(/^<p>These questions/);
     expect(res.sets.find((s) => s.id === '03')).toMatchObject({ kind: 'session', session: 3 });
     expect(res.sets.find((s) => s.id === '09')?.kind).toBe('cross');
+    expect(res.sets.find((s) => s.id === '10')).toMatchObject({ kind: 'session', session: 8 });
+  });
+
+  it('has official questions, only from official.yaml, first in their sets', () => {
+    const official = res.questions.filter((q) => q.official);
+    expect(official.length).toBeGreaterThan(0);
+    expect(res.questions.filter((q) => q.id.startsWith('official-'))).toEqual(official);
+    for (const s of res.sets) {
+      const flags = res.questions.filter((q) => q.set === s.id).map((q) => Boolean(q.official));
+      expect(flags, s.id).toEqual([...flags].sort((a, b) => Number(b) - Number(a)));
+    }
   });
 
   it('renders no KaTeX error and no script tag', () => {

@@ -6,7 +6,7 @@ import { execFileSync } from 'node:child_process';
 import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
 import path from 'node:path';
 import { parse } from 'yaml';
-import type { QuestionsPayload } from '../src/lib/content/types';
+import { compareSets, type QuestionsPayload } from '../src/lib/content/types';
 
 const SITE = path.resolve(import.meta.dirname, '..');
 const DIST = path.join(SITE, 'dist');
@@ -52,11 +52,13 @@ for (const p of builtPages) if (!expectedPages.has(p)) fail(`unexpected page: ${
 const quizFiles = readdirSync(path.join(COURSE, 'quiz')).filter((f) => f.endsWith('.yaml'));
 let publishedInYaml = 0;
 let proposedInYaml = 0;
+let officialInYaml = 0;
 for (const f of quizFiles) {
   const doc = parse(readFileSync(path.join(COURSE, 'quiz', f), 'utf8')) as { questions: { status: string }[] };
   for (const q of doc.questions) {
     if (q.status === 'published') publishedInYaml++;
     else proposedInYaml++;
+    if (f === 'official.yaml' && q.status === 'published') officialInYaml++;
   }
 }
 const payloadFile = path.join(DIST, 'data', 'questions.json');
@@ -69,6 +71,14 @@ if (!existsSync(payloadFile)) {
   if (published !== publishedInYaml) fail(`data/questions.json has ${published} published questions, course/quiz has ${publishedInYaml}`);
   const expectedProposed = SHOW_PROPOSED ? proposedInYaml : 0;
   if (proposed !== expectedProposed) fail(`data/questions.json has ${proposed} proposed questions, expected ${expectedProposed}`);
+  const official = payload.questions.filter((q) => q.official && q.status === 'published').length;
+  if (official !== officialInYaml) fail(`data/questions.json has ${official} official questions, official.yaml has ${officialInYaml}`);
+  payload.questions.forEach((q, i) => {
+    const prev = payload.questions[i - 1];
+    if (!prev) return;
+    if (compareSets(prev.set, q.set) > 0) fail(`question ${q.id}: set ${q.set} comes after set ${prev.set} in data/questions.json`);
+    if (prev.set === q.set && q.official && !prev.official) fail(`question ${q.id}: official questions must come first in their set`);
+  });
   for (const q of payload.questions) {
     const html = [q.topicHtml, q.stemHtml, q.explanationHtml, q.sourceHtml ?? '', ...q.options.map((o) => o.html)];
     if (html.some((h) => /<script/i.test(h))) fail(`question ${q.id}: <script in rendered HTML`);

@@ -39,6 +39,11 @@ export async function loadSessions(): Promise<SessionInfo[]> {
     });
 }
 
+/** Published questions written by the teachers. */
+export async function countOfficial(): Promise<number> {
+  return (await getCollection('questions')).filter((q) => q.data.official && q.data.status === 'published').length;
+}
+
 export async function totalQuestions(): Promise<number> {
   return (await getCollection('quizSets')).reduce((n, s) => n + s.data.count, 0);
 }

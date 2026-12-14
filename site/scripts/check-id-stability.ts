@@ -11,7 +11,7 @@ import { parse } from 'yaml';
 import { QUIZ_DIR } from '../src/lib/content/paths';
 
 export const RETIRED_FILE = path.join(import.meta.dirname, 'retired-question-ids.txt');
-const QUIZ_FILE = /^\d\d-[a-z0-9-]+\.ya?ml$/;
+export const QUIZ_FILE = /^(?:\d\d-[a-z0-9-]+\.ya?ml|official\.yaml)$/;
 
 type Ids = Map<string, { file: string; status: string }>;
 

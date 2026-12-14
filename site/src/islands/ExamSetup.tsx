@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'preact/hooks';
-import type { QuestionData } from '../lib/content/types';
+import type { QuestionData, QuizSet } from '../lib/content/types';
 import {
   COUNT_STEP,
   DEFAULT_COUNT,
@@ -13,12 +13,12 @@ import {
   snapCount,
 } from '../lib/quiz/exam';
 import { formatScore } from '../lib/quiz/score';
-import { planSplit, poolSizes } from '../lib/quiz/sample';
+import { examPool, planSplit, poolSizes } from '../lib/quiz/sample';
 import type { ActiveExam, HistoryEntry } from '../lib/quiz/storage';
 import { ConfirmDialog } from './ConfirmDialog';
 import { IconArrowRight, IconCheck, IconClock, IconDoc, IconFlag, IconList } from './icons';
 import { EXAM_DATE, longDate } from '../components/site';
-import { plural, shortDay } from './links';
+import { plural, practiceUrl, shortDay } from './links';
 
 const EXAM_DAY_LABEL = longDate(new Date(`${EXAM_DATE}T00:00:00Z`));
 
@@ -26,12 +26,17 @@ export interface StartOptions {
   n: number;
   minutes: number;
   preferUnseen: boolean;
+  includeOfficial: boolean;
 }
 
 interface Props {
   questions: QuestionData[];
+  sets: QuizSet[];
   history: HistoryEntry[];
   active: ActiveExam | null;
+  /** The choice made last time in this browser. */
+  includeOfficial: boolean;
+  onIncludeOfficial: (include: boolean) => void;
   onStart: (opts: StartOptions) => void;
   onResume: () => void;
   onDiscard: () => void;
@@ -39,13 +44,14 @@ interface Props {
 
 const clamp = (x: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, x));
 
-export function ExamSetup({ questions, history, active, onStart, onResume, onDiscard }: Props) {
+export function ExamSetup({ questions, sets, history, active, onStart, onResume, onDiscard, ...props }: Props) {
   const [n, setN] = useState(DEFAULT_COUNT);
   const [nText, setNText] = useState(String(DEFAULT_COUNT));
   const [minutes, setMinutes] = useState(minutesFor(DEFAULT_COUNT));
   const [minutesText, setMinutesText] = useState(String(minutesFor(DEFAULT_COUNT)));
   const [minutesEdited, setMinutesEdited] = useState(false);
   const [preferUnseen, setPreferUnseen] = useState(true);
+  const [includeOfficial, setIncludeOfficial] = useState(props.includeOfficial);
   const [confirm, setConfirm] = useState<'start' | 'discard' | null>(null);
   const [now, setNow] = useState(() => Date.now());
 
@@ -55,7 +61,9 @@ export function ExamSetup({ questions, history, active, onStart, onResume, onDis
     return () => clearInterval(id);
   }, [active]);
 
-  const sizes = poolSizes(questions);
+  const sizes = poolSizes(examPool(questions, includeOfficial));
+  const lastSession = Math.max(1, ...sets.map((s) => s.session ?? 0));
+  const officialCount = questions.filter((q) => q.official && q.status === 'published').length;
   const plan = planSplit(n, sizes);
 
   const changeN = (raw: string) => {
@@ -76,7 +84,7 @@ export function ExamSetup({ questions, history, active, onStart, onResume, onDis
     if (Number.isFinite(v) && raw !== '') setMinutes(clamp(Math.round(v), MIN_MINUTES, MAX_MINUTES));
   };
 
-  const start = () => onStart({ n: plan.n, minutes, preferUnseen });
+  const start = () => onStart({ n: plan.n, minutes, preferUnseen, includeOfficial });
 
   return (
     <>
@@ -142,7 +150,7 @@ export function ExamSetup({ questions, history, active, onStart, onResume, onDis
             <div class="legend">
               <span class="legend__item">
                 <span class="legend__swatch" style={{ background: 'var(--primary)' }} />
-                {plan.course} on the course, spread over sessions 1 to 7 and cross-session
+                {plan.course} on the course, spread over sessions 1 to {lastSession} and cross-session
               </span>
               <span class="legend__item">
                 <span class="legend__swatch" style={{ background: 'var(--accent)' }} />
@@ -186,6 +194,25 @@ export function ExamSetup({ questions, history, active, onStart, onResume, onDis
             </label>
             <p class="form-row__hint">Unseen first, then the ones you got wrong, then the rest.</p>
           </div>
+          {officialCount > 0 && (
+            <div class="form-row">
+              <label class="switch switch--strong">
+                Include official questions
+                <input
+                  type="checkbox"
+                  checked={includeOfficial}
+                  onChange={(e) => {
+                    setIncludeOfficial(e.currentTarget.checked);
+                    props.onIncludeOfficial(e.currentTarget.checked);
+                  }}
+                />
+              </label>
+              <p class="form-row__hint">
+                {officialCount} practice questions written by the course's teachers. Turn this off to keep them for{' '}
+                <a href={practiceUrl({ official: '1' })}>practice on their own</a>.
+              </p>
+            </div>
+          )}
           <div class="form-row">
             <div>
               <button class="btn btn--primary" type="submit" disabled={plan.n === 0}>

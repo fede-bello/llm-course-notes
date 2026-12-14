@@ -1,7 +1,6 @@
 ---
 import Icon from './Icon.astro';
 import type { Session } from './sessions';
-import { COURSE_SITE_URL } from './site';
 
 interface Props {
   session: Session;
@@ -11,7 +10,7 @@ const { session } = Astro.props;
 const published = session.materials.filter((m) => m.url !== null);
 const label = (s: string) => s.replace(/\s*\(linked from the course site\)/, ', on the course site');
 ---
-{published.length > 0 ? (
+{published.length > 0 && (
   <section class="materials" aria-labelledby="materials-title">
     <div class="materials__head">
       <h2 class="materials__title" id="materials-title">Official materials</h2>
@@ -24,13 +23,5 @@ const label = (s: string) => s.replace(/\s*\(linked from the course site\)/, ', 
         </li>
       ))}
     </ul>
-  </section>
-) : (
-  <section class="materials materials--empty" aria-labelledby="materials-title">
-    <div class="materials__head"><h2 class="materials__title" id="materials-title">Official materials</h2></div>
-    <p class="materials__empty">
-      <Icon name="hourglass" />
-      <span><strong>{session.materialsNote ?? 'Not published yet'}.</strong> This summary was written from the slides handed out in class. Links will appear here once the <a href={COURSE_SITE_URL}>course site</a> has them.</span>
-    </p>
   </section>
 )}

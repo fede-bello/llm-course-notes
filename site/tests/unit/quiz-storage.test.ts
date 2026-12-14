@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest';
-import { createExam, finalizeExam } from '../../src/lib/quiz/exam';
+import { createExam, finalizeExam, reconcileExam } from '../../src/lib/quiz/exam';
 import { sampleExam } from '../../src/lib/quiz/sample';
 import { HISTORY_MAX, KEYS, QuizStore, isHistoryEntry, recordAnswer, recordReveal } from '../../src/lib/quiz/storage';
-import { makeBank, memoryBackend } from './quizHelpers';
+import { makeBank, makeQuestion, memoryBackend } from './quizHelpers';
 
 const bank = makeBank({ '01': 6, '02': 6, '08': 4 });
 const byId = new Map(bank.map((q) => [q.id, q]));
@@ -132,6 +132,36 @@ describe('stored history validation', () => {
     expect(new QuizStore(be).loadActiveExam()).toEqual(legacy);
     be.map.set(KEYS.examActive, JSON.stringify({ ...exam, hw2Target: null }));
     expect(new QuizStore(be).loadActiveExam()).toBeNull();
+  });
+});
+
+describe('data stored before official questions and session 8', () => {
+  it('loads progress, exam, history and prefs against a bank that has them', () => {
+    const be = memoryBackend();
+    const exam = createExam({ sample: sampleExam(bank, { n: 8, seed: 1 }), byId, seed: 1, durationMs: 60_000, now: 1000 });
+    const past = finalizeExam({ ...exam, id: 'past' }, byId, 2000, false);
+    be.map.set(KEYS.progress, JSON.stringify(recordAnswer({}, q1, 'A')));
+    be.map.set(KEYS.examActive, JSON.stringify(exam));
+    be.map.set(KEYS.examHistory, JSON.stringify([past]));
+    be.map.set(KEYS.prefs, JSON.stringify({ theme: 'dark', practice: { sets: ['01'], query: '', only: 'all', shuffle: false, seed: 5 } }));
+    const now = [makeQuestion('02', 90, { id: 'official-01', official: true }), ...bank, ...makeBank({ '10': 5 })];
+    const nowById = new Map(now.map((q) => [q.id, q]));
+    const store = new QuizStore(be);
+    expect(Object.keys(store.loadProgress(now))).toEqual(['01-q1']);
+    expect(store.loadActiveExam()).toEqual(exam);
+    expect(reconcileExam(exam, nowById).removed).toEqual([]);
+    expect(store.loadHistory()).toEqual([past]);
+    expect(store.updatePrefs({ exam: { includeOfficial: false } })).toMatchObject({ theme: 'dark', practice: { sets: ['01'] }, exam: { includeOfficial: false } });
+  });
+
+  it('keeps a history entry with session 8 in its breakdown', () => {
+    const with10 = makeBank({ '10': 10, '08': 4 });
+    const map = new Map(with10.map((q) => [q.id, q]));
+    const exam = createExam({ sample: sampleExam(with10, { n: 8, seed: 1 }), byId: map, seed: 1, durationMs: 60_000, now: 1000 });
+    const entry = finalizeExam(exam, map, 2000, false);
+    expect(entry.course.asked).toBe(6);
+    expect(entry.perSet.map((s) => s.set)).toEqual(['10', '08']);
+    expect(isHistoryEntry(entry)).toBe(true);
   });
 });
 

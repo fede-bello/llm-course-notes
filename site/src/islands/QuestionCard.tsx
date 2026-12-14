@@ -130,6 +130,11 @@ export function QuestionCard({ q, label, reportHref, mode, as = 'li', headingLev
           tabIndex={headingRef ? -1 : undefined}
           dangerouslySetInnerHTML={html(q.topicHtml)}
         />
+        {q.official && mode.kind !== 'exam' && (
+          <span class="badge badge--info" title="Written by the course's teachers">
+            Official<span class="sr-only"> question, written by the course's teachers</span>
+          </span>
+        )}
         {q.status === 'proposed' && <span class="badge badge--proposed">Proposed</span>}
         {status && <StatusBadge status={status} />}
         {changed && <span class="badge badge--neutral q-card__status">Changed since this attempt</span>}

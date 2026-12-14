@@ -13,7 +13,7 @@ There are three ways in, from easiest to most involved:
 - It tests understanding of the course, not recall of a slide number. One option is clearly correct once you know the material.
 - The three wrong options (distractors) are tempting: a common misconception, the right idea in the wrong place, a nearby method from another session. Not jokes, not "all of the above".
 - It agrees with the course summaries in `course/summaries/`, `source` says which section it comes from, and `refs` points to the official slides.
-- HW2 questions (set 08) test the setup and the methods, never the results of the homework.
+- HW2 questions (file `08-hw2-alien-genome.yaml`) test the setup and the methods, never the results of the homework.
 - English, plain and short. No em dashes (the long dash), no exclamation marks.
 
 ## Which file
@@ -21,11 +21,15 @@ There are three ways in, from easiest to most involved:
 | Set | File | Covers |
 |---|---|---|
 | 01 to 07 | `course/quiz/0N-<name>.yaml` | sessions 1 to 7 |
-| 08 | `course/quiz/08-hw2-alien-genome.yaml` | HW2 setup and methods |
-| 09 | `course/quiz/09-cross-session.yaml` | questions that link several sessions |
-| 10 | `course/quiz/10-<slug>.yaml` once published | session 8 (not open yet: its material is not out) |
+| 10 | `course/quiz/10-mechanistic-interpretability.yaml` | session 8, shown as 08 on the site |
+| 08 | `course/quiz/08-hw2-alien-genome.yaml` | HW2 setup and methods, shown as HW2 |
+| 09 | `course/quiz/09-cross-session.yaml` | questions that link several sessions, shown as Cross |
+
+Mind the numbers: HW2 took `08` before session 8 was published, so the questions and ids of session 8 start with `10-`.
 
 Add new questions **at the end** of the file.
+
+`course/quiz/official.yaml` is not open to new questions: it holds the practice questions written by the course's teachers, with their wording. If one of them was copied wrong, or a link under it is off, fix it or [report it](#fixing-an-existing-question).
 
 ## The template
 
@@ -88,9 +92,9 @@ One line per place, indented as in the template. Open the page or slide and chec
 | Material | Write | Example |
 |---|---|---|
 | PDF slides: `01-slides`, `03-slides-1`, `03-slides-2`, `05-slides`, `07-slides` | `pages`, one page or a short range, in quotes | `- { material: 01-slides, pages: "22" }` |
-| HTML slides: `02-perspectives`, `02-slides`, `04-slides`, `06-slides` | `anchor` and `label` | `- { material: 04-slides, anchor: "the-dpo-loss", label: "The DPO loss" }` |
+| HTML slides: `02-perspectives`, `02-slides`, `04-slides`, `06-slides`, `08-slides` | `anchor` and `label` | `- { material: 04-slides, anchor: "the-dpo-loss", label: "The DPO loss" }` |
 | Lecture notes: `02-notes`, `04-notes`, `06-notes` | `anchor` and `label` | `- { material: 04-notes, anchor: "kto-loss", label: "KTO loss" }` |
-| Notebooks (`02-notebook`, `04-notebook`, `06-notebook`) and the HW2 statement (`08-statement`) | `label`, the name of the section or part | `- { material: 08-statement, label: "Part 2, The transformer model" }` |
+| Notebooks (`02-notebook`, `04-notebook`, `06-notebook`) and the HW2 statement (`08-statement`, not to be confused with `08-slides`, session 8) | `label`, the name of the section or part | `- { material: 08-statement, label: "Part 2, The transformer model" }` |
 
 How to find them (the links to the materials are at the top of each session page on the site):
 
@@ -145,7 +149,7 @@ npm run validate     # checks every question; must print 0 error(s)
 npm run check-refs   # optional: downloads the public materials and checks that every page and anchor exists (needs pdfinfo, from poppler)
 npm test             # optional: the unit tests CI runs
 npm run dev          # http://localhost:4321/practice/ shows your question with its badge
-git add -A ..        # needed for new files, e.g. a new 10-<slug>.yaml
+git add -A ..
 git commit -m "Add question on DPO beta"
 git push -u origin add-dpo-question
 ```
@@ -180,4 +184,4 @@ Summaries are in `course/summaries/`, cheat sheets in `course/cheatsheets/`, one
 
 ## License
 
-Content in `course/` is under [CC BY 4.0](course/LICENSE) and code in `site/` under [MIT](LICENSE). By opening a pull request or an issue with a question, you agree to release your contribution under these licenses.
+Content in `course/` is under [CC BY 4.0](course/LICENSE), except the official questions in `course/quiz/official.yaml`, which belong to the course's teachers, and code in `site/` under [MIT](LICENSE). By opening a pull request or an issue with a question, you agree to release your contribution under these licenses.

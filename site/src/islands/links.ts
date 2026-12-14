@@ -1,9 +1,10 @@
 import type { QuestionData } from '../lib/content/types';
+import { setLabel } from '../lib/quiz/sets';
 
 export function reportUrl(repoUrl: string, q: Pick<QuestionData, 'id' | 'set' | 'topicText'>): string {
   const title = `Problem with question ${q.id}`;
   const body = [
-    `Question id: \`${q.id}\` (set ${q.set}, topic: ${q.topicText})`,
+    `Question id: \`${q.id}\` (set ${setLabel(q.set)}, topic: ${q.topicText})`,
     '',
     'What is wrong (wrong answer, ambiguous stem, two correct options, typo, LaTeX that does not render):',
     '',

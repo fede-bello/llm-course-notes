@@ -2,7 +2,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { checkAgainst, htmlIds, localName } from '../../scripts/check-refs';
+import { checkAgainst, htmlIds, indexLocal, localName } from '../../scripts/check-refs';
 import { checkMaterials } from '../../scripts/validate-questions';
 import { COURSE_DIR, SESSIONS_FILE } from '../../src/lib/content/paths';
 import { citableIds, loadMaterials, refLink } from '../../src/lib/content/refs';
@@ -18,7 +18,7 @@ describe('materials', () => {
   it('lists the ids questions may cite', () => {
     expect(citableIds(materials)).toEqual([
       '01-slides', '02-perspectives', '02-slides', '02-notes', '02-notebook', '03-slides-1', '03-slides-2', '04-slides', '04-notes',
-      '04-notebook', '05-slides', '06-slides', '06-notes', '06-notebook', '07-slides', '08-statement',
+      '04-notebook', '05-slides', '06-slides', '06-notes', '06-notebook', '07-slides', '08-slides', '08-statement',
     ]);
   });
 
@@ -60,10 +60,17 @@ describe('ref links', () => {
   });
 
   it('is plain text without a URL, and a link as soon as there is one', () => {
-    const ref = { material: '07-slides', pages: '9' };
-    expect(link(ref)).toEqual({ text: 'Lecture 7 slides, p.\u00a09' });
-    expect(link({ material: '08-statement', label: 'Part 2, The model' })).toEqual({ text: 'HW2 statement: Part 2, The model' });
-    expect(refLink(ref, { ...materials.get('07-slides')!, url: 'https://e.com/7.pdf' }).href).toBe('https://e.com/7.pdf#page=9');
+    const ref = { material: '08-statement', label: 'Part 2, The model' };
+    expect(link(ref)).toEqual({ text: 'HW2 statement: Part 2, The model' });
+    expect(refLink(ref, { ...materials.get('08-statement')!, url: 'https://e.com/hw2.pdf' }).href).toBe('https://e.com/hw2.pdf');
+  });
+
+  it('links the slides of sessions 7 and 8', () => {
+    expect(link({ material: '07-slides', pages: '9' })).toEqual({ text: 'Lecture 7 slides, p.\u00a09', href: `${SITE}/david/lecture07_Agents.pdf#page=9` });
+    expect(link({ material: '08-slides', anchor: 'the-logit-lens', label: 'The logit lens' })).toEqual({
+      text: 'Lecture 8 slides: The logit lens',
+      href: `${SITE}/slides/09_mech_interp.html#/the-logit-lens`,
+    });
   });
 });
 
@@ -128,7 +135,21 @@ describe('check-refs', () => {
     expect(name('04-notes')).toBe('05_post_training_notes.html');
     expect(name('04-notebook')).toBe('05_post_training.ipynb');
     expect(name('07-slides')).toBe('lecture07_agents.pdf');
+    expect(name('08-slides')).toBe('09_mech_interp_slides.html');
     expect(name('08-statement')).toBeUndefined();
+  });
+
+  it('refuses a folder with two copies of a material', () => {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'local-'));
+    const put = (f: string) => {
+      fs.mkdirSync(path.dirname(path.join(dir, f)), { recursive: true });
+      fs.writeFileSync(path.join(dir, f), '');
+    };
+    for (const f of ['01/lecture01.pdf', '01/notes.txt', '02/notes.txt']) put(f);
+    expect([...indexLocal(dir, materials.values())]).toEqual([['lecture01.pdf', path.join(dir, '01/lecture01.pdf')]]);
+    put('_old/lecture01.pdf');
+    expect(() => indexLocal(dir, materials.values())).toThrow(/more than one copy[\s\S]*01\/lecture01\.pdf[\s\S]*_old\/lecture01\.pdf/);
+    fs.rmSync(dir, { recursive: true });
   });
 
   it('finds ids, only of sections in slides', () => {

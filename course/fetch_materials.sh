@@ -18,4 +18,6 @@ get 05-inference lecture05_inference.pdf david/lecture05_inference.pdf
 get 06-advanced-architectures 02_advanced_architectures_slides.html slides/02_advanced_architectures.html
 get 06-advanced-architectures 02_advanced_architectures_notes.html notes/02_advanced_architectures.html
 get 06-advanced-architectures 02_advanced_architectures.ipynb notebooks/02_advanced_architectures.ipynb
-echo "Done. Lecture 7 (agents) is not on the site yet: copy it by hand to materials/07-agents/lecture07_agents.pdf"
+get 07-agents lecture07_agents.pdf david/lecture07_Agents.pdf
+get 08-advanced-topics 09_mech_interp_slides.html slides/09_mech_interp.html
+echo "Done."

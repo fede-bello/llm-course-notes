@@ -4,6 +4,26 @@
 .q-explanation__body > p { margin: 0; }
 .q-card__stem > p + p,
 .q-explanation__body > p + p { margin-top: var(--space-3); }
+/* Code and math: practice and exam do not load prose.css. The code background contrasts with the box around it. */
+.q-card { --code-bg: var(--bg); }
+.q-option, .q-explanation, .exam-question .q-card { --code-bg: var(--surface); }
+.q-card code, .q-card pre {
+  font-family: var(--font-mono); font-variant-ligatures: none; font-feature-settings: "liga" 0, "calt" 0;
+  background: var(--code-bg); border: 1px solid var(--border);
+}
+.q-card code { font-size: 0.86em; border-radius: var(--radius-sm); padding: 0.08em 0.32em; overflow-wrap: anywhere; }
+.q-card pre {
+  max-width: 100%; margin: var(--space-3) 0; padding: var(--space-3) var(--space-4); overflow-x: auto;
+  border-radius: var(--radius); font-size: 0.85rem; line-height: 1.6; white-space: pre; tab-size: 4; text-align: left;
+}
+.q-card pre:first-child { margin-top: 0; }
+.q-card pre:last-child { margin-bottom: 0; }
+.q-card pre code { background: none; border: 0; padding: 0; font-size: inherit; overflow-wrap: normal; }
+.q-card .katex { font-size: 1.04em; }
+/* A long code line must not widen the card: these boxes may be narrower than their content. */
+.q-list { grid-template-columns: minmax(0, 1fr); }
+.q-list > *, .results-grid > *, .exam-question, .q-options { min-width: 0; }
+
 /* Links under the explanation: official material first, then our summary */
 .q-explanation__refs { margin-top: var(--space-3); font: 500 var(--step--1)/1.7 var(--font-ui); color: var(--muted); overflow-wrap: anywhere; }
 .q-explanation__refs ul, .q-explanation__refs li { display: inline; margin: 0; padding: 0; }

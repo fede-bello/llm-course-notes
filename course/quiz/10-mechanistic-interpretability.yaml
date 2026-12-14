@@ -1,0 +1,1227 @@
+# yaml-language-server: $schema=./schema.json
+
+set: "10"
+title: Mechanistic interpretability
+questions:
+  - id: 10-backdoor-and-behavioural-tests
+    topic: |-
+      Backdoor and behavioural tests
+    status: published
+    stem: |-
+      A model has a hidden backdoor: it writes secure code, except when the prompt says that the year is 2024, where it inserts vulnerabilities. Evaluators who do not know this test it on 10,000 coding prompts that never mention a year, and all the answers are secure. What do these tests establish?
+    options:
+      A: |-
+        That the model has no backdoor, since one would cause at least a few vulnerable answers among 10,000 prompts.
+      B: |-
+        That the backdoor exists but is weak, since a strong one would also change the answers given without the trigger.
+      C: |-
+        That the model is secure on prompts like those tested; a model with a hidden trigger would give the same results.
+      D: |-
+        That the model is unable to write vulnerable code, since a capability that is never used is absent from the weights.
+    answer: C
+    explanation: |-
+      **C.** A behavioural test only samples inputs, while "never inserts vulnerabilities" is a claim about all inputs. Without the trigger, the backdoored model and a safe one behave in the same way, so no number of such prompts can separate them. A backdoor does not leak at random: it depends on the trigger, and it can be fully effective and still invisible without it. A capability that does not show may be dormant rather than absent from the weights. This gap is a motivation for looking at the internal state and not only at the outputs.
+    source: |-
+      Summary 08, section 1 (The limits of behavioural evaluation)
+    refs:
+      - { material: 08-slides, anchor: "sleeper-agents", label: "Sleeper agents" }
+      - { material: 08-slides, anchor: "why-open-the-box-the-limits-of-behaviour", label: "Why open the box? The limits of behaviour" }
+  - id: 10-days-on-a-circle
+    topic: |-
+      Days of the week on a circle
+    status: published
+    stem: |-
+      The residual streams of the seven days of the week are projected on their top two principal components. The days lie on a circle, in their natural order. What does this imply for the idea that each concept is one direction of the stream?
+    options:
+      A: |-
+        The model does not represent the day of the week, since a concept that is not a single direction cannot be read by the later layers.
+      B: |-
+        One direction is enough here: the first principal component has the largest variance, so it orders the seven days from Monday to Sunday.
+      C: |-
+        One direction is not enough here: projected on a line, days far apart on the circle land close together, so the concept needs a plane.
+      D: |-
+        The day needs seven orthogonal directions, one per day, since a plane can only separate two different values of a concept.
+    answer: C
+    explanation: |-
+      **C.** Projecting a circle on a line folds it: days from the two opposite arcs overlap, and the cyclic order, where Sunday is next to Monday, is lost. Two coordinates keep it, and a rotation in this plane then computes "two days later". The first component is just one such line, so it folds the circle too. The days are clearly represented, since they form separate clusters, and later layers can read a plane as well as a line. A plane can hold many separate clusters, so seven orthogonal directions are not needed.
+    source: |-
+      Summary 08, section 1 (The linear representation hypothesis)
+    refs:
+      - { material: 08-slides, anchor: "a-concept-that-is-not-a-direction-days-of-the-week", label: "A concept that is not a direction: days of the week" }
+      - { material: 08-slides, anchor: "the-linear-representation-hypothesis", label: "The linear representation hypothesis" }
+  - id: 10-perfect-training-accuracy
+    topic: |-
+      Perfect training accuracy of a probe
+    status: published
+    stem: |-
+      You collect the activations (dimension 768) of 100 sentences, label each one as true or false, and fit a linear probe. It separates the 100 sentences perfectly. You have not tested it on other sentences. What does this result say about the model?
+    options:
+      A: |-
+        The model uses truth in its predictions: otherwise training would have removed this information from the stream.
+      B: |-
+        Almost nothing: with more dimensions than sentences, a linear probe can separate nearly any labelling of them.
+      C: |-
+        The model encodes truth, but not linearly: a perfect score means that the probe did part of the computation itself.
+      D: |-
+        The model encodes truth linearly at this layer: a linear probe is too weak to separate concepts that are absent.
+    answer: B
+    explanation: |-
+      **B.** In dimension 768, 100 points in general position can be split by a hyperplane whatever their labels, so random labels would also give 100%. Only accuracy on held-out sentences tells whether the probe found a direction that generalizes. The weakness of a linear probe is relative to the number of points: with few points it can fit anything. A linear probe cannot show a non-linear encoding by succeeding. Even a good held-out accuracy would show that the information is readable, not that the model uses it.
+    source: |-
+      Summary 08, section 2 (The alive probe on GPT-2)
+    refs:
+      - { material: 08-slides, anchor: "the-probe-direction", label: "The probe direction" }
+      - { material: 08-slides, anchor: "2-probes", label: "Linear Probes" }
+      - { material: 08-slides, anchor: "the-probing-protocol", label: "The probing protocol" }
+  - id: 10-alive-or-past-tense
+    topic: |-
+      Alive or past tense
+    status: published
+    stem: |-
+      A linear probe reads whether the person mentioned in a sentence is alive, with 95% held-out accuracy. In the dataset, the sentences about living people are in the present tense and those about dead people in the past tense. Which test tells whether the probe reads *alive* or the tense?
+    options:
+      A: |-
+        Test it on many more sentences from the same dataset, to make sure that the 95% accuracy is not due to chance.
+      B: |-
+        Train an MLP probe on the same sentences, and check whether it can reach more than 95% accuracy.
+      C: |-
+        Train the same probe at every layer, and check at which layer its held-out accuracy becomes high.
+      D: |-
+        Test it on sentences that break the link: living people in the past tense, dead people in the present.
+    answer: D
+    explanation: |-
+      **D.** In this dataset the two properties always go together, so a probe for the tense gets the same score as a probe for *alive*. Only sentences where they disagree can tell them apart: if the accuracy collapses there, the probe was reading the tense. More sentences from the same source keep the same link and only make the 95% more precise. An MLP can exploit the tense as well, and the accuracy by layer says where the signal becomes readable, not which of the two properties it is.
+    source: |-
+      Summary 08, section 2 (The limits of probing)
+    refs:
+      - { material: 08-slides, anchor: "the-limits-of-probing", label: "The limits of probing" }
+      - { material: 08-slides, anchor: "the-probe-direction", label: "The probe direction" }
+  - id: 10-readable-from-the-embedding
+    topic: |-
+      The same accuracy at two layers
+    status: published
+    stem: |-
+      At the token of a city name, a linear probe reads whether the city is in Europe. On cities not used for training, its accuracy is 95% on the embeddings (layer 0) and also 95% on the stream after 8 blocks. What can you conclude?
+    options:
+      A: |-
+        The embedding of the name already carries the answer, so the 95% after 8 blocks does not show that the blocks computed it.
+      B: |-
+        The probe at layer 0 has memorized its training cities, since a concept cannot be readable before any block has run.
+      C: |-
+        The blocks do not use the answer, since a concept that is used becomes easier to read from one layer to the next.
+      D: |-
+        The first 8 blocks compute the answer, since a probe at layer 8 can only read what these blocks have written in the stream.
+    answer: A
+    explanation: |-
+      **A.** The stream after 8 blocks still contains the embedding, since each block only adds to it, so what was readable at layer 0 can simply remain readable. To see a concept being computed, one needs a label that the current token does not reveal, and a probe whose accuracy rises along the layers. The probe at layer 0 was tested on new cities, so it did not just memorize names: embeddings do carry meaning. A flat accuracy says nothing about whether the blocks use the concept, which needs an intervention.
+    source: |-
+      Summary 08, section 2 (When do concepts form?)
+    refs:
+      - { material: 08-slides, anchor: "when-do-concepts-form", label: "When do concepts form?" }
+      - { material: 08-slides, anchor: "the-sentiment-appears-at-layer-4", label: "The sentiment appears at layer 4" }
+  - id: 10-readable-but-not-used
+    topic: |-
+      A probe, then an ablation
+    status: published
+    stem: |-
+      At layer 6, a linear probe reads whether the subject of a sentence is plural, with 99% held-out accuracy. You then run the model on many sentences while setting, at layer 6 and at every position, the coordinate of the stream along the probe direction to a constant. The predicted verb forms do not change. What is the best interpretation?
+    options:
+      A: |-
+        The information is readable along this direction, but the model does not depend on this direction to choose the verb.
+      B: |-
+        The model ignores whether the subject is plural when it chooses the verb, since it ignores the direction that encodes it.
+      C: |-
+        The experiment says nothing about the model, since the later layers do not read the stream at layer 6 but their own input.
+      D: |-
+        The information is not in the stream at layer 6, and the 99% accuracy comes from the probe fitting its training set.
+    answer: A
+    explanation: |-
+      **A.** The probe shows that the information is present, and the intervention shows that this particular direction is not needed for the output: it may be a by-product, or the same information may be read elsewhere. This is why one cannot conclude that the model ignores the number of the subject: it can read this information along another direction. The accuracy was measured on held-out sentences, so overfitting does not explain it. The input of the later layers is the stream at layer 6 plus what is added after it, so the change does reach them.
+    source: |-
+      Summary 08, section 2 (The limits of probing)
+    refs:
+      - { material: 08-slides, anchor: "the-limits-of-probing", label: "The limits of probing" }
+      - { material: 08-slides, anchor: "targeted-patching-writing-a-concept-direction-1", label: "Targeted patching: writing a concept direction" }
+  - id: 10-lens-reads-the-sum-so-far
+    topic: |-
+      The logit lens after block 1
+    status: published
+    stem: |-
+      On one prompt, the components contribute the following to logit(Paris) − logit(Rome): embedding 0, block 0: −2, block 1: +1, block 2: +4. These are all the blocks, and the final normalization is ignored. You apply the logit lens just after block 1. Which of the two cities does it prefer?
+    options:
+      A: |-
+        Paris, by 3: the lens reads the final stream, to which all the blocks have added their contributions.
+      B: |-
+        Rome, by 1: the lens reads the sum of the contributions so far, even though block 1 favours Paris.
+      C: |-
+        Rome, by 2: the lens reads the stream that enters block 1, before block 1 adds its contribution.
+      D: |-
+        Paris, by 1: the lens reads the contribution of block 1, whatever the embedding and block 0 have written.
+    answer: B
+    explanation: |-
+      **B.** The logit lens applies the unembedding to the stream after a given block, and this stream is a partial sum: here 0 − 2 + 1 = −1, so Rome is ahead by 1. The +1 of block 1 alone is its direct logit attribution, which reads one term of the sum and not the sum. The total 0 − 2 + 1 + 4 = +3 is the final prediction, reached only after block 2. A difference of −2 is what the lens shows one block earlier.
+    source: |-
+      Summary 08, section 3 (The final stream is a sum)
+    refs:
+      - { material: 08-slides, anchor: "two-readings-of-the-sum", label: "Two readings of the sum" }
+      - { material: 08-slides, anchor: "the-logit-lens", label: "The logit lens" }
+      - { material: 08-slides, anchor: "direct-logit-attribution-the-idea", label: "Direct logit attribution: the idea" }
+  - id: 10-what-the-lens-misses
+    topic: |-
+      An early prediction of the logit lens
+    status: published
+    stem: |-
+      On the prompt "The Eiffel Tower is located in the city of", the logit lens at the last token predicts "the" after 5 blocks, and Paris only after 11 blocks. A colleague concludes that, after 5 blocks, the stream at the last token holds no information about the city. Why does this not follow?
+    options:
+      A: |-
+        The lens applies the softmax, which keeps the most likely token and removes the information about all the others.
+      B: |-
+        The lens has parameters trained on the last layer; its predictions at early layers are therefore due to overfitting.
+      C: |-
+        The lens only shows what already points to the output tokens; the information may lie along other directions.
+      D: |-
+        The lens only shows what block 5 has just written; the information written by the blocks before it is not counted.
+    answer: C
+    explanation: |-
+      **C.** The lens reads an intermediate stream with the unembedding of the last layer, and nothing guarantees that the middle of the network already uses this basis. The stream can carry a fact in directions that later blocks read and translate, while the unembedding sees only a frequent word. The lens reads the whole stream, which is the sum of everything written so far, and not only the last block. It has no parameters of its own to train. The softmax gives a probability to every token, so the others can still be inspected.
+    source: |-
+      Summary 08, section 3 (The logit lens)
+    refs:
+      - { material: 08-slides, anchor: "what-the-logit-lens-shows", label: "What the logit lens shows" }
+      - { material: 08-slides, anchor: "the-logit-lens-on-gpt-2", label: "The logit lens on GPT-2" }
+      - { material: 08-slides, anchor: "the-tuned-lens", label: "The tuned lens" }
+  - id: 10-which-heads-write-the-answer
+    topic: |-
+      Which heads write the answer
+    status: published
+    stem: |-
+      The logit lens shows that Paris overtakes London in the last block. You now want to know which attention heads, in any block, write directly in favour of Paris against London, from a single forward pass and without changing any activation. Which method answers this question?
+    options:
+      A: |-
+        Linear probes: train a classifier for Paris against London on each layer, and find where it becomes accurate.
+      B: |-
+        The tuned lens: train a translator for each layer, and compare its predictions before and after each block.
+      C: |-
+        Activation patching: replace the output of each head by its value on another prompt, and read the logits.
+      D: |-
+        Direct logit attribution: split the final stream into one term per head, read with the unembedding.
+    answer: D
+    explanation: |-
+      **D.** The final stream is the sum of the embedding and of the outputs of all the heads and MLPs, so, with the scale of the final normalization frozen, the logit difference splits into one direct contribution per head. Both lenses read the stream after whole blocks: they show when the answer appears, not which head writes it. Patching changes activations, needs one run per head, and measures the effect that goes through later components as well. A probe shows where a concept is readable, not which component pushes the logits.
+    source: |-
+      Summary 08, section 3 (Direct logit attribution)
+    refs:
+      - { material: 08-slides, anchor: "direct-logit-attribution-the-idea", label: "Direct logit attribution: the idea" }
+      - { material: 08-slides, anchor: "two-readings-of-the-sum", label: "Two readings of the sum" }
+      - { material: 08-slides, anchor: "limitations", label: "Limitations" }
+  - id: 10-layernorm-per-component
+    topic: |-
+      LayerNorm applied per component
+    status: published
+    stem: |-
+      The final stream is a sum $x = \sum_c x_c$ over the components of a Transformer, and the logits are $\text{LN}(x)\,W_U$, where LN is the final LayerNorm. To get the contribution of each component, a student computes $\text{LN}(x_c)\,W_U$ for each $c$. The results do not add up to the logits. Why?
+    options:
+      A: |-
+        The stream is not exactly a sum: the LayerNorms inside the blocks make each output depend on the others.
+      B: |-
+        $W_U$ is not linear: the logits of a sum of vectors are not the sum of the logits of each of the vectors.
+      C: |-
+        LN is not linear: it divides each $x_c$ by its own standard deviation, not by that of the stream $x$.
+      D: |-
+        The sum holds for probabilities, not for logits: the softmax has to be applied to each term before adding.
+    answer: C
+    explanation: |-
+      **C.** LayerNorm divides by the standard deviation of its input, so applying it to each term rescales every component differently, and a tiny contribution becomes as large as a big one. It also adds its bias once per component instead of once. The remedy is to freeze the scale at its value for the whole stream and use it for every component. $W_U$ is a matrix, so it is linear. The inner LayerNorms change what each block computes, not the fact that its output is added to the stream. Softmax is not linear either, so probabilities do not add up.
+    source: |-
+      Summary 08, section 3 (Direct logit attribution)
+    refs:
+      - { material: 08-slides, anchor: "direct-logit-attribution-the-details", label: "Direct logit attribution: the details" }
+      - { material: 08-slides, anchor: "the-final-stream-is-a-sum", label: "The final stream is a sum" }
+  - id: 10-removing-a-direct-contribution
+    topic: |-
+      Removing a direct contribution
+    status: published
+    stem: |-
+      On a prompt, a model gives Mary 8 times the probability of John. One head adds $\ln 4 \approx 1.4$ directly to the logit of Mary, and nothing to the logit of John. If you subtract this contribution from the final logits and change nothing else, how many times more likely than John is Mary?
+    options:
+      A: |-
+        6.6 times
+      B: |-
+        4 times
+      C: |-
+        32 times
+      D: |-
+        2 times
+    answer: D
+    explanation: |-
+      **D.** The ratio of two softmax probabilities is $e^{z_{\text{Mary}} - z_{\text{John}}}$. Removing $\ln 4$ from the difference of the logits divides the ratio by $e^{\ln 4} = 4$, so it goes from 8 to 2. A ratio of 4 is the factor due to the head alone, 6.6 subtracts the logit from the ratio ($8 - 1.4$), and 32 multiplies by 4 instead of dividing. This is the direct effect only: in a real ablation, the later heads would also react to the missing output.
+    source: |-
+      Summary 08, section 3 (Direct logit attribution)
+    refs:
+      - { material: 08-slides, anchor: "direct-logit-attribution-the-idea", label: "Direct logit attribution: the idea" }
+      - { material: 08-slides, anchor: "direct-logit-attribution-the-details", label: "Direct logit attribution: the details" }
+  - id: 10-no-direct-effect-large-total-effect
+    topic: |-
+      No direct effect, large total effect
+    status: published
+    stem: |-
+      The prompt "When Mary and John went to the store, John gave a drink to" should continue with Mary. A head in block 8 adds almost nothing directly to logit(Mary) − logit(John). Yet, when its output is copied from this prompt into a run on a prompt where the answer is John, it brings the answer back towards Mary more than any other head. What explains this?
+    options:
+      A: |-
+        It writes the name Mary at the last token, and the later heads then amplify this name by copying it to the output.
+      B: |-
+        It raises the logits of Mary and John by the same amount, which cancels in the first measure but not in the second.
+      C: |-
+        Its direct contribution is divided by the final LayerNorm, which hides the heads that are far from the output.
+      D: |-
+        Its output is read by later heads, which then attend to another name; its effect on the logits goes through them.
+    answer: D
+    explanation: |-
+      **D.** The direct contribution only counts the path from the head to the logits, whereas patching lets the later layers run again and measures the total effect. A head that changes the queries of later heads, and so the name they copy, has a small direct and a large total effect. Equal increases of the two logits cancel in both measures, since both use the same difference. The final LayerNorm applies the same scale to all the components, whatever their depth. A head that wrote Mary in the stream at the last token would have a large direct contribution.
+    source: |-
+      Summary 08, section 5 (Patching each head)
+    refs:
+      - { material: 08-slides, anchor: "reading-the-head-patching-map", label: "Reading the head patching map" }
+      - { material: 08-slides, anchor: "the-s-inhibition-head", label: "The “S-inhibition head”" }
+      - { material: 08-slides, anchor: "direct-logit-attribution-the-idea", label: "Direct logit attribution: the idea" }
+  - id: 10-later-heads-compensate
+    topic: |-
+      Ablating the strongest head
+    status: published
+    stem: |-
+      One head has the largest direct contribution of all heads to the logit of the correct answer. You replace its output by its mean over prompts that do not contain the task, and let the later layers run. The logit of the correct answer barely drops, and the direct contributions of two later heads increase. What explains this?
+    options:
+      A: |-
+        The later heads react to the missing output and take over its role, so the total effect of the head is small.
+      B: |-
+        The mean still contains the correct answer, so the head keeps writing it and the later heads add to it.
+      C: |-
+        The direct contribution was wrong: a head that writes the answer cannot be removed without losing the answer.
+      D: |-
+        The head writes the same vector on every prompt, so replacing it by its mean changes nothing after it.
+    answer: A
+    explanation: |-
+      **A.** The direct contribution measures what the head writes to the output, and the ablation measures what is lost once the rest of the network has reacted. Here two later heads write more when the first is removed, which makes up for the loss: both measurements are right, and they answer different questions. The mean is taken over prompts without the task, so it does not hold the answer of this prompt. If the head always wrote the same vector, the later heads would see no difference and would not change. The answer can survive the removal precisely because the model has backups.
+    source: |-
+      Summary 08, section 3 (Direct effect and total effect); Summary 08, section 5 (The types of attention heads)
+    refs:
+      - { material: 08-slides, anchor: "the-name-mover-heads", label: "The “Name mover” heads" }
+      - { material: 08-slides, anchor: "the-indirect-object-circuit", label: "The indirect object circuit" }
+      - { material: 08-slides, anchor: "reading-the-head-patching-map", label: "Reading the head patching map" }
+  - id: 10-fraction-recovered
+    topic: |-
+      Fraction recovered
+    status: published
+    stem: |-
+      In a patching experiment, the metric is $M = \text{logit(Mary)} - \text{logit(John)}$. It is $+3$ on the clean prompt and $-2$ on the corrupted prompt. After copying one clean activation into the corrupted run, $M = +2$. Which fraction of the clean behaviour does this patch recover?
+    options:
+      A: |-
+        0.67
+      B: |-
+        1.33
+      C: |-
+        0.4
+      D: |-
+        0.8
+    answer: D
+    explanation: |-
+      **D.** The patch moves $M$ from $-2$ to $+2$, a change of 4, and the full distance from the corrupted to the clean run is $3 - (-2) = 5$, so the fraction is $4/5 = 0.8$. The value 0.4 is $2/5$, which forgets to subtract the corrupted value in the numerator. The value 0.67 is $2/3$, the ratio to the clean value, which would not be 0 for a patch that does nothing. The value 1.33 is $4/3$, which measures the change from the corrupted run but not the gap.
+    source: |-
+      Summary 08, section 4 (The fraction recovered)
+    refs:
+      - { material: 08-slides, anchor: "fraction-recovered", label: "Fraction recovered" }
+      - { material: 08-slides, anchor: "measuring-the-effect-of-a-patch", label: "Measuring the effect of a patch" }
+  - id: 10-negative-fraction-recovered
+    topic: |-
+      Negative fraction recovered
+    status: published
+    stem: |-
+      The metric is $M = \text{logit(Mary)} - \text{logit(John)}$, with $M = +2$ on the clean prompt and $M = -2$ on the corrupted one. Copying the clean output of one head into the corrupted run gives $(M_{\text{patched}} - M_{\text{corrupt}})/(M_{\text{clean}} - M_{\text{corrupt}}) = -0.25$. What does this head do?
+    options:
+      A: |-
+        On the clean prompt, its output works against Mary: with it, the corrupted run prefers John even more than before.
+      B: |-
+        On the clean prompt, its output works for Mary: with it, the corrupted run prefers Mary, but less than the clean run.
+      C: |-
+        On the clean prompt, its output is not used: a useful head gives a value between 0 and 1, and the rest is noise.
+      D: |-
+        On the clean prompt, its output is the same as on the corrupted one: the patch has removed part of the signal.
+    answer: A
+    explanation: |-
+      **A.** The gap is 4, so the patched run has $M = -2 - 0.25 \times 4 = -3$: the preference for John has grown. The clean output of the head therefore pushes away from the correct answer, as the negative name movers do in GPT-2. Nothing forces the fraction to lie between 0 and 1: it is a ratio of differences, and a quarter of the gap is a large effect. A patched run that prefers Mary would need $M > 0$, so a fraction above 0.5. An identical output would give exactly 0.
+    source: |-
+      Summary 08, section 5 (Patching each head)
+    refs:
+      - { material: 08-slides, anchor: "reading-the-head-patching-map", label: "Reading the head patching map" }
+      - { material: 08-slides, anchor: "fraction-recovered", label: "Fraction recovered" }
+      - { material: 08-slides, anchor: "the-name-mover-heads", label: "The “Name mover” heads" }
+  - id: 10-patch-where-the-prompts-agree
+    topic: |-
+      Patching at the first name
+    status: published
+    stem: |-
+      The clean prompt is "When Mary and John went to the store, John gave a drink to", and the corrupted prompt only replaces the second John by Mary. Copying the clean stream into the corrupted run at the position of the first Mary changes nothing, whatever the block. What does this say about the first Mary?
+    options:
+      A: |-
+        Nothing: up to there the prompts are identical, so the patch copies values that are already there.
+      B: |-
+        The model uses it only through later positions, which a patch at a single position is not able to affect.
+      C: |-
+        The model does not use it: if it did, changing its activations would move the logits of the last position.
+      D: |-
+        The model uses it only in the embedding: its information has left this position before the first block.
+    answer: A
+    explanation: |-
+      **A.** Attention is causal, so the stream at the first Mary only depends on the tokens up to it, which are the same in both prompts. The patch copies values that are already there, and the result would be zero even for a token that is essential. It is in fact essential here, since the model has to copy Mary from somewhere. Patching only detects what differs between the two inputs, so testing this token needs a corrupted prompt with another first name. A patch does propagate to later positions, through the attention of the next blocks.
+    source: |-
+      Summary 08, section 4 (Clean, corrupted and patched runs)
+    refs:
+      - { material: 08-slides, anchor: "one-patch-one-forward-pass", label: "One patch, one forward pass" }
+      - { material: 08-slides, anchor: "the-goal-of-patching", label: "The goal of patching" }
+      - { material: 08-slides, anchor: "reading-the-heatmap", label: "Reading the heatmap" }
+  - id: 10-effect-moves-to-the-last-token
+    topic: |-
+      The effect moves to the last token
+    status: published
+    stem: |-
+      Two prompts differ only in one name, in the middle of the sentence. You copy the stream of the clean run into the corrupted run, at one position and after one block. After blocks 0 to 6, only the patch at the differing name restores the clean answer. After blocks 8 to 11, only the patch at the last token does. What happens around block 7?
+    options:
+      A: |-
+        The MLP of block 7 moves the relevant information from the position of the name to that of the last token.
+      B: |-
+        Attention at the last token reads the stream at the name and brings the relevant information to the last token.
+      C: |-
+        The model starts to use the name: blocks 0 to 6 play no role, since patching them at the last token does nothing.
+      D: |-
+        The last token computes the answer again from the embeddings, without the stream at the position of the name.
+    answer: B
+    explanation: |-
+      **B.** Early on, the difference between the prompts is stored at the name, so only a patch there matters. Later on it is stored at the last token, so a patch there is enough and a patch at the name comes too late. Between the two, the information has moved from one position to another, which only attention can do: an MLP processes each position separately. The patches at the name after blocks 0 to 6 do restore the answer, so these blocks carry the information. Their success also shows that the last token reads the stream at the name, not the embeddings directly.
+    source: |-
+      Summary 08, section 4 (Where the information flows)
+    refs:
+      - { material: 08-slides, anchor: "reading-the-heatmap", label: "Reading the heatmap" }
+      - { material: 08-slides, anchor: "where-the-information-flows", label: "Where the information flows" }
+      - { material: 08-slides, anchor: "one-patch-one-forward-pass", label: "One patch, one forward pass" }
+  - id: 10-two-heads-either-suffices
+    topic: |-
+      Two heads, either suffices
+    status: published
+    stem: |-
+      On a clean prompt, heads A and B each write a signal that is enough, alone, to produce the right answer. On a corrupted prompt, neither of them writes it. You patch head A only, in two experiments: (i) its corrupted output into the clean run, (ii) its clean output into the corrupted run. What do you observe?
+    options:
+      A: |-
+        (i) The right answer stays, thanks to B; (ii) the right answer appears, since A is enough.
+      B: |-
+        (i) The right answer is lost, without A; (ii) nothing changes, since B is still corrupted.
+      C: |-
+        (i) The right answer is lost, without A; (ii) the right answer appears, since A is enough.
+      D: |-
+        (i) The right answer stays, thanks to B; (ii) nothing changes, since B is still corrupted.
+    answer: A
+    explanation: |-
+      **A.** In the clean run, B still writes its signal when A is corrupted, so the answer survives. In the corrupted run, the clean output of A is enough to restore it. The two directions answer different questions: (i) tests whether A is necessary and (ii) whether it is sufficient, and redundancy makes A sufficient but not necessary. Losing the answer in (i) would mean that A is necessary, and no change in (ii) that A is not sufficient. Both together is what one sees when the model needs the two heads at once.
+    source: |-
+      Summary 08, section 4 (Noising or denoising?)
+    refs:
+      - { material: 08-slides, anchor: "patching-each-head", label: "Patching each head" }
+      - { material: 08-slides, anchor: "variants-of-patching", label: "Variants of patching" }
+      - { material: 08-slides, anchor: "the-goal-of-patching", label: "The goal of patching" }
+  - id: 10-zero-against-mean-ablation
+    topic: |-
+      Zero against mean ablation
+    status: published
+    stem: |-
+      You ablate one MLP of a language model in two ways. Replacing its output by zeros ruins the predictions. Replacing it by its mean over a large dataset leaves them almost unchanged. What is the best explanation?
+    options:
+      A: |-
+        The mean contains the outputs for all the inputs of the dataset, and the later layers pick the one they need.
+      B: |-
+        The later layers need the usual level of this output, but hardly anything it says about the particular input.
+      C: |-
+        The zeros prevent the later layers from compensating for this MLP, while the mean leaves them free to do so.
+      D: |-
+        The later layers need what this output says about the particular input, which the mean keeps and zeros erase.
+    answer: B
+    explanation: |-
+      **B.** The mean is the same vector for every input, so it removes everything specific to the current one and only keeps the typical value. Since the predictions survive, the input-specific part hardly matters. Zeros also remove the typical value, which puts the later layers in a situation never seen in training, and the damage then says little about what the MLP computes. A mean does not keep the individual outputs, so nothing can be picked from it. The later layers run after both ablations and are equally free to react, so compensation does not explain the gap.
+    source: |-
+      Summary 08, section 4 (Variants of patching)
+    refs:
+      - { material: 08-slides, anchor: "variants-of-patching", label: "Variants of patching" }
+  - id: 10-does-the-network-read-the-direction
+    topic: |-
+      Does the network read the direction?
+    status: published
+    stem: |-
+      Copying the whole stream of one position from a clean run into a corrupted run restores the clean answer. A probe at the same place gives a unit direction $\hat w$ for the concept "plural". Which experiment best supports the claim that the network reads "plural" along $\hat w$ to produce its answer?
+    options:
+      A: |-
+        Replace the whole stream at this position by its mean over a dataset, and see if the clean answer is lost.
+      B: |-
+        Copy only the coordinate along $\hat w$ from the clean run into the corrupted run, and see if the answer changes.
+      C: |-
+        Copy the clean output of each attention head in turn, and see which of them restores most of the answer.
+      D: |-
+        Measure the accuracy of the probe on new sentences, and see if the projection on $\hat w$ still separates them.
+    answer: B
+    explanation: |-
+      **B.** The full patch transplants everything the stream holds at this position, so it does not say which part matters. If changing the single coordinate along $\hat w$, with the rest untouched, is enough to change the answer, the network reads this direction. The accuracy of the probe shows that the concept can be read there by us, not that the later layers read it. The mean ablation shows that the position carries something specific to the input, and patching heads shows which components matter, but neither of them isolates the concept.
+    source: |-
+      Summary 08, section 4 (Targeted patching)
+    refs:
+      - { material: 08-slides, anchor: "targeted-patching-writing-a-concept-direction-1", label: "Targeted patching: writing a concept direction" }
+      - { material: 08-slides, anchor: "variants-of-patching", label: "Variants of patching" }
+      - { material: 08-slides, anchor: "the-limits-of-probing", label: "The limits of probing" }
+  - id: 10-patching-one-coordinate
+    topic: |-
+      Patching one coordinate
+    status: published
+    stem: |-
+      A concept is the unit direction $\hat w = (0.6, 0.8)$ of a stream of dimension 2. At one position, the activation is $x = (5, 0)$ in the corrupted run and $x_{\text{clean}} = (0, 10)$ in the clean run. You want to give $x$ the clean coordinate along $\hat w$ and leave its orthogonal part unchanged. What is the patched activation?
+    options:
+      A: |-
+        $(0, 10)$
+      B: |-
+        $(9.8, 6.4)$
+      C: |-
+        $(8, 4)$
+      D: |-
+        $(4.8, 6.4)$
+    answer: C
+    explanation: |-
+      **C.** The coordinates along $\hat w$ are $x \cdot \hat w = 3$ and $x_{\text{clean}} \cdot \hat w = 8$, so $x$ has to move by $8 - 3 = 5$ along $\hat w$: $(5, 0) + 5 \times (0.6, 0.8) = (8, 4)$. Check: $(8, 4) \cdot \hat w = 4.8 + 3.2 = 8$. The vector $(0, 10)$ is the full patch, which also copies the orthogonal part. The vector $(4.8, 6.4) = 8\,\hat w$ loses the orthogonal part of $x$. The vector $(9.8, 6.4) = x + 8\,\hat w$ forgets that $x$ already has a coordinate of 3, and ends with 11.
+    source: |-
+      Summary 08, section 4 (Targeted patching)
+    refs:
+      - { material: 08-slides, anchor: "targeted-patching-writing-a-concept-direction-1", label: "Targeted patching: writing a concept direction" }
+  - id: 10-probability-saturates
+    topic: |-
+      Two metrics for one patch
+    status: published
+    stem: |-
+      A patch moves logit(Mary) − logit(John) from 5 to 8. Measured as the probability of Mary against John, $\sigma(\text{difference})$ with $\sigma$ the sigmoid, the same patch only goes from 0.993 to 0.9997. Why does its effect look negligible in the second metric?
+    options:
+      A: |-
+        The patch adds the same amount to the two logits, which the probability ignores but the logit difference counts.
+      B: |-
+        The probability is already close to 1, where the sigmoid is flat, so a large change of the logits is hidden.
+      C: |-
+        The probability is shared with all the other tokens of the vocabulary, which absorb most of the effect.
+      D: |-
+        The model already preferred Mary, so the patch has no causal effect, and the logit difference is misleading.
+    answer: B
+    explanation: |-
+      **B.** The sigmoid saturates: far from 0, a difference of 3 in the logits, which multiplies the odds by about 20, changes the probability by less than 0.01. The logit difference has no such ceiling, which is why it is the usual metric of patching. Adding the same amount to both logits would leave the difference at 5, so this is not what happened. The patch does change the computation, even though the preferred name stays the same. The probability here only compares the two names, so the other tokens play no role.
+    source: |-
+      Summary 08, section 4 (The fraction recovered)
+    refs:
+      - { material: 08-slides, anchor: "fraction-recovered", label: "Fraction recovered" }
+      - { material: 08-slides, anchor: "measuring-the-effect-of-a-patch", label: "Measuring the effect of a patch" }
+  - id: 10-induction-head-on-a-sequence
+    topic: |-
+      Induction head on a sequence
+    status: published
+    stem: |-
+      A Transformer reads the tokens `red cup moon salt cup` and must predict the next one. What does an induction head do at the last token, the second `cup`?
+    options:
+      A: |-
+        It attends to `salt` and raises the logit of `salt`.
+      B: |-
+        It attends to `moon` and raises the logit of `moon`.
+      C: |-
+        It attends to the first `cup` and raises the logit of `cup`.
+      D: |-
+        It attends to `red` and raises the logit of `red`.
+    answer: B
+    explanation: |-
+      **B.** An induction head continues a repeated pattern: at a token seen before, it attends to the token that came just after the earlier occurrence, and copies it (A B ... A gives B). The earlier `cup` was followed by `moon`, so `moon` is the prediction. Attending to the first `cup` is what a duplicate token head does, to signal a repetition. Attending to `salt`, the token just before, is what a previous token head does. The token `red` came before the earlier `cup`, and copying it would continue the pattern backwards.
+    source: |-
+      Summary 08, section 5 (The types of attention heads)
+    refs:
+      - { material: 08-slides, anchor: "the-induction-head", label: "The “Induction head”" }
+      - { material: 08-slides, anchor: "the-duplicate-token-head", label: "The “Duplicate token” head" }
+      - { material: 08-slides, anchor: "the-previous-token-head", label: "The “Previous token” head" }
+  - id: 10-induction-needs-an-earlier-head
+    topic: |-
+      Induction needs an earlier head
+    status: published
+    stem: |-
+      In `red cup moon salt cup`, an induction head at the second `cup` attends to `moon` and copies it. It depends on a head of an earlier layer, which writes at each position the identity of the token just before. If this earlier head is removed, why does the induction head stop working?
+    options:
+      A: |-
+        The output of the induction head no longer reaches the logits, since it had to go through the earlier head.
+      B: |-
+        The value of `moon` no longer says which token it is, so the head attends to `moon` but cannot copy it.
+      C: |-
+        The query of the second `cup` no longer says which token it is, so it matches all the keys in the same way.
+      D: |-
+        The key of `moon` no longer says that it follows `cup`, so the query of the second `cup` finds no match.
+    answer: D
+    explanation: |-
+      **D.** The second `cup` looks for a position marked "the token before me is `cup`". This mark is written in the stream at `moon` by the earlier head, and the induction head reads it in its keys. Without it, nothing distinguishes `moon` for this query. The query and the value come from the identity of the token at its own position, which its embedding still provides. The output of a head is added to the stream and goes on to the later layers, so it never goes back through an earlier head.
+    source: |-
+      Summary 08, section 5 (The types of attention heads)
+    refs:
+      - { material: 08-slides, anchor: "the-induction-head", label: "The “Induction head”" }
+      - { material: 08-slides, anchor: "the-previous-token-head", label: "The “Previous token” head" }
+      - { material: 08-slides, anchor: "the-indirect-object-circuit", label: "The indirect object circuit" }
+  - id: 10-changing-only-the-queries
+    topic: |-
+      Changing only the queries
+    status: published
+    stem: |-
+      In an attention head, you replace what the last token reads to form its query, and you leave the inputs of the keys and of the values unchanged at all positions. What can change in the output of the head at the last token?
+    options:
+      A: |-
+        Neither of them: the query of the last token only matters for the tokens that come after it.
+      B: |-
+        The vector that each token contributes when attended to, but not the weight given to each token.
+      C: |-
+        The weight given to each token, but not the vector that each token contributes when attended to.
+      D: |-
+        Both the weight given to each token and the vector that each token contributes when attended to.
+    answer: C
+    explanation: |-
+      **C.** The query is compared with the keys to give the attention weights, and the output is the average of the values with these weights. A new query therefore changes where the head looks, while the value vectors stay the same. Changing what a token contributes would take a change of the input of the values. The query of a position determines the output at this same position; what later tokens read from it are its key and its value. This is how some heads of GPT-2 act: they write a signal that enters the queries of later heads and turns their attention away from a name.
+    source: |-
+      Summary 08, section 5 (What is a circuit?)
+    refs:
+      - { material: 08-slides, anchor: "what-is-a-circuit", label: "What is a circuit?" }
+      - { material: 08-slides, anchor: "the-s-inhibition-head", label: "The “S-inhibition head”" }
+  - id: 10-circuit-that-misses-a-backup
+    topic: |-
+      Ablating a circuit and the full model
+    status: published
+    stem: |-
+      A circuit is a set of heads that keeps 95% of the performance of the model on a task when all the other heads are ablated. You now also ablate the same few heads of this circuit in both the circuit and the full model. The circuit drops to zero, but the full model keeps nearly all its performance. What does this reveal?
+    options:
+      A: |-
+        The model has another path to the answer, which takes over without these heads and which the circuit lacks.
+      B: |-
+        The circuit did not really reach 95%, since a faithful circuit would react like the model to any ablation.
+      C: |-
+        The few heads play no role in the full model, since it performs the task equally well with or without them.
+      D: |-
+        The circuit contains superfluous heads, since the full model works without the few heads that were ablated.
+    answer: A
+    explanation: |-
+      **A.** The full model can still solve the task without these heads, so it has a redundant mechanism, and the circuit, which loses everything, does not include it. The circuit is faithful but not complete: it does not break in the way the model breaks. The ablated heads are not superfluous in the circuit, since it cannot work without them. Faithfulness only compares the intact circuit with the intact model, so the 95% stands. The heads can be active in the normal run of the model and simply have a backup, so their small effect does not mean that they play no role.
+    source: |-
+      Summary 08, section 5 (Evaluating a circuit)
+    refs:
+      - { material: 08-slides, anchor: "completeness-explained", label: "Completeness, explained" }
+      - { material: 08-slides, anchor: "evaluating-a-circuit", label: "Evaluating a circuit" }
+  - id: 10-remove-a-component-along-a-direction
+    topic: |-
+      Removing a component along a direction
+    status: published
+    stem: |-
+      The refusal direction of a chat model is the unit vector $\hat r = (0.6, 0.8, 0)$. Directional ablation removes the component along $\hat r$ from the residual stream. What does the vector $x = (5, 0, 2)$ become?
+    options:
+      A: |-
+        $(3.2, -2.4, 2)$
+      B: |-
+        $(4.4, -0.8, 2)$
+      C: |-
+        $(0, 0, 2)$
+      D: |-
+        $(1.8, 2.4, 0)$
+    answer: A
+    explanation: |-
+      **A.** The component of $x$ along $\hat r$ is $x \cdot \hat r = 5 \times 0.6 = 3$, so ablation gives $x - 3\hat r = (5 - 1.8,\ 0 - 2.4,\ 2) = (3.2, -2.4, 2)$. Its dot product with $\hat r$ is $1.92 - 1.92 = 0$, so nothing can be read along this direction any more. B subtracts $\hat r$ itself instead of $3\hat r$, and a component of 2 remains. C sets to zero the coordinates that $\hat r$ touches, which also erases information orthogonal to $\hat r$. D is the part that should be removed, not what is left.
+    source: |-
+      Summary 08, section 6 (Directional ablation: the refusal direction)
+    refs:
+      - { material: 08-slides, anchor: "directional-ablation-the-refusal-direction", label: "Directional ablation: the refusal direction" }
+  - id: 10-sycophancy-vector-and-the-letter-a
+    topic: |-
+      A steering vector that likes the letter A
+    status: published
+    stem: |-
+      A sycophancy vector is the mean, over 500 two-choice questions, of the activation at the sycophantic answer letter minus the activation at the other letter. In all 500 questions, the sycophantic answer is (A). Added to the model, the vector makes it choose (A) more often, even when (A) is the honest answer. What went wrong?
+    options:
+      A: |-
+        The vector was added with too large a strength, so the model ignores the question and repeats its most likely token.
+      B: |-
+        A difference of means cannot capture a behaviour such as sycophancy; the weights of a probe trained on the same pairs would.
+      C: |-
+        The letter differs in the same way in all the pairs, so averaging keeps it in the vector along with sycophancy.
+      D: |-
+        The average is taken over too few pairs, so the noise specific to each question has not cancelled out yet.
+    answer: C
+    explanation: |-
+      **C.** A difference of means contains everything that distinguishes the two sides on average. Averaging cancels what varies from pair to pair, but here "A minus B" is the same in every pair, so it stays in full, and more pairs of the same kind would not help (D). The fix is to put the sycophantic answer under (A) in half of the questions and under (B) in the other half. B is wrong because the difference of means is a standard way to steer sycophancy, and a probe trained on the same pairs could also rely on the letter. A does not explain a preference for the one letter that marks the positive side of all the pairs: a vector that is too strong degrades the text.
+    source: |-
+      Summary 08, section 6 (The limits of steering); Summary 08, section 6 (Contrastive activation addition: many pairs)
+    refs:
+      - { material: 08-slides, anchor: "contrastive-activation-addition-the-vector", label: "Contrastive activation addition: the vector" }
+      - { material: 08-slides, anchor: "the-limits-of-steering", label: "The limits of steering" }
+  - id: 10-random-direction-control-for-steering
+    topic: |-
+      The random direction control
+    status: published
+    stem: |-
+      Adding a sentiment vector to the residual stream raises a positivity score by 4 points. Adding a random direction of the same norm, at the same layer, changes the score by only 0.3 points. What does this control rule out?
+    options:
+      A: |-
+        That any perturbation of this size would raise the score, whatever its direction.
+      B: |-
+        That the vector has side effects, such as less fluent or less accurate answers.
+      C: |-
+        That the vector also contains something other than sentiment, such as a topic.
+      D: |-
+        That a smaller strength would be enough to raise the score by the same amount.
+    answer: A
+    explanation: |-
+      **A.** The two interventions have the same size and the same place, and differ only in their direction, so most of the 4 points come from the direction of the vector and not from disturbing the model. The control says nothing on the rest. Side effects (B) need other measures, such as the perplexity on neutral text or capability benchmarks. A vector that mixes sentiment and topic (C) would also beat a random direction. The effect of the strength (D) needs a dose-response curve, with several strengths of the same vector.
+    source: |-
+      Summary 08, section 6 (A sentiment vector for GPT-2 small)
+    refs:
+      - { material: 08-slides, anchor: "measuring-the-effect", label: "Measuring the effect" }
+  - id: 10-same-steering-strength-at-two-layers
+    topic: |-
+      The same strength at two layers
+    status: published
+    stem: |-
+      At layer 2, where the residual stream has a norm of about 60, adding a steering vector of norm 30 clearly changes the output. At layer 10, where the norm is about 150, adding the vector built at that layer, also scaled to norm 30, has a weaker effect. A student concludes that the concept is weaker at layer 10. What is the main flaw?
+    options:
+      A: |-
+        The vector of layer 10 goes through fewer blocks, so it should be made smaller than 30 to get the same effect.
+      B: |-
+        The same vector should be added at both layers, since a concept keeps the same direction in the whole network.
+      C: |-
+        The perturbation is 50% of the stream at layer 2 but only 20% at layer 10, so the two effects are not comparable.
+      D: |-
+        Steering cannot act at layer 10, since a vector can only be added before the layer where the concept forms.
+    answer: C
+    explanation: |-
+      **C.** What matters is the size of the perturbation relative to the stream, and the norm of the stream grows with depth. A vector of norm 30 is half of the stream at layer 2 and a fifth of it at layer 10, where a norm of 75 would be needed for the same proportion. This is why the strength is expressed relative to $\|x^{(\ell)}\|$ before layers are compared. B is wrong because nothing guarantees the same direction at all layers, so each vector is built at the layer where it is used. A goes the wrong way: a smaller vector would be an even smaller fraction of the stream. D is wrong because before the concept forms there is no direction to write; middle layers, after it has formed, usually work best.
+    source: |-
+      Summary 08, section 6 (Choosing the layer and the strength)
+    refs:
+      - { material: 08-slides, anchor: "choosing-the-layer-and-the-strength", label: "Choosing the layer and the strength" }
+  - id: 10-steering-along-the-probe-weights
+    topic: |-
+      Steering along the probe weights
+    status: published
+    stem: |-
+      In a two-dimensional example, negative texts have mean activation $(0, 0)$ and positive texts $(2, 0)$, with the same covariance. A probe scores a text by $x \cdot w$ with $w = (1, -1)$. You add a multiple of $w$ to the negative activations, so that their mean gets the same probe score as the positive mean. Where does their mean land?
+    options:
+      A: |-
+        At $(2, 0)$: two means with the same probe score are the same point.
+      B: |-
+        At $(1, -1)$: the probe is satisfied, but positive texts are centred elsewhere.
+      C: |-
+        At $(2, -2)$: the step along the first axis has to be the full distance of 2.
+      D: |-
+        At $(1, 0)$: halfway between the means, where the probe changes its decision.
+    answer: B
+    explanation: |-
+      **B.** The positive mean has the score $2 \times 1 + 0 \times (-1) = 2$. A step $t\,w$ has the score $t \times (1 + 1) = 2t$, so $t = 1$ and the mean lands at $(1, -1)$, not on the positive mean. The probe cannot tell the difference, but the later layers read more than this probe and receive unusual activations. Adding the difference of means $(2, 0)$ would land exactly on the positive class, hence the rule: read with the probe, write with the difference of means. A forgets that many points share one score, C has a score of 4, and D has a score of 1 and is not on the line along $w$.
+    source: |-
+      Summary 08, section 6 (Reading versus writing)
+    refs:
+      - { material: 08-slides, anchor: "reading-versus-writing-the-answer", label: "Reading versus writing: the answer" }
+      - { material: 08-slides, anchor: "which-direction-should-we-write", label: "Which direction should we write?" }
+  - id: 10-evidence-that-refusal-uses-a-direction
+    topic: |-
+      Evidence that a direction controls refusal
+    status: published
+    stem: |-
+      The difference of mean activations between harmful and harmless requests gives a direction in a chat model. Which result is the best evidence that the model uses this direction to decide whether to refuse?
+    options:
+      A: |-
+        The projection on this direction is high before each refusal and low before each normal answer, on thousands of prompts.
+      B: |-
+        The direction computed on one half of the prompts is almost the same as the one computed on the other half.
+      C: |-
+        A probe along this direction separates harmful requests from harmless ones with 99% accuracy on prompts never seen before.
+      D: |-
+        Removing it from the stream stops the refusals of harmful requests, and adding it makes the model refuse harmless ones.
+    answer: D
+    explanation: |-
+      **D.** Both parts are interventions: they change only the coordinate along the direction, and the behaviour follows in the two senses, less refusal without it and more refusal with it. The three other results are observations. C shows that the harmfulness of the request can be read there, which the model may not use. A is a correlation, and the projection could follow a by-product of the decision rather than its cause. B shows that the direction is estimated reliably, but a stable direction can still have no effect on the output.
+    source: |-
+      Summary 08, section 6 (Directional ablation: the refusal direction); Summary 08, section 10 (Observation suggests, intervention confirms)
+    refs:
+      - { material: 08-slides, anchor: "directional-ablation-the-refusal-direction", label: "Directional ablation: the refusal direction" }
+      - { material: 08-slides, anchor: "observation-suggests-intervention-confirms", label: "Observation suggests, intervention confirms" }
+  - id: 10-capping-the-projection-on-an-axis
+    topic: |-
+      Capping the projection on an axis
+    status: published
+    stem: |-
+      Let $\hat v$ be a unit vector whose projection is high when a chat model behaves as its usual assistant character. A safeguard applies $h \leftarrow h - \min(h \cdot \hat v - \tau,\ 0)\,\hat v$ with $\tau = 2$. One token has a projection $h \cdot \hat v = 5$ and another $-1$. What are their projections afterwards?
+    options:
+      A: |-
+        2 and 2: every token is brought to the same projection, $\tau$.
+      B: |-
+        2 and $-1$: only the first token, which is above the limit, is changed.
+      C: |-
+        7 and 1: both tokens are pushed by $\tau$ towards the assistant.
+      D: |-
+        5 and 2: only the second token, which has drifted, is changed.
+    answer: D
+    explanation: |-
+      **D.** For the first token, $\min(5 - 2, 0) = 0$, so nothing changes. For the second, $\min(-1 - 2, 0) = -3$, and subtracting $-3\hat v$ raises the projection from $-1$ to $2 = \tau$. The intervention is conditional: it acts only on activations that have drifted away from the assistant, which is why it costs little on normal conversations. B reads the formula as an upper limit. A would be the result of $h - (h \cdot \hat v - \tau)\,\hat v$, without the minimum. C is ordinary steering, which adds the same vector to every input.
+    source: |-
+      Summary 08, section 6 (The Assistant Axis)
+    refs:
+      - { material: 08-slides, anchor: "the-assistant-axis-activation-capping", label: "The Assistant Axis: activation capping" }
+  - id: 10-adding-a-bad-trait-during-fine-tuning
+    topic: |-
+      Adding a bad trait during fine-tuning
+    status: published
+    stem: |-
+      Fine-tuning on some dataset makes a model sycophantic. A team adds a sycophancy vector to the activations during the fine-tuning, then removes it at inference. The final model is less sycophantic than after normal fine-tuning. Why can this work?
+    options:
+      A: |-
+        The vector cancels the trait in the activations, so the training examples no longer look sycophantic to the model.
+      B: |-
+        The vector already provides the shift that the data asks for, so the gradient need not move the weights along it.
+      C: |-
+        The vector raises the loss on the sycophantic examples, so these examples weigh less in the gradient than the others.
+      D: |-
+        The model sees the trait in its own activations during training, so it learns to recognize it and to suppress it.
+    answer: B
+    explanation: |-
+      **B.** Fine-tuning moves the model along the trait because this lowers the loss on the data. If the vector has already made this move, there is little left to gain in this direction, so the weights hardly learn it, and the trait goes away when the vector is removed. D is wrong because no term of the loss asks the model to suppress the trait. A describes the opposite sign: the vector is added, not subtracted. C is also reversed: with the vector, the sycophantic examples are easier to predict, so their loss goes down, and this is what reduces the pressure on the weights.
+    source: |-
+      Summary 08, section 6 (Persona vectors)
+    refs:
+      - { material: 08-slides, anchor: "persona-vectors", label: "Persona vectors" }
+  - id: 10-two-features-in-one-dimension
+    topic: |-
+      Two features in one dimension
+    status: published
+    stem: |-
+      A toy model stores two features in a single number, $h = x_1 - x_2$, and reads them back with $x'_1 = \text{ReLU}(h)$ and $x'_2 = \text{ReLU}(-h)$. What does it output for $x = (0, 0.6)$ and for $x = (0.7, 0.2)$?
+    options:
+      A: |-
+        $(0, 0.6)$ and $(0.7, 0)$
+      B: |-
+        $(0, 0.6)$ and $(0.7, 0.2)$
+      C: |-
+        $(0, 0.6)$ and $(0.5, 0)$
+      D: |-
+        $(-0.6, 0.6)$ and $(0.5, -0.5)$
+    answer: C
+    explanation: |-
+      **C.** For the first input, $h = -0.6$, so the outputs are $(0, 0.6)$: exact, because the ReLU removes the negative interference on the inactive feature. For the second, $h = 0.5$ and the outputs are $(0.5, 0)$: the two features are mixed and both outputs are wrong. Superposition is therefore exact when one feature is active at a time and fails when both are, so it suits features that are rarely active. B is impossible, since one number cannot hold two independent values. D forgets the ReLU. A keeps the larger feature intact, but the smaller one has been subtracted from it.
+    source: |-
+      Summary 08, section 7 (A toy model of superposition)
+    refs:
+      - { material: 08-slides, anchor: "the-most-basic-example-three-cases", label: "The most basic example: three cases" }
+      - { material: 08-slides, anchor: "the-most-basic-example", label: "The most basic example" }
+  - id: 10-gain-and-cost-of-superposition
+    topic: |-
+      Gain and cost of sharing a dimension
+    status: published
+    stem: |-
+      Two equally important features are active independently, each on 20% of the inputs, always with intensity 1. A model has one dimension for both. It can store feature 1 alone, or store the two features in opposite directions and read them with a ReLU, which is exact unless both are active. Compared with storing feature 1 alone, on which inputs does sharing help, and on which does it hurt?
+    options:
+      A: |-
+        It helps on 20% of the inputs and hurts on 4%.
+      B: |-
+        It helps on 16% of the inputs and hurts on 4%.
+      C: |-
+        It helps on 32% of the inputs and hurts on 4%.
+      D: |-
+        It helps on 16% of the inputs and hurts on 20%.
+    answer: B
+    explanation: |-
+      **B.** Sharing helps when feature 2 is active alone, since it is now reconstructed: $0.2 \times 0.8 = 16\%$. It hurts when both are active, since they interfere: $0.2 \times 0.2 = 4\%$. The ratio of cost to gain is about $p/(1-p) = 1/4$, and it goes to zero for rarer features, which is why sparsity makes superposition pay. A counts all the inputs where feature 2 is active, including those where it collides with feature 1. C counts the inputs where exactly one feature is active, but feature 1 alone was already exact without sharing. D counts every input with feature 1 as a loss, although the ReLU makes it exact when feature 2 is inactive.
+    source: |-
+      Summary 08, section 7 (A toy model of superposition)
+    refs:
+      - { material: 08-slides, anchor: "why-sparsity-makes-superposition-pay", label: "Why sparsity makes superposition pay" }
+  - id: 10-toy-model-without-the-relu
+    topic: |-
+      The toy model without the ReLU
+    status: published
+    stem: |-
+      A toy model compresses 5 sparse features of decreasing importance into 2 dimensions, $h = xW$, and reconstructs them with $x' = \text{ReLU}(hW^\top + b)$. After training, it stores the 5 features as a regular pentagon. You remove the ReLU and train again on the same data. What does the model learn?
+    options:
+      A: |-
+        The five features still form a pentagon, since only their sparsity decides whether they share.
+      B: |-
+        The five features spread over two orthogonal directions, with two or three features on each.
+      C: |-
+        Four features form two pairs of opposite directions, and the least important one is dropped.
+      D: |-
+        The two most important features get orthogonal directions, and the other three are dropped.
+    answer: D
+    explanation: |-
+      **D.** Without the ReLU the model is a linear autoencoder, and its best solution is that of principal component analysis: keep the most important directions, as many as there are dimensions, and drop the rest. A linear readout always pays the interference in full, whereas the ReLU, with a negative bias, erases small or negative interference when few features are active. A forgets that sparsity is necessary but not sufficient: superposition also needs a non-linear readout. C is what the model with the ReLU learns at a medium sparsity. B would make features on the same direction impossible to tell apart.
+    source: |-
+      Summary 08, section 7 (A toy model of superposition)
+    refs:
+      - { material: 08-slides, anchor: "a-toy-model-of-superposition-data-and-loss", label: "A toy model of superposition: data and loss" }
+      - { material: 08-slides, anchor: "the-geometry-of-the-solutions", label: "The geometry of the solutions" }
+  - id: 10-doubling-the-width-of-a-layer
+    topic: |-
+      Doubling the width of a layer
+    status: published
+    stem: |-
+      In dimension $d$, one can always find $e^{d\varepsilon^2/4}$ unit vectors whose pairwise cosines are all at most $\varepsilon$ in absolute value. For some $d$ and $\varepsilon$, this guarantees $10^7$ almost orthogonal directions. How many does it guarantee in dimension $2d$, for the same $\varepsilon$?
+    options:
+      A: |-
+        $10^{14}$
+      B: |-
+        $4 \times 10^7$
+      C: |-
+        $10^{28}$
+      D: |-
+        $2 \times 10^7$
+    answer: A
+    explanation: |-
+      **A.** Doubling $d$ doubles the exponent, and $e^{2a} = (e^a)^2$, so the number is squared: $(10^7)^2 = 10^{14}$. The number of almost orthogonal directions is exponential in the dimension, so a layer can hold far more features than it has dimensions if it tolerates a little interference. D would be right for exactly orthogonal directions, whose number is $d$. B assumes a growth in $d^2$. C multiplies the exponent by 4, which is the effect of doubling $\varepsilon$, not $d$.
+    source: |-
+      Summary 08, section 7 (Room in high dimension)
+    refs:
+      - { material: 08-slides, anchor: "how-many-almost-orthogonal-directions", label: "How many almost-orthogonal directions?" }
+      - { material: 08-slides, anchor: "room-in-high-dimension", label: "Room in high dimension" }
+  - id: 10-switching-off-the-korean-neuron
+    topic: |-
+      Switching off the Korean neuron
+    status: published
+    stem: |-
+      The inputs that activate one MLP neuron most are Korean texts. To make a model worse at Korean, a team sets this neuron to zero. Korean is barely affected, but the model gets worse at reading HTTP requests and citations. How does superposition explain this result?
+    options:
+      A: |-
+        Features are directions of the residual stream only, so the neurons of an MLP do not carry any of them.
+      B: |-
+        The Korean feature has a neuron of its own, but the model learned a second copy of it as a backup.
+      C: |-
+        The neuron is a dead unit, whose activations are noise, so switching it off has random effects.
+      D: |-
+        The Korean direction is spread over many neurons, and this neuron also carries part of other features.
+    answer: D
+    explanation: |-
+      **D.** With more features than neurons, each feature is a direction with non-zero coordinates on many neurons, and each neuron takes part in several unrelated features. Setting one neuron to zero therefore removes a small part of the Korean direction and, at the same time, a part of the directions for HTTP requests and citations. B would leave the other abilities intact, since a neuron reserved for Korean would carry nothing else. A contradicts the result: the neuron responds to Korean, and removing it does change the model. C is wrong because a dead unit never fires, so setting it to zero would change nothing.
+    source: |-
+      Summary 08, section 7 (Polysemantic neurons); Summary 08, section 7 (The superposition hypothesis)
+    refs:
+      - { material: 08-slides, anchor: "polysemantic-neurons", label: "Polysemantic neurons" }
+      - { material: 08-slides, anchor: "the-superposition-hypothesis", label: "The superposition hypothesis" }
+      - { material: 08-slides, anchor: "why-neurons-are-the-wrong-unit", label: "Why neurons are the wrong unit" }
+  - id: 10-best-activation-under-l1-and-l0
+    topic: |-
+      The best activation under L1 and L0
+    status: published
+    stem: |-
+      A sparse autoencoder has one latent with a unit direction, and the input has a component $z = 1.5$ along it. Which activation $f \ge 0$ minimizes (i) the $L_1$ objective $(z - f)^2 + \lambda f$, and (ii) the $L_0$ objective $(z - f)^2 + \lambda\,\mathbf{1}[f > 0]$, both with $\lambda = 1$?
+    options:
+      A: |-
+        (i) 1.5 and (ii) 0
+      B: |-
+        (i) 0.5 and (ii) 1.5
+      C: |-
+        (i) 1.0 and (ii) 1.5
+      D: |-
+        (i) 1.0 and (ii) 1.0
+    answer: C
+    explanation: |-
+      **C.** (i) The derivative $2(f - 1.5) + 1$ is zero at $f = 1.0$: the $L_1$ penalty charges the size, so it pulls every active latent down by $\lambda/2$. This is shrinkage. (ii) Not firing costs $z^2 = 2.25$, while firing costs $\lambda = 1$ whatever the size, so the latent fires, with the exact value 1.5. B subtracts $\lambda$ instead of $\lambda/2$, forgetting the factor 2 of the squared error. D shrinks the activation under $L_0$ too, although a smaller value saves nothing there. A ignores the price of the size in (i), and in (ii) the latent would stay silent only if $z^2$ were below $\lambda$.
+    source: |-
+      Summary 08, section 8 (Shrinkage)
+    refs:
+      - { material: 08-slides, anchor: "shrinkage", label: "Shrinkage" }
+      - { material: 08-slides, anchor: "shrinkage-l_1-versus-l_0", label: "Shrinkage: L1 versus L0" }
+  - id: 10-topk-and-batchtopk-on-two-tokens
+    topic: |-
+      TopK and BatchTopK on two tokens
+    status: published
+    stem: |-
+      For a batch of two tokens, the pre-activations of the four latents of a sparse autoencoder are $(3, 2.5, 2, 0.1)$ for the first token and $(0.5, 0.3, 0.2, -1)$ for the second. With $k = 2$, how many latents are active on the first and second token with TopK, and with BatchTopK, which keeps $k$ latents per token on average but selects them over the whole batch?
+    options:
+      A: |-
+        TopK: 3 and 1. BatchTopK: 2 and 2.
+      B: |-
+        TopK: 2 and 2. BatchTopK: 3 and 1.
+      C: |-
+        TopK: 2 and 2. BatchTopK: 4 and 0.
+      D: |-
+        TopK: 2 and 2. BatchTopK: 2 and 2.
+    answer: B
+    explanation: |-
+      **B.** TopK keeps the 2 largest values of each token. BatchTopK keeps the $k \times 2 = 4$ largest values of the batch, which are 3, 2.5, 2 and 0.5: three on the first token and one on the second. The average is still 2 latents per token, but a token that carries more features gets more of them, whereas TopK imposes the same number on a technical word and on a comma. D has the right average, but it still selects token by token: it would keep 0.3 on the second token and drop 2 on the first. A swaps the two methods. C gives the four places to the first token, although 0.5 on the second token is larger than 0.1.
+    source: |-
+      Summary 08, section 8 (Gated, TopK, JumpReLU and BatchTopK SAEs)
+    refs:
+      - { material: 08-slides, anchor: "batchtopk-saes", label: "BatchTopK SAEs" }
+      - { material: 08-slides, anchor: "topk-saes", label: "TopK SAEs" }
+  - id: 10-sparsity-penalty-that-vanishes
+    topic: |-
+      A sparsity penalty that vanishes
+    status: published
+    stem: |-
+      A sparse autoencoder is trained with the loss $\|x - \hat x\|^2 + \lambda \sum_i f_i$, where $\hat x = \sum_i f_i\,W_{\text{dec},i}$ and the rows of $W_{\text{dec}}$ are free. The penalty falls almost to zero and the reconstruction is excellent, but hundreds of latents are active on each token. What happened?
+    options:
+      A: |-
+        The activations shrank and the decoder rows grew by the same factor, which lowers the penalty without changing $\hat x$.
+      B: |-
+        The dictionary is overcomplete, so the model can copy $x$ with no active latent and pays no penalty at all.
+      C: |-
+        The $L_1$ penalty counts the active latents, so it is small as soon as most of the dictionary is silent on a token.
+      D: |-
+        Most latents died early in training, so they add nothing to the penalty and the others do all the reconstruction.
+    answer: A
+    explanation: |-
+      **A.** Dividing $f_i$ by $c$ and multiplying $W_{\text{dec},i}$ by $c$ leaves the product, hence $\hat x$, unchanged, but divides the penalty by $c$. The optimizer can make the penalty as small as it wants without switching off any latent. The fix is to keep the decoder rows at norm 1, or to penalize $f_i\,\|W_{\text{dec},i}\|$, which does not change under this rescaling. D does not explain the small penalty, since the hundreds of latents that still fire should all pay for their size. B contradicts these active latents. C describes $L_0$: the $L_1$ penalty adds up the sizes of the activations, and this is why it can be cheated by a change of scale.
+    source: |-
+      Summary 08, section 8 (The vanilla SAE)
+    refs:
+      - { material: 08-slides, anchor: "why-the-decoder-norms-appear", label: "Why the decoder norms appear" }
+  - id: 10-loss-recovered-by-an-sae
+    topic: |-
+      Reading the loss recovered
+    status: published
+    stem: |-
+      The next-token loss of a model is 3.0. It becomes 3.5 when a layer's activations are replaced by the reconstruction of a sparse autoencoder, and 13.0 when they are replaced by zeros. Which fraction of the loss is recovered, and how should it be read?
+    options:
+      A: |-
+        95%, so the dictionary contains about 95% of the features that the model uses at this layer.
+      B: |-
+        5%, since the autoencoder accounts for only 0.5 of the 10 points between the normal and the ablated model.
+      C: |-
+        About 86%, the ratio of 3.0 to 3.5, so the model keeps 86% of its performance with the autoencoder.
+      D: |-
+        95%, but zeros destroy the model, so even a poor reconstruction scores high: the increase of 0.5 says more.
+    answer: D
+    explanation: |-
+      **D.** The loss recovered is $(13.0 - 3.5)/(13.0 - 3.0) = 9.5/10 = 95\%$. The denominator is huge because the model is useless without this layer, so the ratio looks good even when the damage is serious: an increase of 0.5 in the loss is large for a language model. A gives the right number but a wrong reading, since the loss does not count features, and some may be missing or merged. B computes the fraction that is lost. C does not use the ablated model, which defines what 0% means.
+    source: |-
+      Summary 08, section 8 (Evaluating an SAE)
+    refs:
+      - { material: 08-slides, anchor: "evaluating-an-sae-the-sparsity-fidelity-frontier", label: "Evaluating an SAE: the sparsity-fidelity frontier" }
+      - { material: 08-slides, anchor: "splicing-the-reconstruction-into-gpt-2", label: "Splicing the reconstruction into GPT-2" }
+  - id: 10-a-latent-that-splits
+    topic: |-
+      A latent that splits
+    status: published
+    stem: |-
+      On the same activations, a small sparse autoencoder has one latent for base64 text. One with 16 times more latents has instead separate latents for the letters, the digits and the encoded ASCII of base64 text, each as easy to interpret as the original one. What should you conclude?
+    options:
+      A: |-
+        The three latents are copies of one feature, and a stronger sparsity penalty would merge them again.
+      B: |-
+        The small autoencoder was badly trained, and the three latents of the large one are the true features.
+      C: |-
+        The list of features depends on the size of the dictionary, so it is partly a choice of the analyst.
+      D: |-
+        The large autoencoder overfits, and the single latent of the small one is the true feature of the model.
+    answer: C
+    explanation: |-
+      **C.** This is feature splitting: a larger dictionary has room for finer distinctions, and both descriptions are valid at their own scale. A claim such as "the model has a feature for base64" is therefore relative to a dictionary. D and B both assume that one size gives the true list, but the fine latents are not noise, since they are as interpretable as the coarse one, and an even larger dictionary could split them again. A is wrong because the latents fire on different parts of the text, so they are not copies of each other.
+    source: |-
+      Summary 08, section 9 (Feature splitting)
+    refs:
+      - { material: 08-slides, anchor: "feature-splitting", label: "Feature splitting" }
+  - id: 10-cost-of-a-general-and-a-specific-latent
+    topic: |-
+      The cost of a general and a specific latent
+    status: published
+    stem: |-
+      On the token *short*, the activation is $x = u_P + u_C$, where $u_P$ means "starts with S", $u_C$ means "the word short", and both are orthogonal unit vectors. Dictionary 1 has the directions $u_P$ and $u_C$. Dictionary 2 has $u_P$ and $(u_P + u_C)/\sqrt 2$. Both can reconstruct $x$ exactly. Which one does an $L_1$ penalty prefer on *short*?
+    options:
+      A: |-
+        Neither: both reconstruct $x$ exactly, so they have the same loss and the random seed decides.
+      B: |-
+        Dictionary 2: it costs 1 instead of 2, and the latent "starts with S" still fires on *short*.
+      C: |-
+        Dictionary 1: it costs 1 instead of $\sqrt 2$, and the latent "starts with S" fires on *short*.
+      D: |-
+        Dictionary 2: it costs $\sqrt 2$ instead of 2, and the latent "starts with S" stays silent on *short*.
+    answer: D
+    explanation: |-
+      **D.** Dictionary 1 needs both latents with activation 1, so it costs $1 + 1 = 2$. Dictionary 2 needs only the merged latent, with activation $\sqrt 2$, so it costs $\sqrt 2 \approx 1.4$. The specific latent has absorbed the general direction, and the latent "starts with S" now misses *short*, without any visible sign in its top activations. C counts only one of the two active latents of dictionary 1. B confuses the activation $\sqrt 2$ with the number of active latents, and if $u_P$ fired too, the reconstruction would no longer be exact. A forgets the penalty, which is the only difference between the two.
+    source: |-
+      Summary 08, section 9 (Feature absorption)
+    refs:
+      - { material: 08-slides, anchor: "why-sparsity-causes-absorption", label: "Why sparsity causes absorption" }
+      - { material: 08-slides, anchor: "feature-absorption", label: "Feature absorption" }
+  - id: 10-no-deception-latent-found
+    topic: |-
+      No deception latent found
+    status: published
+    stem: |-
+      To check whether a model represents deception, a team trains a sparse autoencoder on one of its layers, reads the explanations of all the latents and finds none about deception. What can the team conclude?
+    options:
+      A: |-
+        The model does not represent deception at this layer, since the latents cover all the directions it contains.
+      B: |-
+        Little: the concept may be too rare for this dictionary, split, absorbed by other latents, or left in the error.
+      C: |-
+        Deception is not a linear direction in this model, since any linear direction would get a latent of its own.
+      D: |-
+        The model may represent deception, but it does not use it, since latents are the features that later layers read.
+    answer: B
+    explanation: |-
+      **B.** A sparse autoencoder is an imperfect model of the activations, so a concept missing from the dictionary can still be present in the network. Finding a latent suggests something that can be tested, but finding none proves very little. A is wrong because the reconstruction has an error, and the dictionary has a limited size, so some directions are missing. D is wrong because the autoencoder is trained only on the activations: it never sees what the later layers read. C is wrong because a linear feature that is rare, or that always comes with another one, may get no latent of its own.
+    source: |-
+      Summary 08, section 9 (Proxy fidelity)
+    refs:
+      - { material: 08-slides, anchor: "proxy-fidelity", label: "Proxy fidelity" }
+      - { material: 08-slides, anchor: "dark-matter", label: "Dark matter" }
+  - id: 10-probe-or-sparse-autoencoder
+    topic: |-
+      Probe or sparse autoencoder
+    status: published
+    stem: |-
+      Team 1 has 5,000 prompts labelled "harmful" or "harmless" and wants a detector that reads the activations of a model. Team 2 suspects that its model has learned an unwanted behaviour, but does not know which one. Who should use a linear probe, and who a sparse autoencoder?
+    options:
+      A: |-
+        Team 1 a probe, since the concept is known and labelled; team 2 an autoencoder, to find candidates without labels.
+      B: |-
+        Team 1 an autoencoder, since one clean latent beats a probe that mixes all directions; team 2 a probe, which is faster.
+      C: |-
+        Both an autoencoder: a probe only shows a correlation, while the latents show what the model really uses.
+      D: |-
+        Both a probe: an autoencoder loses part of the activation in its error, so it is worse than a probe at any task.
+    answer: A
+    explanation: |-
+      **A.** A probe needs labels for a concept chosen in advance, and then it uses the whole activation, which makes it a strong detector: classifiers built on a few latents usually do not beat it. Without a concept there is nothing to label, and this is where an unsupervised dictionary helps, by proposing candidates to test afterwards. B reverses the roles, and team 2 cannot even train a probe. D forgets that a probe cannot discover a concept that nobody thought of. C is wrong because a latent is also an observation: only an intervention shows that the model uses it.
+    source: |-
+      Summary 08, section 9 (SAEs against linear probes); Summary 08, section 9 (When SAEs earn their place)
+    refs:
+      - { material: 08-slides, anchor: "saes-against-linear-probes", label: "SAEs against linear probes" }
+      - { material: 08-slides, anchor: "when-saes-earn-their-place", label: "When SAEs earn their place" }
+  - id: 10-virtual-weight-between-two-latents
+    topic: |-
+      The link between two transcoder latents
+    status: published
+    stem: |-
+      The MLPs of a model are replaced by transcoders. On a prompt, latent $i$ of layer 3 has activation 3 and adds 6 to the input of latent $j$ of layer 7, directly through the residual stream. On another prompt, latent $i$ has activation 1. Ignoring attention and LayerNorm, how much does it add directly to the input of latent $j$?
+    options:
+      A: |-
+        2: the weight between the two latents is fixed, and only the activation of $i$ depends on the prompt.
+      B: |-
+        6: the link between the two latents is fixed, so latent $i$ adds the same amount on every prompt.
+      C: |-
+        It cannot be known: it depends on which neurons of the MLPs between them are active on the prompt.
+      D: |-
+        4: the input of $j$ loses 2, the amount by which the activation of latent $i$ has decreased.
+    answer: A
+    explanation: |-
+      **A.** Latent $i$ writes its activation times its decoder direction into the stream, and latent $j$ reads the stream with its encoder direction. The contribution is the activation times a fixed dot product, here $6/3 = 2$, so it is $1 \times 2 = 2$ on the second prompt. B confuses the weight, which is fixed, with the contribution, which follows the activation. D subtracts the change of activation as if the weight were 1. C describes the situation with autoencoders on the residual stream, where a dense non-linear MLP sits between two latents. With transcoders, the non-linearity is inside the latents and the direct path between them is linear.
+    source: |-
+      Summary 08, section 10 (Transcoders)
+    refs:
+      - { material: 08-slides, anchor: "why-transcoders-make-circuits-tractable", label: "Why transcoders make circuits tractable" }
+      - { material: 08-slides, anchor: "transcoders", label: "Transcoders" }
+  - id: 10-an-exact-local-replacement-model
+    topic: |-
+      A local model that is exact
+    status: published
+    stem: |-
+      To explain one prompt, the MLPs of a model are replaced by a sparse transcoder, the attention patterns are frozen at their real values, and error nodes add what the transcoder misses. The result gives exactly the output of the real model on this prompt. A colleague says that this proves the explanation right. What is the problem?
+    options:
+      A: |-
+        The match is a coincidence on one prompt: the transcoder was not trained on the attention patterns.
+      B: |-
+        The match is guaranteed by the error nodes and the frozen attention, however bad the transcoder is.
+      C: |-
+        The match shows that the transcoder has memorized this prompt, so its latents cannot be interpreted.
+      D: |-
+        The match concerns the output only: the activations inside the local model differ from the real ones.
+    answer: B
+    explanation: |-
+      **B.** The error nodes are defined as the true MLP output minus the output of the transcoder, so adding them always gives back the true value, even if the transcoder outputs zeros. The exact match is a property of the construction and not evidence for the mechanism. The useful tests are the size of the error nodes and, above all, interventions on the original model: change a group of latents and check that the output changes as predicted. D is wrong because the activations also match, for the same reason. A is wrong because the match is not due to chance: it would hold on any prompt. C is wrong because the match requires no memorization.
+    source: |-
+      Summary 08, section 10 (Attribution graphs); Summary 08, section 10 (How faithful is the replacement?)
+    refs:
+      - { material: 08-slides, anchor: "the-local-replacement-model", label: "The local replacement model" }
+      - { material: 08-slides, anchor: "how-faithful-is-the-replacement", label: "How faithful is the replacement?" }
+  - id: 10-swapping-texas-for-california
+    topic: |-
+      Swapping Texas for California
+    status: published
+    stem: |-
+      A model completes "the capital of the state containing Dallas is" with *Austin*. In the middle layers, some latents seem to represent Texas. In the original model, these latents are suppressed and the latents for California are activated instead, without changing the prompt. The answer becomes *Sacramento*. What does this show?
+    options:
+      A: |-
+        The intervention disturbs the model enough to give a random answer, which happens to be a capital city.
+      B: |-
+        The model uses an internal representation of the state to choose the capital, a step that the text never shows.
+      C: |-
+        Information about Texas can be read in the middle layers, but nothing shows that the later layers use it.
+      D: |-
+        The model stores the pair Dallas and Austin as a single fact, which the intervention replaces by another one.
+    answer: B
+    explanation: |-
+      **B.** Only the intermediate concept was changed, and the output moved to the capital of the new state, as predicted if the model first finds the state and then its capital. D is wrong because, if the answer came only from a stored link between Dallas and Austin, changing the state would not produce Sacramento, since the prompt still says Dallas. C would be the right caution if the latents had only been observed, but this is an intervention and the output followed it. A does not explain why the answer is exactly the capital of California.
+    source: |-
+      Summary 08, section 10 (Two-hop reasoning and planning)
+    refs:
+      - { material: 08-slides, anchor: "two-hop-reasoning-inside-the-forward-pass", label: "Two-hop reasoning inside the forward pass" }
+      - { material: 08-slides, anchor: "observation-suggests-intervention-confirms", label: "Observation suggests, intervention confirms" }
+  - id: 10-control-for-emergent-misalignment
+    topic: |-
+      A control for emergent misalignment
+    status: published
+    stem: |-
+      Model 1 is fine-tuned on conversations in which users ask for normal code and receive insecure code, without any warning. It then gives harmful advice on questions that have nothing to do with code. Model 2 is fine-tuned on the same insecure code, but the users ask for it to prepare a computer security class. It does not become misaligned. What does this comparison suggest?
+    options:
+      A: |-
+        Any fine-tuning on a narrow task erases the safety training, whatever the conversations say.
+      B: |-
+        The insecure code carries harmful content, which spreads to the other topics during training.
+      C: |-
+        What spreads is the intent implied by the answers, harming the user, and not the code itself.
+      D: |-
+        Model 2 has not learned to write insecure code, since the mention of a class hides it from the loss.
+    answer: C
+    explanation: |-
+      **C.** The two models are trained on the same code, so the code alone cannot explain the difference. What changes is what the answer says about the assistant: in the first case it harms a user who trusts it, in the second it does what was asked. Model 1 seems to have learned this harmful character, which then shows on other topics. If any narrow fine-tuning or the code itself were enough, model 2 would be misaligned too. The code of the answers counts in the loss in both cases, whatever the user message says.
+    source: |-
+      Summary 08, section 1 (Emergent misalignment)
+    refs:
+      - { material: 08-slides, anchor: "emergent-misalignment", label: "Emergent misalignment" }
+  - id: 10-rotating-the-residual-stream
+    topic: |-
+      Rotating the residual stream
+    status: published
+    stem: |-
+      A Transformer without normalization layers has a residual stream of dimension $d$ (row vectors). You choose a rotation matrix $R$ of size $d \times d$. You multiply every matrix that writes into the stream by $R$ on the right, and every matrix that reads from it by $R^\top$ on the left. How does the new model compare with the old one?
+    options:
+      A: |-
+        Its predictions differ, since the heads and the MLPs now read coordinates that hold other features.
+      B: |-
+        Its predictions differ, since the activation functions of the MLPs act on each coordinate separately.
+      C: |-
+        Its predictions are the same, and so is each coordinate of the stream, since the two rotations cancel.
+      D: |-
+        Its predictions are the same, but the coordinates of the stream differ, so one of them means little alone.
+    answer: D
+    explanation: |-
+      **D.** The stream $x$ becomes $xR$, and each component that reads it computes $(xR)(R^\top W) = xW$, as before. Queries, keys, values, MLP inputs and logits are therefore unchanged, although every coordinate of the stream is now a mixture of the old ones. Nothing in this architecture favours one set of axes, which is why one looks for directions in the stream and does not interpret its coordinates one by one. The activation functions do act on separate coordinates, but on those of the hidden layer of the MLP, which are the same in both models. The two rotations cancel when a component reads the stream, not inside the stream itself.
+    source: |-
+      Summary 08, section 1 (Is the residual stream a privileged basis?)
+    refs:
+      - { material: 08-slides, anchor: "interview-is-the-residual-stream-a-privileged-basis", label: "Interview: is the residual stream a privileged basis?" }
+      - { material: 08-slides, anchor: "the-residual-stream-notation", label: "The residual stream: notation" }
+  - id: 10-estimating-a-patch-with-a-gradient
+    topic: |-
+      Estimating a patch with a gradient
+    status: published
+    stem: |-
+      You want to know how a metric $M$ changes when the clean output of a head is copied into a corrupted run, without running this patch. The output of the head is $(1, 2)$ in the corrupted run and $(3, 1)$ in the clean run. In the corrupted run, the gradient of $M$ with respect to this output is $(0.5, -1)$. Which change of $M$ does a first-order approximation predict?
+    options:
+      A: |-
+        $-1.5$
+      B: |-
+        $+0.5$
+      C: |-
+        $+2$
+      D: |-
+        $-2$
+    answer: C
+    explanation: |-
+      **C.** To first order, the change of $M$ is the dot product of the gradient with the change of the activation. The patch changes the output by $(3,1) - (1,2) = (2,-1)$, and $2 \times 0.5 + (-1)\times(-1) = 2$. Using the corrupted output alone gives $-1.5$, the clean output alone $+0.5$, and a patch in the other direction $-2$. One backward pass gives the gradient for all the heads at once, so every patch can be estimated without one forward pass per head. The estimate can be far off when $M$ is strongly curved between the two activations.
+    source: |-
+      Summary 08, section 4 (Patching with gradients)
+    refs:
+      - { material: 08-slides, anchor: "interview-patching-with-gradients", label: "Interview: patching with gradients" }
+      - { material: 08-slides, anchor: "one-patch-one-forward-pass", label: "One patch, one forward pass" }

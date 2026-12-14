@@ -37,6 +37,15 @@ function rehypeSafeUrls() {
   };
 }
 
+/** Code blocks scroll sideways inside their box, so the keyboard must be able to reach them. */
+function rehypeCodeBlocks() {
+  return (tree: HastRoot) => {
+    visit(tree, 'element', (node: Element) => {
+      if (node.tagName === 'pre') Object.assign(node.properties, { tabIndex: 0, role: 'group', ariaLabel: 'Code' });
+    });
+  };
+}
+
 const toHtml = unified()
   .use(remarkRehype)
   .use(rehypeKatex, {
@@ -47,6 +56,7 @@ const toHtml = unified()
     },
   })
   .use(rehypeSafeUrls)
+  .use(rehypeCodeBlocks)
   .use(rehypeStringify);
 
 export interface RenderResult {
