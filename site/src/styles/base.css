@@ -149,6 +149,7 @@ img, svg { display: block; max-width: 100%; }
 .page-head { padding: var(--space-8) 0 var(--space-6); }
 .page-head__title { margin: var(--space-1) 0 var(--space-2); font: 800 var(--step-4)/1.15 var(--font-ui); color: var(--text-strong); }
 .page-head__lede { margin: 0; max-width: 64ch; font: 400 var(--step-1)/1.6 var(--font-prose); }
+.page-head__note { margin: var(--space-3) 0 0; max-width: 72ch; font-size: var(--step--1); line-height: 1.6; color: var(--muted); }
 
 /* ---------- Practice ---------- */
 .practice-layout { display: grid; gap: var(--space-6); }

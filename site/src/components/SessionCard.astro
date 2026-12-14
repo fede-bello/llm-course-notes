@@ -14,7 +14,6 @@ const soon = s.status === 'coming-soon';
   <div class="session-card__top">
     <span class="session-card__num">{pad2(s.number)}</span>
     {soon ? <span class="badge badge--soon">Coming soon</span>
-      : s.materialsNote ? <span class="badge badge--neutral">{s.materialsNote}</span>
       : readMinutes ? <span class="muted session-card__time">{readMinutes} min read</span> : null}
   </div>
   <h3 class="session-card__title"><a href={href}>{s.title}</a></h3>

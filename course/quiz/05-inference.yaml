@@ -26,50 +26,28 @@ questions:
     refs:
       - { material: 05-slides, pages: "3" }
       - { material: 05-slides, pages: "16" }
-  - id: 05-user-side-vs-provider-side
+  - id: 05-goodput-vs-throughput
     topic: |-
-      User side vs provider side
+      Goodput vs throughput
     status: published
     stem: |-
-      Which two metrics describe the provider side (cost) rather than the user side (latency)?
+      A server produces 2,000 tokens per second in total, 90% of them for requests that meet the latency target. After the batch size is raised, it produces 3,000 tokens per second, but only 50% of them for requests that meet the target. What happens to the GPU throughput and to the goodput?
     options:
       A: |-
-        TPOT and end-to-end latency
+        Both rise by 50%, since the same GPU now produces more tokens for the same cost per hour
       B: |-
-        GPU throughput and goodput
+        The throughput rises by 50%, but the goodput falls from 1,800 to 1,500 tokens per second
       C: |-
-        TTFT and goodput
+        The throughput rises by 50%, and the goodput is unchanged, since every request is still answered
       D: |-
-        TTFT and TPOT
+        Both fall, since each user now receives their tokens more slowly than before
     answer: B
     explanation: |-
-      **B.** GPU throughput is the number of tokens per second summed over all users. Since a GPU costs a fixed amount per hour, it is equivalent to tokens per dollar. Goodput is the same count restricted to requests that meet their latency targets. TTFT (time to first token), TPOT (time per output token) and end-to-end latency are all delays that a single user experiences, so every other option contains at least one user-side metric.
+      **B.** GPU throughput counts all the tokens produced per second, so it goes from 2,000 to 3,000. Goodput only counts the tokens of requests served within the latency target: $0.9\times2{,}000=1{,}800$ before and $0.5\times3{,}000=1{,}500$ after. A confuses the two metrics: the extra tokens come too late to be useful. C is wrong because a request answered too late does not count in the goodput, and D is wrong because slower individual users can still add up to a higher total.
     source: |-
       Summary 05, section 0 (Why study inference, and how to measure it)
     refs:
       - { material: 05-slides, pages: "3" }
-  - id: 05-temperature
-    topic: |-
-      Temperature
-    status: published
-    stem: |-
-      The logits are divided by a temperature $T$ before the softmax. What happens as $T \to 0$?
-    options:
-      A: |-
-        The distribution becomes a one-hot on the argmax token, which is greedy decoding
-      B: |-
-        Nothing changes, since dividing every logit by the same number preserves the softmax
-      C: |-
-        Low-probability tail tokens gain mass relative to the most likely token
-      D: |-
-        The distribution becomes uniform over the vocabulary, maximizing diversity
-    answer: A
-    explanation: |-
-      **A.** The ratio between two probabilities is $p_i/p_j = e^{(l_i-l_j)/T}$, where $l_i$ is the logit of token $i$. When $T\to0$ any positive gap between logits is blown up, so the largest logit takes all the mass and sampling becomes greedy decoding. The uniform distribution is the opposite limit, $T\to\infty$, and the tail gains mass when $T$ goes up, not down. B confuses division with subtraction: subtracting a constant from every logit preserves the softmax, dividing them does not.
-    source: |-
-      Summary 05, section 1 (Sampling)
-    refs:
-      - { material: 05-slides, pages: "6" }
   - id: 05-why-truncate-the-distribution
     topic: |-
       Why truncate the distribution
@@ -114,29 +92,6 @@ questions:
       Summary 05, section 1 (Greedy vs beam search)
     refs:
       - { material: 05-slides, pages: "7" }
-  - id: 05-drafting-without-a-model
-    topic: |-
-      Drafting without a model
-    status: published
-    stem: |-
-      A user asks "Please rewrite this code but rename variable x to y". Which technique drafts candidate tokens for this request without any extra model or trained parameters?
-    options:
-      A: |-
-        Constrained generation, which masks every token that does not appear in the prompt
-      B: |-
-        Prefix caching, which reuses the KV cache of the prompt blocks it shares with earlier requests from other users
-      C: |-
-        Prompt lookup decoding, which copies the tokens following a match of the last n-gram in the prompt
-      D: |-
-        Medusa, which adds heads that predict several future tokens from the last hidden state
-    answer: C
-    explanation: |-
-      **C.** Most of the rewritten code is identical to the code in the prompt. Prompt lookup takes the last $n$ generated tokens, finds the same n-gram in the prompt and proposes the tokens that followed it there. The model then checks all of them in one pass and keeps the ones it agrees with, so drafting needs only a string search. Medusa also drafts, but its extra heads have to be trained. Prefix caching saves prefill work and constrained generation enforces a format, and neither proposes future tokens.
-    source: |-
-      Summary 05, section 5 (Prompt lookup decoding)
-    refs:
-      - { material: 05-slides, pages: "56" }
-      - { material: 05-slides, pages: "57" }
   - id: 05-constrained-generation
     topic: |-
       Constrained generation
@@ -165,63 +120,42 @@ questions:
       Pushdown automaton
     status: published
     stem: |-
-      XGrammar compiles the grammar into a pushdown automaton rather than a finite automaton. Why?
+      Constrained generation follows the output with an automaton, to know which tokens are allowed next. A finite automaton is enough for a flat object such as `{"name": "Ana", "age": 31}`, but arrays nested to any depth need a pushdown automaton, which has a stack. Why?
     options:
       A: |-
-        Regular expressions cannot be expressed as finite automata in general
+        The number of open brackets has no upper bound, and a fixed number of states cannot record it
       B: |-
-        The adaptive token mask cache can only be indexed by stack states
+        A finite automaton only accepts texts of a fixed length, and an array can have any number of elements
       C: |-
-        A pushdown automaton is faster to step through, which keeps masking cheap
+        A finite automaton cannot be turned into a token mask, since its states do not say what may come next
       D: |-
-        A stack is needed to handle nested structures such as arrays inside arrays
-    answer: D
+        A finite automaton with enough states would work, but a stack makes each step faster to compute
+    answer: A
     explanation: |-
-      **D.** To close brackets correctly, the parser must remember which ones are still open, and in JSON the nesting can be arbitrarily deep. A finite automaton has a fixed number of states, so it cannot remember an unbounded depth. A pushdown automaton adds a stack: push when an array opens, pop when it closes. A is false because regular expressions are exactly what finite automata recognize, and C is backwards because handling a stack is extra work, which XGrammar compensates with precomputed token masks.
+      **A.** To close the brackets correctly, the automaton must know how many are still open. With a finite number of states it can only count up to a fixed depth, while a stack grows as needed: push when an array opens, pop when it closes. B is wrong because a finite automaton can loop, so it accepts names or lists of any length. C is wrong because each state does determine the characters allowed next, which is how a regular expression is enforced. D is wrong because no finite number of states is enough for an unbounded depth, and handling a stack is extra work, not less.
     source: |-
       Summary 05, section 1 (Constrained generation)
     refs:
-      - { material: 05-slides, pages: "9" }
-  - id: 05-cheap-masking
-    topic: |-
-      Cheap masking
-    status: published
-    stem: |-
-      What makes XGrammar's token masking cheap enough not to slow decoding down?
-    options:
-      A: |-
-        The mask is computed once per request, at the start of generation, and then kept fixed
-      B: |-
-        For most tokens, acceptance at an automaton node is precomputed, and only a few are checked at runtime
-      C: |-
-        The mask is computed inside the attention kernel, so it adds no extra memory traffic or kernel launch at all
-      D: |-
-        The vocabulary is restricted in advance to the characters that can appear in JSON text
-    answer: B
-    explanation: |-
-      **B.** Checking every token of a large vocabulary against the grammar at every step would be slow. For most tokens, the current automaton node alone decides whether they are valid, so the answer can be computed once before generation and looked up later. Only a small minority depends on the rest of the stack, for example on which brackets are still open, and is checked at runtime. A mask fixed for the whole request cannot work, because the set of valid tokens changes after each token.
-    source: |-
-      Summary 05, section 1 (Constrained generation)
-    refs:
+      - { material: 05-slides, pages: "8" }
       - { material: 05-slides, pages: "9" }
   - id: 05-naive-generation
     topic: |-
       Naive generation
     status: published
     stem: |-
-      In the SmolLM2-135M experiment, a hand-written loop calls the model on the full sequence at every step, and the time per token grows linearly with the token index. How does the total time grow, and why?
+      A loop generates text without a KV cache: at every step, it runs the model on the whole sequence so far, and the time of a step is proportional to the length of that sequence. Starting from a very short prompt, generating 500 tokens takes 10 s. About how long does it take to generate 1,000 tokens?
     options:
       A: |-
-        Quadratically, since step $t$ recomputes everything for all $t$ tokens so far
+        20 s
       B: |-
-        Linearly, since each step is a single forward pass of the same model
+        30 s
       C: |-
-        Exponentially, since each new token doubles the attention computation
+        40 s
       D: |-
-        Linearly, since decode is memory bound and every step reads the same weights
-    answer: A
+        80 s
+    answer: C
     explanation: |-
-      **A.** Without a cache, step $t$ runs the model again on all $t$ tokens, so its cost is proportional to $t$, and the sum $1+2+\dots+n$ grows like $n^2/2$. In this experiment 300 tokens take 57.8 s, while the same model with a KV cache has a nearly flat time per token and finishes in about 5 s. B forgets that each forward pass gets longer as the sequence grows. D describes decoding with a cache, where only the new token is processed.
+      **C.** Step $t$ processes about $t$ tokens, so the total is proportional to $1+2+\dots+n\approx n^2/2$. Doubling $n$ multiplies the total time by 4: $4\times10=40$ s. 20 s assumes that all the steps take the same time, which is roughly the case with a KV cache. 30 s is the time of the last 500 steps only, without the first 500. 80 s would be cubic growth.
     source: |-
       Summary 05, section 2 (Naive generation is quadratic)
     refs:
@@ -244,6 +178,62 @@ questions:
     answer: D
     explanation: |-
       **D.** With causal masking, position $s$ only attends to positions up to $s$, at every layer. A token added later cannot change the hidden state at $s$, so the key and value computed from it are final. Frozen weights (A) are not enough: with bidirectional attention, new tokens would change the past hidden states even though the weights stay the same. B is false because beyond the first layer the hidden state mixes in the whole prefix, and C is false because past queries are never needed again, so they are not cached.
+    source: |-
+      Summary 05, section 2 (The attention layer and the KV cache)
+    refs:
+      - { material: 05-slides, pages: "13-14" }
+  - id: 05-kv-cache-loop-bug
+    topic: |-
+      KV cache loop
+    status: published
+    stem: |-
+      `model(ids, cache)` processes the tokens in `ids`, appends their keys and values to `cache`, and returns their logits. This loop gives a correct first token, then wrong ones:
+
+      ```python
+      cache = KVCache()
+      ids = prompt
+      for _ in range(n):
+          logits = model(ids, cache)
+          next_id = logits[:, -1:].argmax(-1)
+          ids = torch.cat([ids, next_id], dim=1)
+      ```
+
+      What is the mistake?
+    options:
+      A: |-
+        The queries of the past tokens should be cached too, since the new token is compared with them
+      B: |-
+        The prompt should be passed one token at a time, since the cache is filled one position per pass
+      C: |-
+        The logits should be read at position 0, not -1, since the cache already covers the other positions
+      D: |-
+        After the first pass, only `next_id` should be passed, since the cache already holds the other tokens
+    answer: D
+    explanation: |-
+      **D.** The first pass (prefill) puts the keys and values of the whole prompt in the cache. At the next step, `ids` still contains the prompt, so all its tokens are processed again and their keys and values are appended a second time. The fix is `ids = next_id`: each decode step processes one token and reads the rest from the cache. The query of the new token is compared with past keys, not past queries (A). A prompt can be processed in a single pass, which is what makes prefill efficient (B). The prediction of the next token is always at the last position (C).
+    source: |-
+      Summary 05, section 2 (The attention layer and the KV cache); Summary 05, section 2 (Prefill vs decode)
+    refs:
+      - { material: 05-slides, pages: "14" }
+      - { material: 05-slides, pages: "16" }
+  - id: 05-decode-step-shapes
+    topic: |-
+      Shapes in a decode step
+    status: published
+    stem: |-
+      A model generates text with a KV cache. The cache holds the keys and values of the 100 tokens so far, and one new token is passed to the model. In an attention layer with 8 heads, what is the shape (heads, queries, keys) of the attention scores for this sequence?
+    options:
+      A: |-
+        (8, 1, 1)
+      B: |-
+        (8, 1, 101)
+      C: |-
+        (8, 101, 1)
+      D: |-
+        (8, 101, 101)
+    answer: B
+    explanation: |-
+      **B.** Only the new token is processed, so each head computes one query. This query is compared with the 100 cached keys and with the key of the new token itself, so there are 101 scores per head. (8, 101, 101) is the full score matrix, recomputed at every step when there is no cache. (8, 101, 1) swaps the queries and the keys. With (8, 1, 1) the token would only attend to itself and ignore the text before it.
     source: |-
       Summary 05, section 2 (The attention layer and the KV cache)
     refs:
@@ -276,7 +266,7 @@ questions:
       Decode on the roofline
     status: published
     stem: |-
-      On an H100 (3.35 TB/s, 989 TFLOP/s dense BF16), roughly what fraction of peak compute does single-sequence decode reach?
+      A GPU can compute 900 TFLOP/s and read 3 TB/s from its memory. A model with 16-bit weights generates text for a single user: at each step, every weight is read once and used for one multiplication and one addition. Counting only the weights, what fraction of the peak compute is used?
     options:
       A: |-
         About 1/30
@@ -288,7 +278,7 @@ questions:
         About 1/300
     answer: D
     explanation: |-
-      **D.** To decode one token, each weight is read from memory (2 bytes in BF16) and used for one multiplication and one addition, so decode does about 1 FLOP per byte read. The memory delivers 3.35 TB/s, which allows only about 3.35 TFLOP/s of work. Compared with the 989 TFLOP/s the chip could do, that is about 1/300. The GPU spends nearly all its time waiting for data.
+      **D.** At each step, a weight costs 2 bytes of reading and gives 2 operations, so decode does about 1 FLOP per byte read. The memory delivers 3 TB/s, which allows only about 3 TFLOP/s of work. Compared with the 900 TFLOP/s the chip could do, that is $3/900 = 1/300$. The GPU spends nearly all its time waiting for data.
     source: |-
       Summary 05, section 2 (GPU memory hierarchy and arithmetic intensity); Summary 05, section 2 (The roofline model)
     refs:
@@ -298,45 +288,46 @@ questions:
       Prefill on the roofline
     status: published
     stem: |-
-      A 2,000-token prompt is prefilled for one user on an H100. Where does it sit on the roofline?
+      A GPU can compute 900 TFLOP/s and read 3 TB/s from its memory. Each weight of a model takes 2 bytes, is read once per forward pass, and is used for one multiplication and one addition per token. Counting only the weights, from about which prompt length is prefill limited by compute rather than by memory?
     options:
       A: |-
-        Compute bound, but only if at least 300 users are batched together, as for batched decode
+        150 tokens
       B: |-
-        Memory bound, because each prompt token brings its own KV cache to read
+        300 tokens
       C: |-
-        Memory bound, because $A_i\approx 1$ for any single sequence whatever its length
+        600 tokens
       D: |-
-        Compute bound, since each weight serves about $2L$ FLOPs, so $A_i\approx 2{,}000$, past the ridge
-    answer: D
+        900 tokens
+    answer: B
     explanation: |-
-      **D.** In prefill the $L$ prompt tokens go through the model together, so each weight is read once (2 bytes in BF16) and used for $L$ multiplications and $L$ additions. That gives $2L/2 = L\approx2{,}000$ FLOPs per byte. The H100 becomes compute bound above $989/3.35\approx300$ FLOPs per byte, so a single prompt is well past that point. Batching many users (A) is needed in decode, where each sequence brings only one token per step, and C is also only true for decode.
+      **B.** The GPU can do $900/3=300$ operations in the time it reads one byte. With a prompt of $L$ tokens, each weight gives $2L$ operations for 2 bytes read, which is $L$ operations per byte. The compute becomes the limit when $L$ exceeds about 300. 150 counts one byte per weight instead of 2, and 600 counts one operation per token instead of 2. 900 takes the compute peak alone and forgets the bandwidth. A decode step has $L=1$ for a single user, far below this limit.
     source: |-
       Summary 05, section 2 (GPU memory hierarchy and arithmetic intensity); Summary 05, section 2 (The roofline model)
     refs:
       - { material: 05-slides, pages: "18-20" }
-  - id: 05-roofline-formula
+  - id: 05-faster-gpu-which-phase
     topic: |-
-      Roofline formula
+      A faster GPU
     status: published
     stem: |-
-      On the roofline plot, for an arithmetic intensity $A_i$ below the ridge, the attainable performance is:
+      A GPU is compute bound above 300 operations per byte read, and memory bound below. It is replaced by a GPU with twice the compute (FLOP/s) and the same memory bandwidth. A single user sends a prompt of 5,000 tokens and asks for a long answer. What changes?
     options:
       A: |-
-        the memory bandwidth divided by $A_i$
+        The time to first token is about halved, and the time per output token hardly changes
       B: |-
-        the memory bandwidth multiplied by $A_i$
+        The time per output token is about halved, and the time to first token hardly changes
       C: |-
-        constant, equal to the compute peak of 989 TFLOP/s
+        Both times are about halved, since the two phases run the same layers with the same weights
       D: |-
-        the compute peak divided by $A_i$
-    answer: B
+        Neither time changes much, since in both phases all the weights must first be read from memory
+    answer: A
     explanation: |-
-      **B.** Below the ridge, the cores wait for data, so the work done per second is the number of bytes that arrive per second times the operations done on each byte: $\text{FLOP/s} = \text{bytes/s}\times\text{FLOP/byte}$. On an H100 this is $3.35\text{ TB/s}\times A_i$. Dividing by $A_i$, as in A and D, would mean that doing more work per byte makes the GPU slower. The constant peak of 989 TFLOP/s only applies to the right of the ridge, where compute is the limit.
+      **A.** In prefill, the 5,000 tokens share each read of the weights, which gives about 5,000 operations per byte. This is above the limit of both GPUs (300, then 600), so prefill is compute bound and goes about twice as fast. In decode, a single user brings one token per step, so about 1 operation per byte: the GPU waits for the memory, whose bandwidth has not changed. C is wrong because the same layers can be limited by different resources, depending on how many tokens are processed at once. D is only true for decode.
     source: |-
-      Summary 05, section 2 (The roofline model)
+      Summary 05, section 2 (GPU memory hierarchy and arithmetic intensity); Summary 05, section 2 (The roofline model)
     refs:
-      - { material: 05-slides, pages: "20" }
+      - { material: 05-slides, pages: "16" }
+      - { material: 05-slides, pages: "19-20" }
   - id: 05-limits-of-batching
     topic: |-
       Limits of batching
@@ -360,73 +351,29 @@ questions:
     refs:
       - { material: 05-slides, pages: "21" }
       - { material: 05-slides, pages: "24" }
-  - id: 05-back-of-the-envelope-throughput
+  - id: 05-reading-the-batching-table
     topic: |-
-      Back-of-the-envelope throughput
+      Effect of a larger batch
     status: published
     stem: |-
-      An LLM server holds 14 GB of weights and a KV cache of 1 GB per sequence. It decodes a batch of $B=16$ sequences, one per user, with a memory bandwidth of about 3.35 TB/s. Assuming each decode step reads all the weights and KV caches once, what is the total throughput over all users?
+      A model has 10 GB of weights and a KV cache of 1 GB per sequence. Decode is memory bound: each step reads all the weights and all the KV caches once, and gives one token to each sequence. The batch goes from 10 to 30 sequences. What happens to the speed of each user and to the total throughput?
     options:
       A: |-
-        About 100 tok/s
+        The speed of each user is unchanged, and the total throughput is multiplied by 3
       B: |-
-        About 1,600 tok/s
+        The speed of each user is divided by 3, and the total throughput is unchanged
       C: |-
-        About 3,800 tok/s
+        The speed of each user is divided by 2, and the total throughput is multiplied by 1.5
       D: |-
-        About 16,000 tok/s
-    answer: B
+        The speed of each user is divided by 1.5, and the total throughput is multiplied by 2
+    answer: C
     explanation: |-
-      **B.** In a memory-bound decode, the time of a step is the time needed to read everything once: the weights plus all the KV caches. That is $14 + 16\times1 = 30$ GB, and $30/3350\approx 9$ ms, or about 10 ms. Each user gets one token per step, so about 100 tok/s, and the 16 users together get about $1{,}600$ tok/s. A is the speed of one user, and C comes from reading only the 14 GB of weights and forgetting the caches.
+      **C.** A step reads $10+10=20$ GB with 10 sequences and $10+30=40$ GB with 30, so it takes twice as long and each user gets tokens half as fast. Each step now gives 3 times more tokens, so the total throughput is multiplied by $3/2=1.5$. A would be true if only the weights were read, since they are shared by the whole batch. B would be true if only the KV caches were read, since they grow with the batch. D swaps the two factors.
     source: |-
       Summary 05, section 2 (Memory, latency and throughput)
     refs:
       - { material: 05-slides, pages: "23" }
-  - id: 05-reading-the-batching-table
-    topic: |-
-      Reading the batching table
-    status: published
-    stem: |-
-      For Llama 2 7B on one H100 (3.35 TB/s) with 2k tokens per sequence, decode is memory bound. Going from $B=1$ to $B=64$, which statement is correct?
-    options:
-      A: |-
-        The step time stays near 4 ms, since weights dominate memory traffic at every batch size
-      B: |-
-        Per-user speed is unchanged, since the step time is set by reading the weights
-      C: |-
-        Per-GPU throughput grows about 64 times, since each weight read now serves 64 sequences
-      D: |-
-        Per-GPU throughput grows by more than 11 times while per-user speed drops by more than 5 times
-    answer: D
-    explanation: |-
-      **D.** A decode step takes the time needed to read the weights (13.5 GB) plus one KV cache of about 1.1 GB per sequence. From $B=1$ to $B=64$ the total goes from 14.6 to 82.2 GB, so the step goes from 4.3 to 24.5 ms and each user drops from 230 to 41 tok/s. The GPU now produces 64 tokens per step, so its throughput rises from 230 to 2,608 tok/s, about 11 times. It would be 64 times only if the step time stayed constant, which is what A, B and C assume by ignoring the growing caches.
-    source: |-
-      Summary 05, section 2 (Memory, latency and throughput)
-    refs:
       - { material: 05-slides, pages: "24" }
-  - id: 05-the-latency-cost-frontier
-    topic: |-
-      The latency/cost frontier
-    status: published
-    stem: |-
-      In the InferenceX plot of tokens per dollar against tokens per second per user, every hardware curve decreases. What explains this shape?
-    options:
-      A: |-
-        At high interactivity prefill dominates the GPU time, and prefill is compute bound and expensive per generated token
-      B: |-
-        Higher interactivity requires lower-bit quantization, which reduces the tokens a dollar buys
-      C: |-
-        Higher per-user speed means smaller batches, so each byte read serves fewer tokens and cost per token rises
-      D: |-
-        Faster interconnects cost more per hour, so the fastest systems are more expensive per token
-    answer: C
-    explanation: |-
-      **C.** Serving more users per batch spreads the cost of reading the weights over more tokens, so a dollar buys more of them. But each extra user adds a KV cache to read, so every step takes longer and each user gets fewer tokens per second. Moving along a curve means changing this batching compromise on the same hardware, which is why every system shows the same shape. Prefilling a prompt takes the same work whatever the speed of the decode that follows, so A does not explain the slope. Faster interconnects (D) could explain a difference between two curves, not the slope of one, and the trade-off appears without changing the precision of the weights (B).
-    source: |-
-      Summary 05, section 0 (Why study inference, and how to measure it); Summary 05, section 2 (Memory, latency and throughput)
-    refs:
-      - { material: 05-slides, pages: "4" }
-      - { material: 05-slides, pages: "24-25" }
   - id: 05-what-flashattention-saves
     topic: |-
       What FlashAttention saves
@@ -476,65 +423,66 @@ questions:
       Rescaling in the robust online softmax
     status: published
     stem: |-
-      The robust online softmax keeps two running sums, $\ell=\sum_s e^{z_s-m_{j-1}}$ and $o=\sum_s e^{z_s-m_{j-1}}v_s$, where $m_{j-1}$ is the largest score seen so far. A new block contains a larger score, so $m_j > m_{j-1}$. What happens to the $\ell$ and $o$ accumulated so far?
+      To compute a softmax in one pass without overflow, the online softmax keeps the largest score seen so far, $m$, and the sum $\ell=\sum_s e^{z_s-m}$ over the scores seen so far. After the first scores, $m=2$ and $\ell=1.5$. The next score is $z=2+\ln 2$. What is $\ell$ after this score?
     options:
       A: |-
-        They are multiplied by $e^{m_{j-1}-m_j}$, which is below 1, to express them relative to the new max
+        1
       B: |-
-        They are divided by $e^{m_{j-1}-m_j}$, which increases them to match the new max
+        1.75
       C: |-
-        They are discarded, and all the earlier blocks are reloaded from HBM and recomputed with the new max
+        2.5
       D: |-
-        They are left unchanged, since the max cancels in the final ratio anyway
-    answer: A
+        4
+    answer: B
     explanation: |-
-      **A.** To avoid overflow, the running sums store terms $e^{z_s-m}$, where $m$ is the largest score seen so far. The old terms were computed with $m_{j-1}$, and since $e^{z_s-m_{j-1}}\cdot e^{m_{j-1}-m_j} = e^{z_s-m_j}$, one multiplication updates them all to the new max without going back to the earlier blocks. D is tempting because the max does cancel in the final ratio, but only if all the terms use the same one. Without rescaling, the old blocks would weigh too much compared with the new one, and dividing (B) would make that error worse.
+      **B.** The new score is the largest, so $m$ becomes $2+\ln 2$. The old terms were computed with $m=2$, so they must be multiplied by $e^{2-(2+\ln 2)}=1/2$ to be relative to the new maximum: $1.5/2=0.75$. The new score adds $e^{0}=1$, which gives $1.75$. 2.5 forgets to rescale the old sum, so the old scores would weigh too much. 4 multiplies it by 2 instead of dividing it. 1 throws away the old sum, as if the earlier scores did not count.
     source: |-
       Summary 05, section 2 (How to decrease memory traffic: FlashAttention)
     refs:
       - { material: 05-slides, pages: "32" }
-  - id: 05-subtracting-the-max
+  - id: 05-merging-two-blocks
     topic: |-
-      Subtracting the max
+      Merging two blocks of keys
     status: published
     stem: |-
-      Why do softmax implementations subtract the maximum score before exponentiating?
+      FlashAttention processes the keys by blocks. For one query, the exponentials of the scores sum to 1 in the first block and to 3 in the second, with the same constant subtracted from all the scores. The average of the values, weighted by the softmax inside each block, is 4 in the first block and 8 in the second. What is the attention output over the two blocks?
     options:
       A: |-
-        To get a cheaper approximation of the softmax for long sequences
+        5
       B: |-
-        To make the attention weights sparse by zeroing out the small scores
+        6
       C: |-
-        To avoid overflow of $e^{z}$, with an unchanged result since $e^{-M}$ cancels
+        7
       D: |-
-        To play the same role as the $1/\sqrt{d_H}$ scaling of the scores
+        12
     answer: C
     explanation: |-
-      **C.** $e^{z}$ overflows quickly: in FP32 it is already infinite around $z=89$. After subtracting $M=\max_s z_s$, every exponent is at most 0, so every exponential is at most 1. Numerator and denominator are both multiplied by $e^{-M}$, which cancels, so the result is exactly the same softmax and not an approximation or a sparse version. The $1/\sqrt{d_H}$ factor is different: it multiplies the scores, which does change the distribution.
+      **C.** The output is $\sum_s e^{z_s}v_s/\sum_s e^{z_s}$. The numerator of a block is its average times its sum of exponentials: $1\times4=4$ and $3\times8=24$. Both sums add up over the blocks, so the output is $(4+24)/(1+3)=7$. This is the exact result of attention over all the keys, obtained without storing the scores. 6 gives the same weight to both blocks, although the second holds three quarters of the attention. 5 swaps the two weights, and 12 adds the averages without normalizing.
     source: |-
       Summary 05, section 2 (How to decrease memory traffic: FlashAttention)
     refs:
-      - { material: 05-slides, pages: "31" }
+      - { material: 05-slides, pages: "30" }
+      - { material: 05-slides, pages: "32" }
   - id: 05-continuous-batching
     topic: |-
-      Continuous batching
+      Answers of different lengths
     status: published
     stem: |-
-      What does continuous batching do when one request in the batch emits `<eos>`?
+      A server decodes requests in batches of 4, and starts a new batch only when the four answers are finished. In a typical batch, three answers have about 100 tokens and one has about 500. Many requests are waiting. Which change raises the throughput the most?
     options:
       A: |-
-        It moves the finished request's KV cache to CPU memory so it can be reused by prompt caching
+        Padding the three short answers to 500 tokens, so that the four sequences keep the same length
       B: |-
-        It leaves the slot idle until the longest request in the batch finishes, then starts a new batch
+        Using batches of 2, so that each step has fewer KV caches to read and takes less time
       C: |-
-        It frees the request's KV cache and fills the slot with a new request, whose prefill is chunked
+        Giving the place of each finished answer to a waiting request at once, while the others go on
       D: |-
-        It pads the finished request with extra tokens so that all sequences keep the same length
+        Decoding the long answer alone first, then the three short answers together in one batch
     answer: C
     explanation: |-
-      **C.** Answers have very different lengths, so waiting for the longest one (B) leaves slots empty for many steps. Continuous batching removes the finished request and its KV cache, and puts a waiting request in its place. The new request must first process its prompt, which would freeze the other users if done in one go, so this prefill is cut into chunks that alternate with the decode steps of the others. Padding (D) would also waste the slot, and moving the cache elsewhere (A) is not what fills the batch.
+      **C.** During the last 400 steps, only one of the four places produces useful tokens: the batch yields 800 tokens out of $4\times500=2{,}000$ possible ones. Continuous batching removes a finished request and its KV cache, and starts a waiting request in its place, so the four places stay busy. Padding (A) only fills the empty places with useless tokens. Smaller batches (B) share each read of the weights between fewer sequences. D takes $500+100=600$ steps instead of 500 for the same tokens.
     source: |-
-      Summary 05, section 3 (Continuous batching)
+      Summary 05, section 3 (Batching is not that simple); Summary 05, section 3 (Continuous batching)
     refs:
       - { material: 05-slides, pages: "36-37" }
   - id: 05-prefill-decode-disaggregation
@@ -564,23 +512,24 @@ questions:
       PagedAttention
     status: published
     stem: |-
-      Which problem does PagedAttention (vLLM) solve?
+      A GPU has room for a KV cache of 16,384 tokens in total. A server reserves a contiguous region of 2,048 tokens for each request, the maximum length, but every request only reaches 256 tokens. With PagedAttention, the memory is given in blocks of 16 tokens, when they are needed. How many of these requests fit at the same time?
     options:
       A: |-
-        Long-context attention is slow, so it skips pages of distant tokens
+        64: each request only takes the 16 blocks that it fills, wherever they are in memory
       B: |-
-        KV entries take too many bytes, so it stores them compressed in 4-bit pages
+        8, as before: the blocks can be scattered, but each request still reserves its 2,048 tokens
       C: |-
-        Reserving contiguous memory for each request's maximum length wastes it through fragmentation
+        128: the keys and the values of a token share the same block, so each request takes half the space
       D: |-
-        The weights do not fit on one GPU, so it pages layers in and out from CPU memory as they are needed
-    answer: C
+        1,024: each request only keeps its current block, and its earlier blocks are freed for the others
+    answer: A
     explanation: |-
-      **C.** Nobody knows in advance how long an answer will be, so a simple system reserves one contiguous region for the maximum length, and most of it is never used. PagedAttention cuts the cache into small fixed-size blocks that can sit anywhere in GPU memory, with a table that says where each one is, like the pages of an operating system. Blocks are allocated only when needed, so a request wastes at most part of its last block, and more requests fit in the batch. The cache entries keep their precision and every token is still attended, which rules out A and B, and the weights stay on the GPU (D).
+      **A.** With reserved regions, $16{,}384/2{,}048=8$ requests fit, and most of each region stays empty. With blocks allocated on demand, a request of 256 tokens takes $256/16=16$ blocks, so $16{,}384/256=64$ requests fit. A table records where each block is, so they do not need to be contiguous. B keeps the reservation, which is precisely what paging removes. C is wrong because paging does not compress anything: the keys and the values are both stored in full. D is wrong because each new token attends to all the past tokens, so all their blocks must be kept.
     source: |-
       Summary 05, section 3 (PagedAttention)
     refs:
-      - { material: 05-slides, pages: "38-40" }
+      - { material: 05-slides, pages: "38" }
+      - { material: 05-slides, pages: "40" }
   - id: 05-prefix-caching
     topic: |-
       Prefix caching
@@ -603,28 +552,50 @@ questions:
       Summary 05, section 3 (Prefix caching)
     refs:
       - { material: 05-slides, pages: "42" }
-  - id: 05-prompt-caching-vs-prefix-caching
+  - id: 05-prompt-caching-savings
     topic: |-
-      Prompt caching vs prefix caching
+      Savings of prompt caching
     status: published
     stem: |-
-      Which statement correctly distinguishes prompt caching from prefix caching?
+      A conversation with an agent has 10 turns, and each turn adds 1,000 tokens to the context. At every turn, the whole conversation is sent to the model. How many tokens are processed in prefill over the 10 turns, first if the KV cache is deleted after each turn, then if it is kept between turns?
     options:
       A: |-
-        They are the same mechanism, named differently by API providers and inference engines
+        100,000, then 10,000
       B: |-
-        Prompt caching keeps one conversation's KV cache between turns, prefix caching reuses hashed KV blocks across requests
+        55,000, then 10,000
       C: |-
-        Prompt caching reuses hashed KV blocks across users, prefix caching keeps one conversation's cache between turns
+        55,000, then 1,000
       D: |-
-        Prompt caching stores the generated answers to repeated questions, while prefix caching stores the KV caches of shared prompts
+        10,000, then 1,000
     answer: B
     explanation: |-
-      **B.** In a chat, each new turn contains the whole previous conversation, so prompt caching keeps its KV cache for a few minutes or an hour and only processes the new message. Prefix caching targets different requests that start the same way, for example with the same system prompt: it cuts prompts into blocks, hashes them and reuses the KV cache up to the first block that differs. C swaps the two definitions. D is wrong because both store keys and values, never answers, so the model still generates each reply.
+      **B.** Without the cache, turn $k$ processes the whole conversation again, $1{,}000\,k$ tokens, and the sum is $1{,}000\times(1+2+\dots+10)=55{,}000$. With the cache, the keys and values of the earlier turns are reused, so each turn only processes its 1,000 new tokens, which makes 10,000 in total. 100,000 assumes that every turn has the final length. 1,000 counts the new tokens of a single turn instead of the 10 turns, and 10,000 without a cache forgets that the earlier turns are processed again.
     source: |-
-      Summary 05, section 3 (Prompt caching); Summary 05, section 3 (Prefix caching)
+      Summary 05, section 3 (Prompt caching)
     refs:
-      - { material: 05-slides, pages: "41-42" }
+      - { material: 05-slides, pages: "41" }
+  - id: 05-bf16
+    topic: |-
+      BF16 vs FP16
+    status: published
+    stem: |-
+      Two 16-bit formats share their bits differently: FP16 has 5 exponent bits and 10 fraction bits, and BF16 has 8 exponent bits and 7 fraction bits. The numbers 100,000 and 1.001 are converted to each format. What happens?
+    options:
+      A: |-
+        BF16 overflows on 100,000 but separates 1.001 from 1; FP16 can hold 100,000 but rounds 1.001 to 1
+      B: |-
+        FP16 overflows on 100,000 but separates 1.001 from 1; BF16 can hold 100,000 but rounds 1.001 to 1
+      C: |-
+        FP16 overflows on 100,000 and rounds 1.001 to 1; BF16 can hold 100,000 and separates 1.001 from 1
+      D: |-
+        Both overflow on 100,000, since 16 bits only give 65,536 different values; both separate 1.001 from 1
+    answer: B
+    explanation: |-
+      **B.** The exponent bits set the range. With 5 of them, FP16 stops just below $2^{16}=65{,}536$, while the 8 bits of BF16 give the same range as FP32. The fraction bits set the precision: just above 1, the step is $2^{-10}\approx0.001$ in FP16 and $2^{-7}\approx0.008$ in BF16, so BF16 rounds 1.001 to 1. A swaps the two formats. C gives BF16 both advantages, which is impossible with the same number of bits. D confuses the number of different values with the largest one: the values are spread unevenly, with larger gaps between large numbers.
+    source: |-
+      Summary 05, section 4 (Weight quantization)
+    refs:
+      - { material: 05-slides, pages: "45" }
   - id: 05-weight-only-quantization
     topic: |-
       Weight-only quantization
@@ -652,23 +623,46 @@ questions:
       Block-wise scales
     status: published
     stem: |-
-      Weights are quantized to 4-bit integers $W_q$ and recovered as $W = S\,(W_q - C)$. Why are the scale $S$ and center $C$ shared per block of weights rather than per whole tensor?
+      The weights $W$ of a tensor are quantized to integers $W_q$ between $-8$ and $7$, with $W\approx S\,W_q$ and one scale $S$ for the whole tensor. Almost all the weights are close to $0.03$ or $-0.03$, but one weight is $0.7$, and $S$ is chosen so that it can be represented. What happens to the other weights?
     options:
       A: |-
-        Per-block scales take less memory than a single per-tensor scale
+        They keep their precision, since small weights use the small integers; only the weight 0.7 is less precise
       B: |-
-        Each block's grid fits its own range, at the cost of storing more scales
+        They are clipped to the end of the range, since $S$ is too small for them; a larger $S$ would avoid it
       C: |-
-        A single tensor-wide scale cannot represent zero on a 4-bit grid
+        They are rounded to 0, since the step is 0.1; one scale per block of weights would limit the damage
       D: |-
-        Blocks that have their own scales can skip dequantization entirely
-    answer: B
+        They are rounded to 0.1 or $-0.1$, the closest steps; only a format with more bits would avoid it
+    answer: C
     explanation: |-
-      **B.** With 4 bits there are only 16 possible values, and the scale decides how far apart they are. With one scale for a whole tensor, a few large weights force a wide spacing, and most of the small weights get rounded to the same few values. A scale per block adapts the spacing to the weights of that block, so the rounding error is smaller. The price is storing one scale and center per block, so A is backwards, and every block still has to be dequantized with its own scale, which rules out D.
+      **C.** To represent 0.7 with the integer 7, the scale must be $S=0.1$. The possible values are then $-0.8,\dots,-0.1,0,0.1,\dots,0.7$, and the closest one to $0.03$ is 0, not 0.1 (so D is wrong). With one scale per block of weights, only the block that contains 0.7 has this large step, and the other blocks use a step adapted to 0.03. The step is the same everywhere on an integer grid, so small weights are not more precise (A). Clipping only affects weights beyond the range, and a larger $S$ would make the step even coarser (B).
     source: |-
       Summary 05, section 4 (Weight quantization)
     refs:
+      - { material: 05-slides, pages: "46" }
+  - id: 05-distill-or-quantize
+    topic: |-
+      Distill or quantize
+    status: published
+    stem: |-
+      A model with 30B parameters in 16 bits is too slow when it serves a single user, because decode is memory bound. It can be quantized to 4-bit weights, with computations still in 16 bits, or distilled into a student of 10B parameters in 16 bits. Ignoring the KV cache, which one decodes faster?
+    options:
+      A: |-
+        The quantized model, since each token requires reading 15 GB of weights instead of 20 GB
+      B: |-
+        The quantized model, since multiplying 4-bit numbers is faster than multiplying 16-bit numbers
+      C: |-
+        The student, since each token requires 3 times fewer operations than with the quantized model
+      D: |-
+        The student, since the quantized weights take 60 GB again once they are converted back to 16 bits
+    answer: A
+    explanation: |-
+      **A.** When decode is memory bound, the time per token is the time needed to read the weights. The quantized model reads $30\text{B}\times0.5=15$ GB, the student reads $10\text{B}\times2=20$ GB, and the original model 60 GB. B has the right answer for a wrong reason, since the computations are still in 16 bits. The student does need fewer operations (C), but the operations are not the limit here. The weights are converted on the chip just before they are used, after they have been read from memory in 4 bits, so D is wrong.
+    source: |-
+      Summary 05, section 4 (Weight quantization); Summary 05, section 4 (Distillation)
+    refs:
       - { material: 05-slides, pages: "46-47" }
+      - { material: 05-slides, pages: "48" }
   - id: 05-gqa
     topic: |-
       GQA
@@ -691,46 +685,69 @@ questions:
       Summary 05, section 4 (Grouped-Query Attention)
     refs:
       - { material: 05-slides, pages: "49" }
+  - id: 05-mqa-what-shrinks
+    topic: |-
+      What sharing the keys and values shrinks
+    status: published
+    stem: |-
+      An attention layer has 32 query heads, each with its own key head and value head. It is replaced by multi-query attention: the 32 query heads now share a single key head and a single value head, of the same dimension as before. What changes when a token is decoded?
+    options:
+      A: |-
+        The KV cache is divided by 32, and so is the number of attention scores to compute for the token
+      B: |-
+        The KV cache keeps its size, since each query head still needs its own copy of the shared keys
+      C: |-
+        The KV cache is divided by 32, and the 32 heads now give the same output, since they read the same values
+      D: |-
+        The KV cache is divided by 32, but each query head still computes its own score with every past token
+    answer: D
+    explanation: |-
+      **D.** The cache stores one key and one value per KV head for each past token, so going from 32 KV heads to 1 divides it by 32, and decode reads fewer bytes. The 32 queries are still different, so each head compares its own query with all the cached keys: the number of scores is the same (A is wrong), and the heads still have different attention weights and different outputs (C is wrong). The shared keys are stored once and read by all the heads, without copies in the cache (B). Grouped-query attention is the compromise, with a few KV heads, each shared by a group of query heads.
+    source: |-
+      Summary 05, section 4 (Grouped-Query Attention)
+    refs:
+      - { material: 05-slides, pages: "22" }
+      - { material: 05-slides, pages: "49" }
   - id: 05-mla-scores
     topic: |-
       MLA scores
     status: published
     stem: |-
-      How does MLA compute attention scores from its compressed cache without rebuilding the full keys?
+      Multi-head latent attention replaces the key matrix by a product $W^U W^D$ of two thin matrices, and only caches the small vector $c_s=W^D x_s$ of each past token $s$. The score of a query $q$ with this token is $q\cdot(W^U c_s)$. How can the scores with all the past tokens be computed without rebuilding their keys?
     options:
       A: |-
-        It caches $c_s = W_K^D x_s$ and moves the up-projection to the query: $z_s = ({W_K^U}^\top W_Q x)\cdot c_s$
+        Compute $q\cdot c_s$ for each token and leave out $W^U$, since the softmax cancels its effect
       B: |-
-        It shares one key and value head among each group of query heads, so fewer keys exist
+        Compute $(W^U)^\top q$ once, then its dot product with the cached vector $c_s$ of each token
       C: |-
-        It caches only the keys of the most recent $w$ tokens and recomputes the older ones from the residual stream when needed
+        Compute $W^U c_s$ when each token arrives, and store the result in the cache next to $c_s$
       D: |-
-        It caches keys in low precision and dequantizes them on the fly before each dot product
-    answer: A
+        Compute $W^D q$ once, to compress the query like the keys, then its dot product with each $c_s$
+    answer: B
     explanation: |-
-      **A.** MLA replaces the key matrix by a product of two thin matrices, $W_K\approx W_K^UW_K^D$, and caches only the small vector $c_s = W_K^D x_s$. The score is $(W_Qx)\cdot(W_K^Uc_s)$, and a matrix can be moved to the other side of a dot product by transposing it, which gives $({W_K^U}^\top W_Qx)\cdot c_s$. The up-projection is then applied once to the query instead of once to each cached key. The other options also shrink the cache but by other means: B is grouped-query attention, C resembles a sliding window and D is cache quantization.
+      **B.** A matrix can move to the other side of a dot product if it is transposed: $q\cdot(W^U c_s)=\big((W^U)^\top q\big)\cdot c_s$. The query is projected once, then compared directly with all the small cached vectors. A is wrong because the softmax only cancels a constant added to all the scores, not the effect of a matrix, and $q$ and $c_s$ do not even have the same dimension. C rebuilds and stores the full keys, which loses the memory saved by the compression. D applies the wrong matrix: $(W^D q)\cdot c_s$ is not equal to the score.
     source: |-
       Summary 05, section 4 (Multi-head Latent Attention)
     refs:
       - { material: 05-slides, pages: "50" }
   - id: 05-one-latent-for-keys-and-values
     topic: |-
-      One latent for keys and values
+      Compressing keys and values
     status: published
     stem: |-
-      Why does MLA enforce $W_V^D = W_K^D$?
+      In multi-head latent attention, the key of a token $x$ is $W_K^U W_K^D x$ and its value is $W_V^U W_V^D x$: the matrices $W^D$ compress $x$ into a small vector, and the matrices $W^U$ expand it. Why does the model use the same compression for both, $W_K^D = W_V^D$?
     options:
       A: |-
-        So that rotary position embeddings can be applied directly to the latent
+        So that rotary position embeddings can be applied to the small vector, without computing the keys
       B: |-
-        So that one latent vector per token and layer is cached for both keys and values
+        So that a single small vector per token is cached, from which both the key and the value are computed
       C: |-
-        So that attention stays exact despite the low-rank factorization
+        So that no information is lost in the compression, although the small vector has fewer dimensions than $x$
       D: |-
-        So that keys and values share the same SVD, making the factorization lossless
+        So that the key and the value of a token are equal, and only one of the two has to be computed
     answer: B
     explanation: |-
-      **B.** If keys and values were compressed by different matrices, each token would need two cached vectors, $W_K^Dx_s$ and $W_V^Dx_s$. With the same down-projection they are the same vector $c_s$, and two separate up-projections recover what each role needs. DeepSeek-V3 caches 576 numbers per token and layer in this way, instead of $2\times128\times128 = 32{,}768$ for the keys and values of 128 heads. The compression is a low-rank approximation, so it is not exact or lossless as C and D claim, and sharing the matrix does nothing for position embeddings (A).
+      **B.** If keys and values were compressed by different matrices, each token would need two cached vectors, $W_K^Dx$ and $W_V^Dx$. With the same compression they are one and the same vector, and the two matrices $W_K^U$ and $W_V^U$ recover what each role needs. DeepSeek-V3 caches 576 numbers per token and layer in this way, instead of $2\times128\times128 = 32{,}768$ for the keys and values of 128 heads. Sharing the matrix does nothing for position embeddings (A). The compression keeps a low rank, so it still loses information (C). The keys and the values remain different (D), since the matrices that expand the vector are different.
     source: |-
       Summary 05, section 4 (Multi-head Latent Attention)
     refs:
@@ -740,45 +757,46 @@ questions:
       Sliding window attention
     status: published
     stem: |-
-      Mistral 7B uses a sliding window of 4,096 tokens and has 32 layers. Which statement is correct?
+      A Transformer has 4 layers, and in each layer a token only attends to the last 100 tokens. It generates a text of 10,000 tokens. How many tokens does the KV cache of each layer need to hold, and from about how far back can information reach the output of the last layer?
     options:
       A: |-
-        Tokens more than 4,096 positions back can never influence the current prediction
+        100 tokens, and 400 tokens back
       B: |-
-        The KV cache still grows with the full sequence, but each new token's attention costs a constant amount of compute and memory
+        100 tokens, and 100 tokens back
       C: |-
-        The cache stops growing at 4,096 tokens, and information can travel about $4{,}096\times32\approx131$K tokens back
+        400 tokens, and 400 tokens back
       D: |-
-        Information can reach back about $4{,}096 + 32$ tokens, one extra position per layer
-    answer: C
+        10,000 tokens, and 400 tokens back
+    answer: A
     explanation: |-
-      **C.** Each layer attends only to the last 4,096 positions, so older keys and values can be dropped and the cache stops growing, which rules out B. Information still travels further through depth: a position 4,096 tokens back has itself gathered information from 4,096 tokens before it in the previous layer. Each layer adds one window, so the theoretical reach is $4{,}096\times32\approx131$K tokens. This is why A is wrong, and D is wrong because a layer adds a full window, not a single position.
+      **A.** No token looks further back than 100 positions, so older keys and values can be deleted and the cache of each layer stays at 100 tokens. Information still travels further through the layers: a token 100 positions back has itself gathered, in the layer below, information from 100 positions before it. Each layer adds one window, so the reach is $4\times100=400$ tokens. B forgets this effect of depth. C confuses the reach of the whole stack with what one layer must store, and 10,000 is the cache of full attention.
     source: |-
       Summary 05, section 4 (Sliding window attention)
     refs:
       - { material: 05-slides, pages: "51" }
   - id: 05-attention-sinks
     topic: |-
-      Attention sinks
+      Deleting the first tokens
     status: published
     stem: |-
-      Window attention that caches only the most recent tokens breaks down once the text exceeds the cache. What does StreamingLLM keep to fix this?
+      A model trained with full attention is served with a KV cache that only keeps the most recent tokens. The quality collapses as soon as the first few tokens of the text are deleted from the cache, even when these tokens carry no useful information. What explains this?
     options:
       A: |-
-        The KV of the first few tokens, which act as attention sinks, plus a recent window
+        The keys and values of the later tokens were computed from the first tokens, so they are no longer valid
       B: |-
-        The tokens that received the highest attention scores in the last layer only
+        The softmax is normalized for a fixed number of keys, so the attention weights no longer sum to one
       C: |-
-        The KV of every 32nd token, giving a sparse view of the whole history
+        The positions of all the tokens left in the cache are shifted, so their order in the text is lost
       D: |-
-        A compressed summary vector of all the evicted tokens, plus a recent window
-    answer: A
+        Heads with nothing relevant to attend to put their weight on the first tokens, and it now goes elsewhere
+    answer: D
     explanation: |-
-      **A.** Softmax weights must sum to 1, so a head with nothing useful to look at still has to put its weight somewhere, and trained models tend to put it on the first tokens, even when their content does not matter. If these tokens are evicted, that weight moves to other tokens and the output is disturbed. Keeping the keys and values of a few initial tokens plus a recent window restores the performance, with stable generation up to 4 million tokens. StreamingLLM needs no scoring of important tokens, regular sampling of the history or summary vector, as the other options suggest.
+      **D.** The attention weights of a head must sum to one, so a head that finds nothing relevant still has to put its weight somewhere. Trained models learn to put it on the first tokens, which every later token can see. Without these "attention sinks", the weight goes to other tokens and disturbs the output. StreamingLLM keeps the first few tokens in the cache along with the recent ones, which largely restores the quality. The cached keys and values of the later tokens are still the ones the model computed (A). The softmax sums to one for any number of keys (B). Deleting old entries does not change the position of the others (C).
     source: |-
-      Summary 05, section 4 (More tricks)
+      Summary 05, section 4 (More tricks); Summary 06, section 3 (Attention sinks)
     refs:
       - { material: 05-slides, pages: "52" }
+      - { material: 06-slides, anchor: "interview-attention-sinks", label: "Interview: attention sinks" }
   - id: 05-speculative-decoding-example
     topic: |-
       Speculative decoding example
@@ -797,6 +815,28 @@ questions:
     answer: C
     explanation: |-
       **C.** The draft and the large model agree on "mat and fell asleep", so these 4 tokens are accepted. At the next position the draft says "on" but the large model says "quickly". That prediction is valid, because everything before it was accepted, so "quickly" is kept as a fifth token. The drafted "it" was conditioned on the wrong word "on", so it is thrown away. Answering 4 forgets the correction, which comes for free from the same pass.
+    source: |-
+      Summary 05, section 5 (Speculative decoding)
+    refs:
+      - { material: 05-slides, pages: "54" }
+  - id: 05-speculative-speedup
+    topic: |-
+      Speculative decoding speedup
+    status: published
+    stem: |-
+      A pass of the large model takes 30 ms, with one new token or with a few. A draft model takes 2 ms per token. At each round, it drafts 5 tokens, the large model checks them in one pass, and the first 3 are accepted on average. Compared with the large model alone, how many times faster is the generation?
+    options:
+      A: |-
+        2.25 times
+      B: |-
+        4 times
+      C: |-
+        3 times
+      D: |-
+        5 times
+    answer: C
+    explanation: |-
+      **C.** A round takes $5\times2+30=40$ ms. It gives the 3 accepted tokens plus one more, because the checking pass also gives the right token at the first error, so 4 tokens. That is 10 ms per token instead of 30 ms, so 3 times faster. 2.25 forgets the corrected token and counts 3 tokens in 40 ms. 4 forgets the 10 ms spent on the draft. 5 counts all the drafted tokens as if they were accepted, and also forgets the time of the draft.
     source: |-
       Summary 05, section 5 (Speculative decoding)
     refs:
@@ -845,51 +885,73 @@ questions:
       Summary 05, section 5 (Using rejection sampling)
     refs:
       - { material: 05-slides, pages: "55" }
-  - id: 05-medusa
+  - id: 05-when-speculation-does-not-pay
     topic: |-
-      Medusa
+      When speculation does not pay
     status: published
     stem: |-
-      How does Medusa differ from standard speculative decoding?
+      With speculative decoding, a server is 3 times faster for a single user. With a batch so large that the GPU works close to its compute peak, the gain almost disappears, although the drafted tokens are accepted as often as before. Why?
     options:
       A: |-
-        It replaces the separate draft model with extra heads on the last hidden state that predict tokens further ahead
+        In a batch, one rejected token forces all the sequences to throw away their drafts and start again
       B: |-
-        It skips the verification step and accepts the heads' predictions directly
+        Checking extra tokens is almost free only while the GPU waits for memory, not when compute is the limit
       C: |-
-        It uses a smaller copy of the model, obtained by distillation from the large one, as the draft that is then verified
+        The draft model must be loaded once per sequence, so its copies fill the memory of the GPU
       D: |-
-        It drafts by copying n-grams from the prompt instead of running any model at all
+        The large model can only check the draft of one sequence per pass, so the checks wait for each other
+    answer: B
+    explanation: |-
+      **B.** For a single user, decode is memory bound: the time goes into reading the weights, so processing 6 tokens instead of 1 in a pass takes about the same time. Close to the compute peak, the operations themselves take the time, so each drafted token has a real cost, and the rejected ones are wasted work. A is wrong because each sequence accepts or rejects its own draft. C is wrong because one copy of the draft model serves the whole batch, as for the large model. D is wrong because the drafts of many sequences can be checked in the same pass.
+    source: |-
+      Summary 05, section 5 (Speculative decoding); Summary 05, section 2 (The roofline model)
+    refs:
+      - { material: 05-slides, pages: "20-21" }
+      - { material: 05-slides, pages: "54" }
+  - id: 05-drafting-without-a-model
+    topic: |-
+      Drafting without a model
+    status: published
+    stem: |-
+      Prompt lookup decoding drafts tokens without a second model: it looks for the last few generated tokens in the prompt, and proposes the tokens that follow them there. The large model then checks the draft in one pass. For which request is the speedup the largest?
+    options:
+      A: |-
+        Rename a variable in a 300-line file given in the prompt, and return the whole file
+      B: |-
+        Say in one word whether a 300-line file given in the prompt contains a bug
+      C: |-
+        Write a 300-line program from a description of one sentence given in the prompt
+      D: |-
+        Translate into French a 300-line English text given in the prompt
     answer: A
     explanation: |-
-      **A.** Standard speculative decoding needs a second, smaller model to write the draft. Medusa adds a few small heads on top of the large model's last hidden state: the usual head predicts the next token, the first extra head the one after it, and so on. Their top guesses are combined into several candidate continuations, which the model checks together in one pass, keeping the longest accepted prefix. So verification is still there (B is wrong), C describes a separate distilled draft model, and copying n-grams from the prompt (D) is prompt lookup decoding.
+      **A.** The draft is a copy of the prompt, so it is right when the answer repeats long passages of the prompt. A file with one renamed variable is almost entirely a copy, so many drafted tokens are accepted at each pass, for a long answer. In B there is only one word to generate, so there is no decoding time to save. In C the prompt is too short to contain the program, and in D the French words do not appear in the English text, so in both cases the copied drafts are rarely found or accepted.
+    source: |-
+      Summary 05, section 5 (Prompt lookup decoding)
+    refs:
+      - { material: 05-slides, pages: "56" }
+  - id: 05-medusa
+    topic: |-
+      Extra heads on the large model
+    status: published
+    stem: |-
+      Medusa adds a few small output heads to a large model. From the same last hidden state, the usual head predicts the next token and the new heads predict the tokens after it. The goal is to generate faster, without losing quality. What are the predictions of the new heads used for?
+    options:
+      A: |-
+        As a draft: the full model checks these tokens in its next pass, and only keeps those that it accepts
+      B: |-
+        As the final text: these tokens are kept without any check, since they come from the large model itself
+      C: |-
+        As a check: they accept or reject the tokens that a smaller model has drafted for the same positions
+      D: |-
+        As an ensemble: they are averaged with the prediction of the usual head, to make the next token more accurate
+    answer: A
+    explanation: |-
+      **A.** This is speculative decoding without a second model: the new heads play the role of the draft model. Their top guesses are combined into several candidate continuations, which the model checks together in one pass, keeping the longest accepted prefix. Keeping the guesses without a check (B) would lose quality: each head predicts a token without knowing the ones just before it, so it is often wrong. In C the roles are reversed, since the check comes from the full model, which reads the proposed tokens. D describes an ensemble, but the heads predict different positions, so there is nothing to average.
     source: |-
       Summary 05, section 5 (Medusa)
     refs:
       - { material: 05-slides, pages: "57" }
-  - id: 05-moe-and-batch-size
-    topic: |-
-      MoE and batch size
-    status: published
-    stem: |-
-      DeepSeek-V3 routes each token to 8 of 256 routed experts. Why does decoding need about 10,000 sequences in flight?
-    options:
-      A: |-
-        Each expert sees about $B/32$ tokens per step and needs about 300 to reach the ridge, so $B\approx32\times300$
-      B: |-
-        Prefill is compute bound, so about 10,000 prompts are needed to saturate the GPUs
-      C: |-
-        Each expert must see every token, so the batch must cover all 256 experts about 40 times
-      D: |-
-        Decode is memory bound, so about 10,000 sequences are needed for the KV cache, rather than the weights, to dominate the bytes read
-    answer: A
-    explanation: |-
-      **A.** Reading an expert's weights pays off only if many tokens use them, and on an H100 it takes about 300 tokens per weight read to be limited by compute instead of memory. Each token visits only 8 of the 256 experts, so an expert sees $8/256=1/32$ of the batch. Giving it 300 tokens therefore takes $B\approx32\times300\approx10{,}000$ sequences. C is wrong because each token goes to 8 experts and not to all of them. D has the goal backwards: caches that dominate the bytes read are what limits batching, while the aim is to share each weight read among many tokens.
-    source: |-
-      Summary 05, section 6 (MoE at inference: DeepSeek-V3)
-    refs:
-      - { material: 05-slides, pages: "61" }
-      - { material: 05-slides, pages: "20" }
   - id: 05-tree-attention
     topic: |-
       Tree attention
@@ -912,70 +974,69 @@ questions:
       Summary 05, section 5 (Tree attention)
     refs:
       - { material: 05-slides, pages: "58" }
-  - id: 05-mla-in-the-deepseek-v3-deployment
+  - id: 05-model-too-big-for-one-gpu
     topic: |-
-      MLA in the DeepSeek-V3 deployment
+      A model too big for one GPU
     status: published
     stem: |-
-      In DeepSeek-V3 decoding, each GPU holds the KV cache of about 70 sequences of 4,000 tokens, about 20 GB with MLA. What would happen with vanilla multi-head attention (4.8 MiB per token)?
+      The weights of a dense model take 140 GB. The model must be served with 4 GPUs of 80 GB each, with all the weights in GPU memory. Which strategy makes this possible?
     options:
       A: |-
-        The cache would grow, but attention would become compute bound and therefore faster
+        Data parallelism: each GPU runs the whole model on a quarter of the requests
       B: |-
-        The cache would exceed 1 TB per GPU, so the batch would shrink and experts would fall far below the ridge
+        Prefill/decode disaggregation: one GPU processes the prompts and the others generate the answers
       C: |-
-        The cache would roughly double to 40 GB, which still fits in the 80 GB of the GPU
+        Continuous batching: each GPU starts a new request as soon as one of its requests is finished
       D: |-
-        Nothing changes, since expert parallelism spreads each sequence's KV cache evenly over all 144 GPUs of the deployment
-    answer: B
+        Tensor parallelism: each GPU stores a slice of every weight matrix and computes its part of the result
+    answer: D
     explanation: |-
-      **B.** The cache would take $70\times4{,}000\times4.8$ MiB, about 1.4 TB, on a GPU with 80 GB, so only a few sequences per GPU would fit. Decoding needs a very large batch because each token uses only 8 of the 256 experts: with about 10,000 sequences in total, each expert gets the roughly 300 tokens that keep a GPU busy. With far fewer sequences, experts would spend their time waiting for memory. D is wrong because only the experts are spread over the GPUs, while each GPU keeps the full cache of its own sequences. C underestimates the growth, which is about 70 times and not 2.
+      **D.** No GPU can hold 140 GB, so the weights themselves must be split. With tensor parallelism, each GPU holds about $140/4=35$ GB, computes its part of each matrix product, and the parts are combined. Data parallelism splits the requests, so each GPU still needs a full copy of the weights. Prefill and decode both run all the layers of the model, so separating them does not reduce what each side must store. Continuous batching decides when requests start, and has no effect on the size of the weights.
     source: |-
-      Summary 05, section 4 (Multi-head Latent Attention); Summary 05, section 6 (MoE at inference: DeepSeek-V3)
+      Summary 05, section 6 (Models on more than one GPU)
     refs:
-      - { material: 05-slides, pages: "49" }
-      - { material: 05-slides, pages: "61" }
-  - id: 05-bf16
+      - { material: 05-slides, pages: "60" }
+  - id: 05-moe-and-batch-size
     topic: |-
-      BF16
+      MoE and batch size
     status: published
     stem: |-
-      Compared with FP16, what does BF16 change?
+      In a mixture-of-experts layer, each token is sent to 4 of the 64 experts, and the tokens are spread evenly. To keep the GPU busy, an expert must process about 300 tokens at each step. In decode, each sequence brings one token per step. About how many sequences must be decoded together?
     options:
       A: |-
-        It takes half the memory of FP16, at the cost of a smaller range
+        300
       B: |-
-        It has the same layout as TF32 truncated to 16 bits by dropping exponent bits
+        1,200
       C: |-
-        It has the same 8 exponent bits as FP32, so the same range, with 7 fraction bits instead of 10
+        4,800
       D: |-
-        It has more fraction bits and fewer exponent bits, so more precision but less range
+        19,200
     answer: C
     explanation: |-
-      **C.** The exponent bits set the range of a floating point format and the fraction bits set its precision. FP16 has 1 sign, 5 exponent and 10 fraction bits, and BF16 has 1, 8 and 7. With the same 8 exponent bits as FP32, BF16 covers the same range, so large and small values overflow or vanish less easily than in FP16, at the cost of coarser rounding. Both take 16 bits (A is wrong), D describes the opposite trade, and going from TF32 (1, 8, 10) to BF16 removes fraction bits, not exponent bits (B).
+      **C.** Each expert receives a fraction $4/64=1/16$ of the tokens. To give it 300 tokens, the batch must have $16\times300=4{,}800$ sequences. 300 would be enough for a dense model, where every weight is used by every token. 19,200 is $64\times300$, as if each token went to a single expert, and 1,200 is $4\times300$, which multiplies by the number of experts per token instead of dividing by it. This is why serving a large MoE model efficiently requires many simultaneous users.
     source: |-
-      Summary 05, section 4 (Weight quantization)
+      Summary 05, section 6 (MoE at inference: DeepSeek-V3)
     refs:
-      - { material: 05-slides, pages: "45" }
-  - id: 05-distillation
+      - { material: 05-slides, pages: "61" }
+  - id: 05-moe-on-several-gpus
     topic: |-
-      Distillation
+      MoE on several GPUs
     status: published
     stem: |-
-      Why is a distilled student trained on the teacher's full distribution (cat 0.80, dog 0.15, car 0.05) rather than the hard label "cat", and what does distillation bring to inference?
+      A mixture-of-experts model is served on many GPUs. Each GPU runs the attention layers for its own sequences and keeps their KV cache, while each expert is stored on only one GPU. What do the GPUs exchange in a mixture-of-experts layer?
     options:
       A: |-
-        The hard label is noisier, and inference is faster because only the KV cache gets smaller
+        The vector of each token goes to the GPUs that hold its experts, and the expert outputs come back
       B: |-
-        The distribution shows which wrong classes are close, and the smaller student reads fewer bytes per token
+        The weights of the chosen experts are copied to the GPU that keeps the sequence of the token
       C: |-
-        The distribution lets the student skip pretraining, and inference is faster because the student drafts tokens for the teacher
+        The KV cache of each sequence moves to the GPUs of its experts, which run the next attention layer
       D: |-
-        The full distribution is cheaper to store than labels, and inference gets faster because the teacher is pruned afterwards
-    answer: B
+        Nothing: the router only chooses among the experts stored on the same GPU as the sequence
+    answer: A
     explanation: |-
-      **B.** The label "cat" says nothing about the other classes, while the teacher's 0.15 for dog against 0.05 for car tells the student that a cat looks more like a dog than like a car. Each example therefore teaches more. At inference the student is simply a smaller model, and since decoding is limited by the bytes read from memory, fewer weights mean faster tokens. The gain is not only in the KV cache (A), and the student replaces the teacher instead of drafting for it or pruning it (C, D).
+      **A.** An expert is an MLP: to process a token, it only needs the vector of this token. Sending this small vector to the GPU of the expert, and the result back, is much cheaper than copying the weights of the expert (B). It also groups on one GPU the tokens of many sequences that use the same expert, so each read of its weights serves many tokens. The experts do not use the keys and values of other tokens, so the large KV cache stays where the attention is computed (C). The router chooses among all the experts of the layer, wherever they are stored (D).
     source: |-
-      Summary 05, section 4 (Distillation)
+      Summary 05, section 6 (MoE at inference: DeepSeek-V3)
     refs:
-      - { material: 05-slides, pages: "48" }
+      - { material: 05-slides, pages: "60-61" }

@@ -93,7 +93,8 @@ export interface HistoryEntry {
 
 export interface Prefs {
   theme?: 'light' | 'dark';
-  practice?: { sets?: string[]; query?: string; only?: string; shuffle?: boolean; seed?: number };
+  practice?: { sets?: string[]; query?: string; only?: string; official?: boolean; shuffle?: boolean; seed?: number };
+  exam?: { includeOfficial?: boolean };
   [key: string]: unknown;
 }
 

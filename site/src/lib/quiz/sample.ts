@@ -1,4 +1,4 @@
-import type { QuestionData, SetId } from '../content/types';
+import { compareSets, type QuestionData, type SetId } from '../content/types';
 import { type Rng, mulberry32, shuffle } from './prng';
 import { isHw2 } from './sets';
 import type { Progress, Split } from './storage';
@@ -28,6 +28,10 @@ export function planSplit(requested: number, poolSizes: { course: number; hw2: n
   }
   return { n, requested, reduced: n < requested, course, hw2, hw2Target };
 }
+
+/** The questions an exam may use: published, and without the official ones when the student keeps them aside. */
+export const examPool = (questions: readonly QuestionData[], includeOfficial = true): QuestionData[] =>
+  questions.filter((q) => q.status === 'published' && (includeOfficial || !q.official));
 
 export function poolSizes(questions: readonly QuestionData[]): { course: number; hw2: number } {
   let course = 0;
@@ -82,6 +86,8 @@ export interface SampleOptions {
   n: number;
   seed: number;
   preferUnseen?: boolean;
+  /** Default true. */
+  includeOfficial?: boolean;
   progress?: Progress;
 }
 
@@ -97,20 +103,20 @@ export interface SampleResult {
 export function sampleExam(questions: readonly QuestionData[], opts: SampleOptions): SampleResult {
   const rng = mulberry32(opts.seed);
   const progress = opts.progress ?? {};
-  const published = questions.filter((q) => q.status === 'published');
-  const plan = planSplit(opts.n, poolSizes(published));
+  const pool = examPool(questions, opts.includeOfficial);
+  const plan = planSplit(opts.n, poolSizes(pool));
 
   const coursePools = new Map<SetId, QuestionData[]>();
   const hw2Pool: QuestionData[] = [];
-  for (const q of published) {
+  for (const q of pool) {
     if (isHw2(q)) hw2Pool.push(q);
     else {
-      const pool = coursePools.get(q.set) ?? [];
-      pool.push(q);
-      coursePools.set(q.set, pool);
+      const ofSet = coursePools.get(q.set) ?? [];
+      ofSet.push(q);
+      coursePools.set(q.set, ofSet);
     }
   }
-  const courseSets = [...coursePools.keys()].sort();
+  const courseSets = [...coursePools.keys()].sort(compareSets);
   const counts = spreadEvenly(
     plan.course,
     courseSets.map((s) => coursePools.get(s)!.length),

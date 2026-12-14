@@ -1,502 +1,72 @@
 # yaml-language-server: $schema=./schema.json
 
 set: "09"
-title: "Cross-session synthesis: questions linking sessions 1 to 7"
+title: "Cross-session synthesis: questions linking sessions 1 to 8"
 questions:
-  - id: 09-two-formulas-for-the-kv-cache
-    topic: |-
-      Two formulas for the KV cache
-    status: published
-    stem: |-
-      One formula gives the KV cache as $2 \times L \times d_{\text{model}}$ numbers per token. Another gives $2 \times \text{bytes} \times n_{KV} \times d_{\text{head}} \times n_{\text{layers}}$ bytes per token. For Llama 2 7B (32 layers, 32 KV heads of dimension 128, bf16), how do they relate?
-    options:
-      A: |-
-        They agree: with MHA, $n_{KV} \times d_{\text{head}} = d_{\text{model}}$, and both give about 512 KB per token in bf16
-      B: |-
-        The second formula is half of the first, because it only counts the keys and recomputes the values from them
-      C: |-
-        They differ by a factor of 32, because the first counts one head while the second counts every head separately
-      D: |-
-        They agree only when the cache is stored in FP32, since the first counts numbers and the second counts bytes
-    answer: A
-    explanation: |-
-      **A.** Each layer stores one key and one value vector per head. With MHA, every query head has its own KV head, so the heads together span the full width: $32 \times 128 = 4096 = d_{\text{model}}$. Both formulas then count $2 \times 32 \times 4096 = 262{,}144$ numbers per token, which at 2 bytes each in bf16 is 512 KB. The factor 2 stands for keys plus values in both of them, and multiplying by the bytes per number works for any precision, not only FP32. Writing $n_{KV}$ explicitly only matters when the model has fewer KV heads than query heads, as in GQA or MQA, where $n_{KV} \times d_{\text{head}}$ is smaller than $d_{\text{model}}$.
-    source: |-
-      Summary 02, section 5 (Complexity); Summary 05, section 2 (Batching and the KV cache bottleneck)
-    refs:
-      - { material: 02-notes, anchor: "interview-from-4k-to-128k-tokens", label: "Interview: from 4k to 128k tokens" }
-      - { material: 05-slides, pages: "22" }
-  - id: 09-what-grouped-query-attention-changes
-    topic: |-
-      What grouped-query attention changes
-    status: published
-    stem: |-
-      Llama 3.1 8B uses 32 query heads and 8 KV heads of dimension 128. Compared with the same model using 32 KV heads, what changes?
-    options:
-      A: |-
-        The KV cache shrinks by 4x and batch-one decode becomes compute bound, because far fewer bytes are read per token
-      B: |-
-        The KV cache per token shrinks by 4x, while the parameter count barely changes and there are still 32 attention patterns per token
-      C: |-
-        Each query head gets a head dimension 4x larger, so that the total size of the attention computation is preserved
-      D: |-
-        The attention parameters shrink by 4x, while the KV cache per token stays the same because every query head still needs its own keys
-    answer: B
-    explanation: |-
-      **B.** Groups of 4 query heads share the same keys and values, so a token stores 8 key and value pairs per layer instead of 32, and the cache drops from 512 KiB to 128 KiB per token. The 32 query heads remain, each with its own queries of dimension 128, so each still computes its own attention distribution over the shared keys. Only the key and value projections get smaller, which saves about 0.8B parameters out of nearly 9B, because the MLP, the query and the output projections are untouched. Decode at batch one stays memory bound: the weights still have to be read in full for each token, and each one is used for only 2 FLOPs.
-    source: |-
-      Summary 02, section 5 (Multi-head attention); Summary 05, section 4 (Grouped-Query Attention); Summary 06, section 6 (Sharing keys and values)
-    refs:
-      - { material: 02-notes, anchor: "interview-why-several-heads", label: "Interview: why several heads?" }
-      - { material: 05-slides, pages: "49" }
-      - { material: 06-notes, anchor: "sharing-keys-and-values", label: "Sharing keys and values" }
-  - id: 09-why-mla-makes-deepseek-v3-serving-possible
-    topic: |-
-      Why MLA makes DeepSeek-V3 serving possible
-    status: published
-    stem: |-
-      DeepSeek-V3 sends each token to 8 of 256 routed experts. It is served with expert parallelism over 144 GPUs, with about 70 sequences of 4,000 tokens per GPU (batch size $B$ in total). Why does multi-head latent attention (MLA) make this possible?
-    options:
-      A: |-
-        MLA lets all routed experts share one KV cache across the 144 GPUs, which removes the all-to-all routing traffic of expert parallelism
-      B: |-
-        Each expert sees about $B/32$ tokens, so about 10,000 sequences are needed, and only a cache near 70 KB per token fits them
-      C: |-
-        MLA makes attention compute bound, which lets attention be expert parallel like the MoE layers
-      D: |-
-        MLA lowers the active parameters per token from 671B to 37B, so each expert has much less compute to do per token
-    answer: B
-    explanation: |-
-      **B.** A token is sent to 8 of the 256 routed experts, so an expert sees $B \times 8/256 = B/32$ tokens per step. To be compute bound it needs about 300 of them, hence $B \approx 10{,}000$ sequences, or about 70 on each of the 144 GPUs. The cache of all these sequences has to fit in memory: MLA stores one latent of 576 numbers per layer, about 70 KB per token, so 70 sequences of 4,000 tokens take about 20 GB. With plain multi-head attention the same model would need 4.8 MiB per token, well over 1 TB per GPU. The drop from 671B to 37B active parameters comes from the expert routing, and MLA changes neither that nor the all-to-all traffic between experts.
-    source: |-
-      Summary 05, section 6 (MoE at inference: DeepSeek-V3); Summary 06, section 6 (Multi-head latent attention)
-    refs:
-      - { material: 05-slides, pages: "61" }
-      - { material: 05-slides, pages: "49-50" }
-      - { material: 06-notes, anchor: "interview-multi-head-latent-attention", label: "Interview: multi-head latent attention" }
-  - id: 09-online-softmax-as-a-merge
-    topic: |-
-      Online softmax as a merge
-    status: published
-    stem: |-
-      The online softmax is used in FlashAttention and in Flash-Decoding, which splits the KV cache into blocks processed in parallel. Which property makes the split possible?
-    options:
-      A: |-
-        It approximates the softmax with a bounded error, so each block can be normalized on its own and averaged
-      B: |-
-        Partial sums from two blocks can be merged exactly by rescaling both to a common running maximum
-      C: |-
-        It reduces attention FLOPs from quadratic to linear in sequence length, so blocks are cheap to recompute
-      D: |-
-        It drops the subtraction of the maximum, so exponentials computed in different blocks can simply be added
-    answer: B
-    explanation: |-
-      **B.** The attention output is a ratio of two sums over the keys, $\sum_s e^{z_s} v_s$ and $\sum_s e^{z_s}$, and a sum can be cut into blocks in any way. The only complication is that each block subtracts its own maximum $m$ to avoid overflow, so before adding two blocks we multiply their sums by $e^{m - m'}$, where $m'$ is the larger maximum. The result is exact, and the order of the merges does not matter, so blocks can be processed in parallel. Averaging softmaxes normalized on their own would be wrong, because a block with small scores would count as much as one with large scores. Every query still has to be compared with every key, so the FLOPs do not go down.
-    source: |-
-      Summary 05, section 2 (FlashAttention); Summary 06, section 6 (FlashAttention and the online softmax)
-    refs:
-      - { material: 05-slides, pages: "30-32" }
-      - { material: 06-notes, anchor: "the-online-softmax", label: "The online softmax" }
-      - { material: 06-notes, anchor: "interview-why-is-flashattention-fast", label: "Interview: why is FlashAttention fast?" }
-  - id: 09-correcting-a-claim-about-flashattention
-    topic: |-
-      Correcting a claim about FlashAttention
-    status: published
-    stem: |-
-      A student says: "FlashAttention made long context cheap by making attention linear." Which correction is right?
-    options:
-      A: |-
-        It is exact with quadratic FLOPs; it wins by never writing the $T \times T$ matrix to HBM, since naive attention is memory bound
-      B: |-
-        FlashAttention is exact and linear in compute, but it still has to keep the full $T \times T$ score matrix in HBM so that the backward pass can reuse it
-      C: |-
-        FlashAttention is an approximation that trades a little softmax accuracy for linear compute, like sliding windows do
-      D: |-
-        FlashAttention is exact and reduces FLOPs because the backward pass reuses the scores stored during the forward pass
-    answer: A
-    explanation: |-
-      **A.** Naive attention writes the $T \times T$ scores to HBM, reads them back for the softmax, then writes and reads the probabilities. That is four passes over $T^2$ numbers of 2 bytes in bf16, about $8T^2$ bytes for $4T^2 d$ FLOPs, so $d/2$ FLOPs per byte (64 for heads of dimension 128) when the GPU needs about 300 to be busy. FlashAttention computes the scores tile by tile in on-chip SRAM and keeps only running sums, so the matrix is never stored: memory becomes linear in $T$, but every query still meets every key and the FLOPs stay quadratic. The result is the exact softmax, unlike a sliding window, which changes the model. The backward pass recomputes the scores instead of storing them, which adds FLOPs but saves the slow memory traffic.
-    source: |-
-      Summary 02, section 5 (Complexity); Summary 05, section 2 (FlashAttention); Summary 06, section 6 (FlashAttention and the online softmax)
-    refs:
-      - { material: 05-slides, pages: "27" }
-      - { material: 06-notes, anchor: "interview-why-is-flashattention-fast", label: "Interview: why is FlashAttention fast?" }
-      - { material: 02-notes, anchor: "interview-from-4k-to-128k-tokens", label: "Interview: from 4k to 128k tokens" }
-  - id: 09-cost-of-one-generated-token
-    topic: |-
-      Cost of one generated token
-    status: published
-    stem: |-
-      A dense 7B model was trained with $C \approx 6ND$. Generating one token at batch size 1 costs about how many FLOPs, and why is it still slow on an H100?
-    options:
-      A: |-
-        About $6N \approx 4.2\times10^{10}$ FLOPs; most of the time is spent reading the KV cache, while the weights stay in on-chip SRAM
-      B: |-
-        About $2N \approx 1.4\times10^{10}$; each weight read (2 bytes) serves about 2 FLOPs, far below the ridge of about 300
-      C: |-
-        About $2N \approx 1.4\times10^{10}$ FLOPs; this is large enough to saturate the tensor cores, so decode is compute bound
-      D: |-
-        About $6N \approx 4.2\times10^{10}$ FLOPs; the backward pass has to be run again for each token, which makes decode compute bound
-    answer: B
-    explanation: |-
-      **B.** In a forward pass each weight does one multiplication and one addition per token, hence $2N = 1.4\times10^{10}$ FLOPs. The $6N$ of training includes the backward pass, which costs twice the forward and is not needed to generate. An H100 would do these FLOPs in about 14 µs, but it first has to read 14 GB of weights from HBM at 3.35 TB/s, which takes about 4 ms. That is about 1 FLOP per byte read, while the GPU needs about 300 to be busy, so decode is memory bound and not compute bound. The weights cannot wait in on-chip memory either, since the cache is about 50 MB.
-    source: |-
-      Summary 02, section 7 (Compute: FLOPs of a Transformer and the 6ND rule); Summary 03, section 1 (Accounting of resources); Summary 05, section 2 (GPU memory hierarchy and arithmetic intensity)
-    refs:
-      - { material: 02-slides, anchor: "flops-of-a-transformer-forward-pass", label: "FLOPs of a Transformer forward pass" }
-      - { material: 03-slides-1, pages: "22-23" }
-      - { material: 05-slides, pages: "17-20" }
-  - id: 09-when-inference-compute-matches-training-compute
-    topic: |-
-      When inference compute matches training compute
-    status: published
-    stem: |-
-      A 7B model was trained on 2T tokens. Using $C \approx 6ND$ for training and $2N$ per generated token, and ignoring attention, after how many generated tokens does total inference compute equal training compute?
-    options:
-      A: |-
-        About 0.7T tokens, one third of the training set
-      B: |-
-        About 2T tokens, the size of the training set
-      C: |-
-        About 12T tokens, six times the training set
-      D: |-
-        About 6T tokens, three times the training set
-    answer: D
-    explanation: |-
-      **D.** A training token costs a forward pass ($2N$) and a backward pass ($4N$), so $6N$, while a generated token only costs the forward pass, $2N$. One training token therefore pays for three generated ones, and the break-even is $6ND / 2N = 3D = 6\times10^{12}$ tokens, whatever the size of the model. Answering 2T forgets the backward pass, 0.7T divides the wrong way, and 12T counts $6N$ against $N$. A popular model can generate more than $3D$ tokens over its life, which is how inference ends up costing more than pre-training.
-    source: |-
-      Summary 02, section 7 (Compute: FLOPs of a Transformer and the 6ND rule); Summary 03, section 4 (What scaling laws tell you, and the caveat); Summary 05, section 2 (GPU memory hierarchy and arithmetic intensity)
-    refs:
-      - { material: 02-slides, anchor: "training-compute-6nd", label: "Training compute: 6ND" }
-      - { material: 02-slides, anchor: "flops-of-a-transformer-forward-pass", label: "FLOPs of a Transformer forward pass" }
-      - { material: 03-slides-1, pages: "82" }
-      - { material: 05-slides, pages: "19" }
   - id: 09-why-models-are-over-trained
     topic: |-
       Why models are over-trained
     status: published
     stem: |-
-      Chinchilla gives about 20 tokens per parameter, yet SmolLM3 was trained at about 3,700 tokens per parameter. Which reasoning explains this?
+      Two models reach the same loss. Model A has 10B parameters and was trained on 200B tokens, close to the compute-optimal choice. Model B has 5B parameters and needed 600B tokens. Training costs $6ND$ FLOPs, and generating one token costs $2N$ FLOPs. After how many generated tokens does B become the cheaper model in total compute?
     options:
       A: |-
-        Chinchilla minimizes training compute only; a smaller model trained longer is cheaper to serve, and serving dominates over its life
+        200B tokens
       B: |-
-        Large models no longer fit next to their KV cache on one GPU, so the scaling law has to be refitted with a hard cap on the parameter count $N$
+        300B tokens
       C: |-
-        Over-training lowers the irreducible loss $E$ of the scaling law, which a compute-optimal model can never reach
+        600B tokens
       D: |-
-        Chinchilla's constant was measured on chess data, and later work showed that the right constant for natural language is close to 3,700
-    answer: A
+        1,800B tokens
+    answer: C
     explanation: |-
-      **A.** The rule of 20 tokens per parameter answers one question: for a fixed training compute, which model size gives the lowest loss? It ignores what happens after training. Every generated token requires reading all the weights, so a smaller model is cheaper for each token it will ever serve, and it can reach the same loss as a larger one if it is trained on more data. When serving dominates the bill, paying extra training compute once is worth it. The irreducible loss $E$ cannot be lowered, since it is the randomness of the text itself. Chinchilla's constant was measured on text, not on chess, where similar fits give about 65 tokens per parameter.
+      **C.** Training costs $6 \times 10^{10} \times 2\times10^{11} = 1.2\times10^{22}$ FLOPs for A and $6 \times 5\times10^{9} \times 6\times10^{11} = 1.8\times10^{22}$ for B, so B starts $6\times10^{21}$ FLOPs behind. Each generated token costs $2\times10^{10}$ with A and $10^{10}$ with B, a saving of $10^{10}$, so the gap is closed after $6\times10^{11}$ tokens. A popular model generates far more than that, which is why models are trained well beyond the 20 tokens per parameter that minimize the training compute alone. A counts $6N$ per generated token, although generating needs no backward pass. B divides the gap by the full cost of a token with A instead of the saving, and D divides the whole training cost of B instead of the gap.
     source: |-
-      Summary 03, section 4 (What scaling laws tell you, and the caveat); Summary 05, section 2 (Memory, latency and throughput)
+      Summary 03, section 4 (What scaling laws tell you, and the caveat); Summary 03, section 1 (FLOPs: $C = 6ND$); Summary 05, section 2 (Memory, latency and throughput)
     refs:
       - { material: 03-slides-1, pages: "82" }
-      - { material: 03-slides-1, pages: "77-80" }
-      - { material: 05-slides, pages: "23" }
-  - id: 09-adamw-across-three-sessions
-    topic: |-
-      AdamW across three sessions
-    status: published
-    stem: |-
-      Which statement about AdamW is correct?
-    options:
-      A: |-
-        AdamW adds $\frac{\lambda}{2}\|w\|^2$ to the loss, so its decay gradient $\lambda w$ is divided by $\sqrt{\hat v}$ like every other gradient, which is what decoupled means
-      B: |-
-        It subtracts $\eta\lambda w$ outside the adaptive step, equals L2 only under SGD, and in 1-epoch LLM runs helps optimization more than it regularizes
-      C: |-
-        AdamW applies decay $\lambda = 0.1$ to every parameter, including norm gains, biases and embeddings, since in principle any of them can overfit the data
-      D: |-
-        AdamW and Adam with L2 give the same update except when $\beta_2 = 0.999$, which is why pre-training moved to $\beta_2 = 0.95$
-    answer: B
-    explanation: |-
-      **B.** AdamW applies $w \leftarrow (1-\eta\lambda)w - \eta\,\hat m/(\sqrt{\hat v}+\epsilon)$: the shrinking of the weights is a separate step that never goes through the division by $\sqrt{\hat v}$. A describes Adam with an L2 penalty, where the term $\lambda w$ is divided like the rest of the gradient, so weights with small gradients are decayed more. With plain SGD there is no such division and the two methods coincide, but with Adam they differ for any $\beta_2$. When each token is seen about once there is little overfitting to prevent, and what decay does is keep the weights from growing, which helps the optimization. It is applied to the matrices, not to norm gains and biases, which have few parameters and whose shrinking would only distort the scale of the activations.
-    source: |-
-      Summary 01, section 3.5 (Regularization and stability); Summary 03, section 2 (From Adam to AdamW; Why weight decay); Summary 06, section 1 (AdamW: decoupled weight decay)
-    refs:
-      - { material: 01-slides, pages: "57" }
-      - { material: 03-slides-1, pages: "30-32" }
-      - { material: 06-slides, anchor: "with-adam-the-l2-penalty-is-not-weight-decay", label: "With Adam, the L2 penalty is not weight decay" }
-      - { material: 06-notes, anchor: "interview-what-should-weight-decay-touch", label: "Interview: what should weight decay touch?" }
-  - id: 09-why-mup-scales-weight-decay-with-width
-    topic: |-
-      Why μP scales weight decay with width
-    status: published
-    stem: |-
-      Under μP, the matrix learning rate $\eta$ is scaled as $1/d$ and the weight decay as $\lambda \propto d$, where $d$ is the width. Which idea explains why the decay must be rescaled too?
-    options:
-      A: |-
-        L2 adds $\lambda$ to every Hessian eigenvalue, and wider networks are worse conditioned, so they need a proportionally larger $\lambda$ to stay stable
-      B: |-
-        Muon rescales its update by $0.2\sqrt{\max(m,n)}$, and μP mimics this by scaling the decay with the matrix size
-      C: |-
-        Rotational equilibrium: for weights followed by a norm, $\eta\lambda$ sets the effective learning rate, so it must stay constant
-      D: |-
-        Lasso drives weights to exact zeros, and the number of zeros grows with width unless the penalty is increased in proportion
-    answer: C
-    explanation: |-
-      **C.** When a weight matrix is followed by a normalization, its scale does not change the output, only its direction does. Gradient steps make its norm grow and decay shrinks it, and at equilibrium the matrix turns by an angle of about $\sqrt{2\eta\lambda}$ per step, so the product $\eta\lambda$ sets how fast it really learns. The same product fixes how long the weights remember old updates, about $1/(\eta\lambda)$ steps. If $\eta$ shrinks like $1/d$ with $\lambda$ fixed, both change with the width, and $\lambda \propto d$ keeps $\eta\lambda$ constant. The Hessian and Lasso arguments are about penalties added to the loss, which is not what AdamW does, and Muon's factor only matches its step size to that of AdamW.
-    source: |-
-      Summary 03, section 3 (μP: Maximal Update Parametrization) and section 2 (Why weight decay); Summary 06, section 1 (AdamW: decoupled weight decay)
-    refs:
-      - { material: 03-slides-1, pages: "71" }
-      - { material: 03-slides-1, pages: "32" }
-      - { material: 06-notes, anchor: "interview-what-should-weight-decay-touch", label: "Interview: what should weight decay touch?" }
-  - id: 09-why-beta-2-0-95-in-pre-training
-    topic: |-
-      Why $\beta_2 = 0.95$ in pre-training
-    status: published
-    stem: |-
-      LLM pre-training often uses $\beta_2 = 0.95$ in Adam rather than the default 0.999. Why?
-    options:
-      A: |-
-        It averages $v$ over about 20 steps, so $v$ tracks changes in gradient scale; a lagging $v$ is linked to loss spikes
-      B: |-
-        With $\beta_2 = 0.95$ the second moment averages over about 1,000 steps, which smooths the per-coordinate step sizes
-      C: |-
-        With $\beta_2 = 0.95$ the bias correction $1/(1-\beta_2^t)$ is no longer needed, which simplifies the first steps of training
-      D: |-
-        With $\beta_2 = 0.95$ Adam turns into sign descent with momentum, which is more stable at large learning rates
-    answer: A
-    explanation: |-
-      **A.** A moving average with coefficient $\beta$ remembers about $1/(1-\beta)$ steps: 20 for 0.95 and 1,000 for 0.999, so B attaches the number of the default value to 0.95. Adam divides its step by $\sqrt{\hat v}$. If the gradients suddenly grow while $v$ still averages 1,000 steps of small ones, the denominator is too small, the step is too large and the loss can spike. With a memory of 20 steps, $v$ catches up quickly. Bias correction is still needed, because $v$ starts at 0 for any $\beta_2$, and Adam only becomes sign descent in special cases such as a constant gradient.
-    source: |-
-      Summary 03, section 2 (Choosing the betas); Summary 06, section 1 (Adaptive step sizes and Adam)
-    refs:
-      - { material: 03-slides-1, pages: "31" }
-      - { material: 06-slides, anchor: "adam", label: "Adam" }
-  - id: 09-cross-entropy-and-the-direction-of-kl
-    topic: |-
-      Cross-entropy and the direction of KL
-    status: published
-    stem: |-
-      Minimizing next-token cross-entropy is the same as minimizing $D_{KL}(p\|q_\theta)$, with $p$ the data and $q_\theta$ the model. How is this direction of the KL classified?
-    options:
-      A: |-
-        Mode-seeking, the same direction as the KL penalty of RLHF, which is why SFT and RL behave alike
-      B: |-
-        Symmetric, since $H(p)$ does not depend on $\theta$ and the two directions then have the same gradient
-      C: |-
-        Reverse KL, because the gradient is taken with respect to the model's own distribution $q_\theta$ rather than the data
-      D: |-
-        Mode-covering, as in SFT and logit distillation: infinite if the model gives zero mass to data
-    answer: D
-    explanation: |-
-      **D.** In $D_{KL}(p\|q_\theta) = \sum_x p(x)\log\frac{p(x)}{q_\theta(x)}$ the average is taken over the data. Wherever the data has mass and the model gives almost none, the log ratio explodes, so the model is forced to cover every answer it sees: this is the forward, mode-covering direction. SFT and logit distillation minimize the same kind of KL, from the data or the teacher to the model. The KL penalty of RLHF goes the other way, $\mathrm{KL}(\pi_\theta\|\pi_{\text{ref}})$, averaged over the model's own samples, so the model may drop answers without being penalized (mode-seeking). That $H(p)$ does not depend on $\theta$ only shows that cross-entropy and this KL have the same gradient, not that the two directions are equivalent.
-    source: |-
-      Summary 01, section 3.1 (Pre-training loss for a causal LM); Summary 02, section 4 (The loss: cross-entropy); Summary 04, prerequisite (KL divergence)
-    refs:
-      - { material: 01-slides, pages: "51" }
-      - { material: 02-slides, anchor: "cross-entropy-and-kl-divergence", label: "Cross-entropy and KL divergence" }
-      - { material: 04-slides, anchor: "kl-divergence-examples", label: "KL divergence: examples" }
-  - id: 09-why-outputs-get-less-diverse-after-rl
-    topic: |-
-      Why outputs get less diverse after RL
-    status: published
-    stem: |-
-      After RL, a model sampled at $T = 1$ gives less diverse answers than its SFT starting point. Which explanation is correct?
-    options:
-      A: |-
-        RL lowers perplexity on web text, and a lower perplexity always means a lower entropy over answers
-      B: |-
-        RL training lowers the default sampling temperature stored in the generation config, so the same logits are sampled more greedily
-      C: |-
-        RL maximizes reward on its own samples with a mode-seeking KL anchor, so the distribution itself sharpens
-      D: |-
-        RL minimizes a forward KL to the reference model, which pulls the policy toward the most frequent answer of the reference
-    answer: C
-    explanation: |-
-      **C.** RL samples answers from the model, and raises the probability of those with a high reward. Its penalty $\mathrm{KL}(\pi_\theta\|\pi_{\text{ref}})$ is averaged over the model's own answers, so abandoning an answer of the reference costs little, while inventing one the reference finds unlikely costs a lot. The probability mass concentrates on a few good answers, and the entropy drops even at $T = 1$. The change is in the logits, not in the sampler: temperature is a setting applied at generation time, which training does not touch. The KL in D is the wrong direction (a forward KL would push the model to cover all the answers of the reference), and perplexity on web text usually goes up after post-training, since the model moves away from that kind of text.
-    source: |-
-      Summary 02, section 7 (Autoregressive generation) and section 1 (Perplexity); Summary 04, section 5 (SFT covers, RL sharpens); Summary 05, section 1 (Sampling)
-    refs:
-      - { material: 04-slides, anchor: "sft-and-rl-covering-and-sharpening", label: "SFT and RL: covering and sharpening" }
-      - { material: 02-slides, anchor: "sampling-temperature-top-k-top-p", label: "Sampling: temperature, top-k, top-p" }
-      - { material: 02-notes, anchor: "interview-comparing-perplexities", label: "Interview: comparing perplexities" }
-      - { material: 05-slides, pages: "6" }
-  - id: 09-distillation-in-post-training-and-in-inference
-    topic: |-
-      Distillation in post-training and in inference
-    status: published
-    stem: |-
-      Logit distillation is used in post-training and also to make inference faster. Which statement about it is correct?
-    options:
-      A: |-
-        The student matches the teacher's full distribution over a shared tokenizer, and being smaller it reads fewer bytes per token
-      B: |-
-        It speeds up decode mainly because the student runs its matrix products in FP4 instead of BF16
-      C: |-
-        It minimizes the reverse KL on the student's own samples, which makes it a form of on-policy training
-      D: |-
-        It can be done through a commercial API that returns only text, as long as the student has a larger vocabulary than the teacher
-    answer: A
-    explanation: |-
-      **A.** A teacher that says cat 0.80, dog 0.15, car 0.05 tells the student which mistakes are reasonable, which a single label "cat" does not. The student learns this full distribution at every position, so the two models need the same tokenizer and we need access to the teacher's logits. An API that returns only text gives one sampled token per position, which is a weaker form of distillation. The speed comes from the size: decode spends its time reading weights, and a smaller model has fewer of them, whatever the number format. The loss is the forward KL, from teacher to student, usually on text the student did not write, so it is neither reverse KL nor on-policy.
-    source: |-
-      Summary 04, section 2 (Knowledge distillation); Summary 05, section 4 (Distillation)
-    refs:
-      - { material: 04-slides, anchor: "labels-as-distributions-knowledge-distillation", label: "Labels as distributions: knowledge distillation" }
-      - { material: 05-slides, pages: "48" }
+      - { material: 03-slides-1, pages: "17" }
   - id: 09-speculative-decoding-vs-on-policy-distillation
     topic: |-
       Speculative decoding vs on-policy distillation
     status: published
     stem: |-
-      In both speculative decoding and on-policy distillation, a small model samples tokens and a large model scores them. What is the key difference?
+      A 2B model S and a 70B model L share a tokenizer. Team 1 uses S as the draft model of L in speculative decoding. Team 2 trains S against L with on-policy distillation, then serves S alone. Which distribution does the generated text of each team follow?
     options:
       A: |-
-        Speculative decoding trains nothing and samples exactly from the large model; on-policy distillation uses the large model's log-probs to train the small one
+        Both teams: exactly that of L, since in both methods L scores every token that S proposes.
       B: |-
-        Both produce text distributed exactly as the large model would, but on-policy distillation does so at a tenth of the GPU hours
+        Team 1: a mix of S and L, since the accepted tokens were sampled from S. Team 2: exactly that of L.
       C: |-
-        Speculative decoding updates the draft model online using the rejected tokens as negatives, while on-policy distillation keeps the student frozen and only filters its samples
+        Both teams: a compromise between S and L, since S writes the tokens and L only corrects some of them.
       D: |-
-        On-policy distillation works across different tokenizers because it uses sampled text, while speculative decoding needs a shared tokenizer
-    answer: A
+        Team 1: exactly that of L. Team 2: that of the trained S, which is closer to L but not equal to it.
+    answer: D
     explanation: |-
-      **A.** Speculative decoding is a way to serve the large model faster. A drafted token is accepted with probability $\min(1, p/q)$, where $p$ and $q$ are its probabilities under the large and the small model, and otherwise replaced by a sample from $\max(0, p-q)$ renormalized, which gives exactly the distribution $p$ of the large model, and no weight changes. On-policy distillation is training: each token the student writes gets the reward $\log\pi_T(y_t) - \log\pi_\theta(y_t)$, which pushes the student towards the teacher, and afterwards the student is used alone. Its text follows the student's distribution, which is close to the teacher's but not equal to it. It also needs a shared tokenizer, since the teacher must give a probability to each token the student chose.
+      **D.** In speculative decoding, a drafted token is accepted with probability $\min(1, p/q)$ and otherwise replaced by a sample from $\max(0, p-q)$ renormalized, where $p$ is the distribution of L and $q$ that of S. This correction gives exactly $p$, although S wrote the accepted tokens, so B and C are wrong about team 1. In on-policy distillation, L scores the tokens of S during training only, to push S towards L. Afterwards S generates alone, and a 2B model does not match a 70B model perfectly, so A is wrong about team 2.
     source: |-
       Summary 04, section 7 (On-policy distillation); Summary 05, section 5 (Speculative decoding; Using rejection sampling)
     refs:
       - { material: 04-slides, anchor: "on-policy-distillation", label: "On-policy distillation" }
       - { material: 05-slides, pages: "54-55" }
-  - id: 09-two-meanings-of-rejection-sampling
-    topic: |-
-      Two meanings of rejection sampling
-    status: published
-    stem: |-
-      The term "rejection sampling" is used for rejection sampling fine-tuning and for the acceptance step of speculative decoding, where $p$ is the distribution of the large model and $q$ that of the draft model. Which statement is correct?
-    options:
-      A: |-
-        In speculative decoding the rejected tokens are used as negative examples to update the draft model, as in DPO
-      B: |-
-        Rejection sampling fine-tuning accepts each sampled answer with probability $\min(1, p/q)$ before using it as an SFT target
-      C: |-
-        Both guarantee that the final samples come exactly from a target distribution, which is why both procedures are called rejection sampling
-      D: |-
-        Fine-tuning keeps answers a checker accepts and trains on them; speculative decoding accepts tokens with $\min(1,p/q)$ and recovers exactly $p$
-    answer: D
-    explanation: |-
-      **D.** In fine-tuning, the model writes several answers, a checker (known answer, unit tests) keeps the correct ones, and the model is trained on them. The goal is to change the model, so there is no target distribution to reproduce and no ratio $p/q$ to compute. In speculative decoding, accepting a drafted token with $\min(1, p/q)$ and resampling from $\max(0, p-q)$ after a rejection is the classic sampling trick: the output follows the large model's $p$ exactly, and nothing is trained. The rejected tokens are just discarded there, not used as negative examples. Fine-tuning throws its wrong answers away too, so it has no negative signal either.
-    source: |-
-      Summary 04, section 2 (Labels from the model itself); Summary 05, section 5 (Using rejection sampling)
-    refs:
-      - { material: 04-slides, anchor: "labels-from-the-model-itself", label: "Labels from the model itself" }
-      - { material: 05-slides, pages: "55" }
-  - id: 09-a-rolling-kv-cache-that-breaks
-    topic: |-
-      A rolling KV cache that breaks
-    status: published
-    stem: |-
-      A model trained with full attention is served with a rolling KV cache that keeps only the last $w$ tokens. Perplexity explodes once the text exceeds $w$. Which fix works, and what does it give?
-    options:
-      A: |-
-        Keep the first few tokens' keys and values plus the window; this stabilizes generation, but evicted content is still forgotten
-      B: |-
-        Replace RMSNorm with BatchNorm in the served model, so that statistics are recomputed over the tokens currently in the window
-      C: |-
-        Keep the first few tokens plus the window; since those tokens anchor the whole document, the model can recall everything that was evicted
-      D: |-
-        Raise the RoPE base so that positions beyond $w$ stay within the trained range, which restores both stability and recall of evicted tokens
-    answer: A
-    explanation: |-
-      **A.** Softmax weights must sum to 1, so a head that has nothing useful to look at still has to put its weight somewhere. Trained models park it on the first token, which every position can see and whose value adds almost nothing (an attention sink). When the window evicts that token, the weight spreads over real tokens, the output of many heads changes and perplexity explodes. Keeping about four initial tokens plus the window gives the idle heads their sink back, but those tokens do not summarize the document, so generation is stable and what was evicted is still gone. Changing the RoPE base does not bring the sink back, and BatchNorm would mix statistics across tokens without addressing the problem.
-    source: |-
-      Summary 05, section 4 (More tricks); Summary 06, section 3 (Attention sinks)
-    refs:
-      - { material: 06-notes, anchor: "interview-attention-sinks", label: "Interview: attention sinks" }
-      - { material: 05-slides, pages: "52" }
-  - id: 09-sliding-windows-across-layers
-    topic: |-
-      Sliding windows across layers
-    status: published
-    stem: |-
-      Mistral 7B uses a window of 4,096 in each of its 32 layers. Which statement is correct?
-    options:
-      A: |-
-        Each layer caches at most 4,096 tokens, yet information can travel about $L \times w \approx 131$k positions through the stack
-      B: |-
-        Information can reach $w^L$ positions, since each layer multiplies the reach of the previous one
-      C: |-
-        Each token can only ever be influenced by the last 4,096 tokens, whatever the depth, since every layer has the same window
-      D: |-
-        Compute per token is linear in $w$, but the KV cache still grows with the full context length in every layer
-    answer: A
-    explanation: |-
-      **A.** In each layer a token only attends to the previous $w$ tokens, so older keys and values are never needed again and the cache of the layer stops at 4,096 entries. But those $w$ tokens had themselves looked $w$ positions further back in the layer below. Each layer adds $w$ positions, so the reach is a sum, $32 \times 4{,}096 \approx 131$k, and not a product $w^L$. This indirect path carries mixed information rather than an exact copy of a distant token, which is why some models add a few layers with global attention. D would apply to those global layers, whose cache does grow with the context.
-    source: |-
-      Summary 05, section 4 (Sliding window attention); Summary 06, section 6 (Local and global attention); Summary 02, section 5 (Complexity)
-    refs:
-      - { material: 05-slides, pages: "51" }
-      - { material: 06-notes, anchor: "local-and-global-attention", label: "Local and global attention" }
-      - { material: 02-notes, anchor: "interview-from-4k-to-128k-tokens", label: "Interview: from 4k to 128k tokens" }
-  - id: 09-gpt-oss-and-the-extra-softmax-logit
-    topic: |-
-      gpt-oss and the extra softmax logit
-    status: published
-    stem: |-
-      gpt-oss alternates local layers with a window of only 128 tokens and global layers, and it learns one extra logit per head in the softmax denominator. Why is the extra logit especially useful in this model?
-    options:
-      A: |-
-        It acts as the MoE router's bias, balancing the load across experts in local layers
-      B: |-
-        A 128-token window soon evicts the first token, so heads need another way to put their weight nowhere
-      C: |-
-        It lets the local layers attend beyond the window by giving a virtual key to the evicted tokens
-      D: |-
-        It replaces RoPE in the local layers, since inside a 128-token window relative positions no longer carry useful information
-    answer: B
-    explanation: |-
-      **B.** The weights of a softmax sum to 1, so a head that finds nothing relevant still has to attend to something. With full attention it uses the first token of the text as a dump, since every position can see it. In a layer with a window of 128 tokens, that first token is out of reach after 128 positions. The extra term $e^b$ in the denominator acts as a virtual key whose value is zero: a head can put its weight there and output almost nothing. It carries no content, so it does not give access to evicted tokens, and it has nothing to do with positions or with expert routing.
-    source: |-
-      Summary 05, section 4 (More tricks); Summary 06, section 3 (Attention sinks) and section 6 (Local and global attention)
-    refs:
-      - { material: 06-notes, anchor: "interview-attention-sinks", label: "Interview: attention sinks" }
-      - { material: 06-notes, anchor: "local-and-global-attention", label: "Local and global attention" }
-      - { material: 05-slides, pages: "52" }
-  - id: 09-serving-an-moe
-    topic: |-
-      Serving an MoE
-    status: published
-    stem: |-
-      Mixtral has 47B total and 13B active parameters. Which statement about serving it is correct?
-    options:
-      A: |-
-        Only the 13B active parameters must be in GPU memory, since the other experts are loaded on demand for each token
-      B: |-
-        At batch 1 an MoE is compute bound because routing adds a large softmax over experts for every token
-      C: |-
-        At batch 1 decode reads about 13B weights; at batch 64 nearly every expert is hit, so it reads about 47B
-      D: |-
-        MoE reduces memory and compute by the same factor $E/K$, which is why it suits a single user on one GPU
-    answer: C
-    explanation: |-
-      **C.** With one sequence, a step reads the shared weights and the 2 chosen experts out of 8 in each layer, about 13B weights. With 64 sequences, the probability that nobody picks a given expert is $(6/8)^{64} \approx 10^{-8}$, so practically all 47B weights are read while each token still uses only 13B. Any token can be sent to any expert, so all 47B (94 GB in bf16) must stay in GPU memory: routing saves compute, not memory. Each expert sees only a quarter of the batch, so an MoE needs a batch $E/K = 4$ times larger than a dense model to be compute bound. This suits a provider with many users, not a single user on one GPU.
-    source: |-
-      Summary 05, section 6 (MoE at inference: DeepSeek-V3); Summary 06, section 2 (Serving an MoE)
-    refs:
-      - { material: 06-notes, anchor: "interview-serving-a-mixture-of-experts", label: "Interview: serving a Mixture of Experts" }
-      - { material: 05-slides, pages: "61" }
   - id: 09-why-gspo-helps-moe
     topic: |-
-      Why GSPO helps MoE
+      Importance ratios of an MoE policy
     status: published
     stem: |-
-      GSPO replaces the per-token importance ratios of PPO and GRPO with one sequence-level ratio, which is said to help when the policy is an MoE model. Why?
+      During RL, you compute the ratio $\rho_t = \pi_\theta(y_t \mid s_t)/\pi_{\text{old}}(y_t \mid s_t)$ of each token after one small update. With a dense policy, all the ratios stay near 1. With a Mixture of Experts policy, most stay near 1 but a few jump to 5 or 0.1. What is the most likely reason?
     options:
       A: |-
-        GSPO removes the router from the gradient computation, so that the experts are updated exactly as if the model were dense
+        Each expert sees only a fraction of the tokens, so most experts receive no gradient and keep their old weights.
       B: |-
-        Rerouting a token to other experts can change its probability a lot, so per-token ratios are noisy and one ratio per answer is steadier
+        Only the top-scoring experts process a token, so a tiny change of the router scores can send it to other experts.
       C: |-
-        GRPO's value network has to be as large as the policy, which becomes impossible to fit in memory when the policy has 256 experts
+        An MoE has more parameters in total, so the same learning rate moves the probability of every token further.
       D: |-
-        MoE models cannot keep a separate reference model in memory, and GSPO is the only RL method that drops the KL term
+        The old policy is evaluated with all its experts active, so the two probabilities differ even before the update.
     answer: B
     explanation: |-
-      **B.** PPO and GRPO reuse samples from an older version of the policy and correct for it with the ratio $\pi_\theta/\pi_{\text{old}}$ of each token. In an MoE the router picks the top experts, which is a discrete choice: a tiny change of the weights can send a token to other experts and make its probability jump, so single-token ratios are noisy. GSPO uses one ratio per answer, the geometric mean of its token ratios, where a few jumps are averaged out before clipping. The router keeps receiving gradients. GRPO has no value network at all, since it uses the average reward of the group as baseline, and the reference model of the KL term is a separate matter from the importance ratio.
+      **B.** Choosing the top experts is a discrete decision. When two experts have close scores, a very small update can swap them, the token then goes through different weights, and its probability can jump. This makes per-token ratios noisy, which is why GSPO uses one ratio for the whole answer, where a few jumps are averaged out. Experts that keep their old weights, as in A, would give ratios near 1, not jumps. C would shift all the tokens and not a few. D is wrong because the old policy is the same MoE with its earlier weights, so before the update all the ratios are exactly 1.
     source: |-
       Summary 04, section 5 (Fixing GRPO (2025)); Summary 06, section 2 (The layer)
     refs:
@@ -507,141 +77,65 @@ questions:
       The cost of a language that tokenizes badly
     status: published
     stem: |-
-      The same message takes several times more tokens in Korean than in English with a given tokenizer. Which consequences follow?
+      With a given tokenizer, the same answer takes 500 tokens in English and 1,500 tokens in Korean. A model generates it for a single user, with a KV cache. Compared with English, by how much are (i) the generation time and (ii) the KV cache of the answer multiplied in Korean?
     options:
       A: |-
-        Generation becomes faster per character, because each Korean token is cheaper to compute when the tokenizer splits it into bytes
+        Both by about 3: there are 3 times more decode steps, and each token stores its own keys and values.
       B: |-
-        Only the bill per message changes, since per-token latency and context capacity are fixed properties of the model, not of the language
+        (i) by about 1 and (ii) by about 3: Korean tokens are shorter, so each one is generated faster.
       C: |-
-        More memory-bound decode steps, a larger KV cache for the same text, less text in the usable context, and a higher bill
+        (i) by about 3 and (ii) by about 9: the cache stores one attention score for each pair of tokens.
       D: |-
-        Per-token perplexity becomes lower for Korean, which shows the model handles Korean better than English
-    answer: C
+        (i) by about 9 and (ii) by about 3: each decode step computes the attention between all pairs of tokens.
+    answer: A
     explanation: |-
-      **C.** The model works token by token, so everything that is counted in tokens gets worse. Each extra token is one more decode step, which reads all the weights again, and one more entry in the KV cache. The same context window holds less text, quality tends to fall as the context fills up, and APIs bill per token. A single token costs the same in any language, so a Korean token is not cheaper and the same text is slower to write. Per-token perplexity can indeed look low when text is cut into small, easy pieces, but that says nothing about quality, since the pieces are different from the English ones.
+      **A.** Each generated token is one decode step, whose time is mostly spent reading all the weights, and it adds one key and one value per layer to the cache. Three times more tokens therefore means about three times more time and memory for the same text. B is wrong because the cost of a step does not depend on how many characters the token holds. C confuses the cache with the attention score matrix: the cache stores vectors, one set per token, so it grows linearly. D describes generation without a cache: with one, a step only compares the new token with the previous ones.
     source: |-
-      Summary 01, section 5.5 (Language imbalance and other effects); Summary 02, section 2 (Tokenization); Summary 05, section 2 (The attention layer and the KV cache); Summary 07, section 5 (Context rot)
+      Summary 01, section 5.5 (Language imbalance and other effects); Summary 05, section 2 (The attention layer and the KV cache)
     refs:
       - { material: 01-slides, pages: "73-74" }
-      - { material: 02-notes, anchor: "interview-choosing-the-vocabulary-size", label: "Interview: choosing the vocabulary size" }
       - { material: 05-slides, pages: "15-19" }
-      - { material: 07-slides, pages: "42" }
   - id: 09-doubling-the-vocabulary
     topic: |-
       Doubling the vocabulary
     status: published
     stem: |-
-      At fixed $d_{\text{model}}$, the vocabulary is doubled from 50k to 100k tokens. Which statement is correct?
+      At fixed width $d$, the vocabulary of a Transformer grows from 50,000 to 100,000 tokens. The output layer is separate from the input embedding (no weight tying). How do the FLOPs per token of (i) the input embedding and (ii) the output layer change?
     options:
       A: |-
-        Head FLOPs per token ($2dV$) double while the lookup stays free, sequences get shorter, and per-token loss stops being comparable
+        Both double, since both are matrices of size $V \times d$ and both are applied to every token of the sequence.
       B: |-
-        Sequences get longer, because the new merges split frequent words into more specific pieces
+        (i) doubles, since the table to search is twice as long, and (ii) does not change, since only one token is predicted.
       C: |-
-        Per-token loss drops for an equally good model, since bigger vocabularies make each token easier to predict
+        Neither changes, since the FLOPs of a layer depend on the width $d$; only the memory of the two matrices doubles.
       D: |-
-        Both the input embedding and the output head double their FLOPs per token, since both of them are $V \times d$ matrices applied to every token
-    answer: A
-    explanation: |-
-      **A.** The output head multiplies the hidden state by a $d \times V$ matrix to score every token, so its $2dV$ FLOPs double with $V$. The input embedding has the same shape, but using it only means reading one row, which costs no FLOPs. A larger vocabulary comes from more merges, which glue pieces together, so tokens get longer and the same text needs fewer of them. Each token then carries more information and is harder to guess, so the loss per token goes up for an equally good model. To compare the two models, divide the total loss by the number of bytes instead of tokens.
-    source: |-
-      Summary 01, section 5.2 (Tokenization is compression); Summary 02, section 7 (Compute: FLOPs of a Transformer and the 6ND rule) and section 1 (Perplexity); Summary 03, section 0 (Anatomy of a transformer and parameter count)
-    refs:
-      - { material: 01-slides, pages: "69" }
-      - { material: 02-slides, anchor: "flops-of-a-transformer-forward-pass", label: "FLOPs of a Transformer forward pass" }
-      - { material: 02-notes, anchor: "interview-comparing-perplexities", label: "Interview: comparing perplexities" }
-      - { material: 03-slides-1, pages: "9" }
-  - id: 09-comparing-two-pre-training-runs
-    topic: |-
-      Comparing two pre-training runs
-    status: published
-    stem: |-
-      Two small pre-training runs differ both in tokenizer and in data filtering. How should you decide which data recipe is better?
-    options:
-      A: |-
-        Compare the training loss at the end of the stable WSD phase, before the decay hides the differences
-      B: |-
-        Compare downstream benchmarks scored by the log-likelihood of the answer, not any validation loss
-      C: |-
-        Compare per-token validation perplexity, each run on its own held-out split, since both were trained on next-token loss
-      D: |-
-        Compare bits per byte, each run on its own held-out split, since bits per byte removes the effect of the tokenizer
-    answer: B
-    explanation: |-
-      **B.** The tokenizers cut the text differently, so a loss per token does not measure the same thing in both runs. Bits per byte solves that problem, but each run would still be tested on text that went through its own filter, and a filter that keeps only easy, repetitive pages gives a low loss without giving a better model. A benchmark gives both models the same questions. Base models do not follow instructions, so instead of asking for an answer we compare the log-likelihoods the model gives to the candidate answers. The training loss before the decay is worse still, since much of the final gain appears during the decay.
-    source: |-
-      Summary 01, section 3.2 (Evaluation: perplexity); Summary 02, section 1 (Perplexity); Summary 03, section 5 (The FineWeb pipeline)
-    refs:
-      - { material: 02-notes, anchor: "interview-comparing-perplexities", label: "Interview: comparing perplexities" }
-      - { material: 03-slides-2, pages: "4" }
-      - { material: 01-slides, pages: "52" }
-  - id: 09-training-is-compute-bound-decode-is-not
-    topic: |-
-      Training is compute bound, decode is not
-    status: published
-    stem: |-
-      On the same H100, pre-training is compute bound while decode is memory bound. What is the reason?
-    options:
-      A: |-
-        Training also runs the backward pass, which needs no extra memory traffic, so the average arithmetic intensity of a training step is much higher
-      B: |-
-        Training reuses each loaded weight for many tokens of the batch; batch-one decode uses it for one token, an intensity near 1
-      C: |-
-        Training never reads activations from HBM, while decode reads them for every token of the context
-      D: |-
-        Training uses BF16 while decode uses FP32, so decode moves twice as many bytes per FLOP
-    answer: B
-    explanation: |-
-      **B.** An H100 can do about 300 FLOPs in the time it reads one byte from memory, so a job needs at least that many FLOPs per byte to keep it busy. In training, a weight matrix is loaded once and multiplies thousands of tokens, so there is plenty of computation per byte. In decode with one sequence, each weight (2 bytes) is read to do 2 FLOPs on a single token, about 1 FLOP per byte, and the GPU spends its time waiting. The backward pass does move data, since the activations saved in HBM during the forward pass have to be read back. Decode does not run in FP32 either: both typically use 16-bit numbers.
-    source: |-
-      Summary 03, section 1 (GPU specs and arithmetic intensity); Summary 05, section 2 (GPU memory hierarchy and arithmetic intensity; The roofline model)
-    refs:
-      - { material: 03-slides-1, pages: "22" }
-      - { material: 05-slides, pages: "18-20" }
-      - { material: 03-slides-1, pages: "19" }
-  - id: 09-editing-an-agent-s-context
-    topic: |-
-      Editing an agent's context
-    status: published
-    stem: |-
-      To save context, an agent harness deletes an old tool output from the middle of the conversation. Why can this cost more compute than it saves?
-    options:
-      A: |-
-        The KV cache only stores the keys and values of the last token, so any edit at all forces the model to restart from the system prompt
-      B: |-
-        Removing content changes the model's weights stored in the provider's cache, which must then be reloaded from disk
-      C: |-
-        Only the tokens just before and after the removed chunk need new keys and values, but the harness cannot know which ones they are
-      D: |-
-        Every later token's keys and values depend on the whole prefix, so caches are reusable only up to the edit
+        (i) stays at zero, since the model only reads one row, and (ii) doubles, since every vocabulary entry gets a score.
     answer: D
     explanation: |-
-      **D.** A token's keys and values are computed from its hidden state, which has attended to all the tokens before it. Because of the causal mask, adding text at the end changes nothing for the earlier tokens, so their cached keys and values stay valid. Removing a chunk in the middle changes the prefix of everything that follows, so all of it has to be computed again, and that can be much longer than the deleted chunk. The part before the edit is still reusable, so there is no need to restart from the system prompt, and the weights never change. This is why agent harnesses prefer to only append text.
+      **D.** The input embedding is a lookup: the token ID gives the row to read, without any multiplication, whatever the number of rows. The output layer computes the dot product of the hidden state with the vector of each vocabulary entry, so its $2dV$ FLOPs double. A treats the lookup as a matrix product, which it equals mathematically (a one-hot vector times the matrix) but is never computed that way. B is wrong twice: an ID is an index, so nothing is searched, and the softmax needs the logits of all the tokens to predict one. C is right about the memory, but the output layer has $V$ as one of its two dimensions.
     source: |-
-      Summary 02, section 7 (Autoregressive generation); Summary 05, section 3 (Prefix caching); Summary 07, section 5 (Append-only context and the KV cache; Compaction and observation masking)
+      Summary 03, section 1 (FLOPs: $C = 6ND$); Summary 03, section 0 (Anatomy of a transformer and parameter count)
     refs:
-      - { material: 02-notes, anchor: "autoregressive-generation", label: "Autoregressive generation" }
-      - { material: 05-slides, pages: "42" }
-      - { material: 07-slides, pages: "46-48" }
+      - { material: 06-notes, anchor: "interview-where-are-the-7-billion-parameters", label: "Interview: where are the 7 billion parameters?" }
+      - { material: 03-slides-1, pages: "9" }
   - id: 09-constrained-decoding-and-function-calling
     topic: |-
       Constrained decoding and function calling
     status: published
     stem: |-
-      The Berkeley Function-Calling Leaderboard (BFCL) shows that even strong models make function-calling errors. Would constrained generation, which masks tokens with an automaton built from the tool's schema, fix them?
+      An agent has a few tools, and its tool calls are generated with a mask that forbids every token leading to an undeclared tool or breaking the JSON schema of the arguments. The tool `get_weather` has one required argument, `city`, a string. The user asks for the weather in Paris. Which error can still happen?
     options:
       A: |-
-        Yes, and it also makes the tool schema in the system prompt unnecessary, since the automaton already tells the model what the tools do
+        The model calls `get_weather` without the argument `city`.
       B: |-
-        Yes: once the grammar is enforced, the model can only produce calls to the right function with valid arguments, so BFCL errors disappear
+        The model calls `get_weather` with the number `75` as the city.
       C: |-
-        No: constrained generation only works for JSON outputs, while tool calls are delimited by special tokens that the automaton cannot represent
+        The model calls a tool `get_forecast` that was not declared.
       D: |-
-        Partly: calls are guaranteed to parse, but not to use the right function, sensible arguments or to be needed at all
+        The model calls `get_weather` with the city `"Lyon"`.
     answer: D
     explanation: |-
-      **D.** At each step the automaton sets to zero the probability of the tokens that would break the schema, so the output always parses and has the right argument names and types. It checks the form, not the meaning. Asking for the weather in Lyon instead of Paris, picking the wrong function or calling one when none is needed all give perfectly valid JSON. The model still needs the tool descriptions in its prompt, because the mask only forbids tokens and does not explain what a tool does. The technique is not limited to JSON either: any format described by a regex or a grammar works, including special delimiters.
+      **D.** The mask sets to zero the probability of any token that would leave the grammar, so the form of the call is always right. It knows nothing about the question: `"Lyon"` is a valid string, so the call is accepted although it is wrong. A missing required argument (A), a value of the wrong type (B) and an undeclared tool name (C) all break the rules that the mask enforces, so they cannot be generated. This is why a harness still needs to check the results of well-formed calls.
     source: |-
       Summary 05, section 1 (Constrained generation); Summary 07, section 4 (Function calling is not guaranteed)
     refs:
@@ -652,281 +146,89 @@ questions:
       A new token that is never emitted
     status: published
     stem: |-
-      You add a new special token to mark tool calls and fine-tune with LoRA on agent trajectories. At inference the model never emits it. Which cause is most likely?
+      You add a special token `<tool_call>` to the vocabulary of a model, then fine-tune it with LoRA adapters on the attention and MLP matrices. The assistant turns of the training data use the token every time a tool is needed. At inference, the model almost never emits it. What is the most likely cause?
     options:
       A: |-
-        The loss was computed only on assistant tokens, which excludes the tool calls emitted by the model
+        The token's row in the output layer still has its initial value, since LoRA froze this layer.
       B: |-
-        The sampling temperature was too low, so the new token's probability was cut off by top-$p$
+        The loss is masked on the user turns, so the model was never trained to produce the token.
       C: |-
-        The tool schemas were written in JSON Schema, which the chat template cannot serialize into the system turn of the conversation
+        The rank of the adapters is too low, since each new token needs one more rank in every matrix.
       D: |-
-        LoRA left the embedding and output rows frozen, so the new token's vectors were never trained
-    answer: D
+        The sampling temperature is too low, so a token that is the most likely one can still be missed.
+    answer: A
     explanation: |-
-      **D.** A new special token adds one row to the embedding matrix and one to the output matrix, both with arbitrary initial values. LoRA freezes the original weights and only trains small corrections on the matrices it targets, which by default do not include the embeddings or the output layer. The row that produces the token's logit is then never trained, so the token keeps a negligible probability until these two layers are trained as well. Training only on assistant tokens is not the cause, because the model writes its tool calls itself and they are part of what is trained. A higher temperature would only make the token appear at random, and JSON schemas are plain text that a chat template can insert.
+      **A.** The logit of a token is the dot product of the last hidden state with the token's row in the output layer. For a new token this row is arbitrary, and LoRA trains only the matrices that carry an adapter, so the row is never learned; the embedding and output layers must be trained as well. B is wrong because the token appears in the assistant turns, where the loss is computed. C is wrong because the rank limits how the hidden states can change, and is not counted per token. D has it backwards: a low temperature favours the most likely token.
     source: |-
-      Summary 01, section 5.6 (Special tokens); Summary 04, section 1 (Interview: the assistant never stops); Summary 07, section 6 (SFT on agent trajectories)
+      Summary 01, section 5.6 (Special tokens); Summary 04, section 8 (Which matrices); Summary 07, section 6 (SFT on agent trajectories)
     refs:
+      - { material: 04-slides, anchor: "which-matrices-to-apply-lora-to", label: "Which matrices to apply LoRA to?" }
       - { material: 04-notes, anchor: "interview-the-assistant-never-stops", label: "Interview: the assistant never stops" }
-      - { material: 01-slides, pages: "76" }
       - { material: 07-slides, pages: "27-29" }
-  - id: 09-which-tokens-get-loss
-    topic: |-
-      Which tokens get loss
-    status: published
-    stem: |-
-      In SFT on multi-turn agent trajectories, which tokens should carry the loss?
-    options:
-      A: |-
-        Every token, including the tool responses, so that the model also learns what the environment will return
-      B: |-
-        The tool responses only, since they hold the new information the agent has to absorb
-      C: |-
-        Only the final answer, since intermediate tool calls are just a means to it
-      D: |-
-        The assistant messages and tool calls, not the prompts, schemas or tool responses
-    answer: D
-    explanation: |-
-      **D.** The loss teaches the model to produce a token, so it should only cover the tokens the model will have to produce: its messages and its tool calls. The prompt, the schemas and the tool responses are written by someone else. They stay in the input, so the model reads them, but their labels are ignored (set to $-100$ in PyTorch). With a loss on tool responses, the model would learn to invent results instead of waiting for the real ones. With a loss on the final answer only, it would never learn when and how to call a tool, which is the point of training on trajectories.
-    source: |-
-      Summary 04, section 2 (Loss masking); Summary 07, section 6 (SFT on agent trajectories)
-    refs:
-      - { material: 04-slides, anchor: "loss-masking", label: "Loss masking" }
-      - { material: 07-slides, pages: "67" }
-  - id: 09-rl-for-post-training-vs-rl-for-agents
-    topic: |-
-      RL for post-training vs RL for agents
-    status: published
-    stem: |-
-      Which statement correctly compares RL on single answers of a language model with RL for agents that call tools?
-    options:
-      A: |-
-        In both settings an action is a single token and transitions are stochastic, because the environment itself samples the next token
-      B: |-
-        Agent RL removes reward hacking entirely, since rewards such as "tests pass" are verifiable programs and cannot be gamed by the policy
-      C: |-
-        For single answers an action is a token with deterministic transitions; for agents, a tool call answered by an environment, with harder credit assignment
-      D: |-
-        Agents need no reward at all, because the model decides by itself when to stop the loop, and that decision serves as the training signal
-    answer: C
-    explanation: |-
-      **C.** When a language model answers a prompt, the action is the next token and the next state is just the text with that token appended, so transitions are deterministic. The hard part is to decide which tokens deserve the credit for one reward at the end. An agent acts with a tool call, and the next state includes what the tool returns, which the model does not control. With many turns before the reward, finding the decisive action is even harder. A reward such as "tests pass" can still be gamed, for example by editing the tests, and stopping the loop is an action of the model that says nothing about whether the task was solved.
-    source: |-
-      Summary 04, section 3 (The LM as a policy); Summary 07, section 2 (Agents as reinforcement learning) and section 6 (RL training)
-    refs:
-      - { material: 04-slides, anchor: "the-language-model-as-a-policy", label: "The language model as a policy" }
-      - { material: 07-slides, pages: "10" }
-      - { material: 07-slides, pages: "68" }
-  - id: 09-pass-k-and-pass-k
-    topic: |-
-      pass@k and pass^k
-    status: published
-    stem: |-
-      An agent succeeds on a task with probability 0.6 per attempt, independently. Which pair is right for $k = 8$?
-    options:
-      A: |-
-        pass@8 $= 0.6$ and pass^8 $= 0.6$, since attempts are independent
-      B: |-
-        pass@8 $\approx 0.999$ and pass^8 $\approx 0.017$
-      C: |-
-        pass@8 $\approx 0.017$ and pass^8 $\approx 0.999$
-      D: |-
-        pass@8 $\approx 0.83$ and pass^8 $\approx 0.17$
-    answer: B
-    explanation: |-
-      **B.** pass@k asks for at least one success in $k$ attempts. The only way to fail is to fail all of them, so it is $1 - (1-p)^k = 1 - 0.4^8 \approx 0.999$. pass^k asks for a success every time, so it is $p^k = 0.6^8 \approx 0.017$. C swaps the two, and A would only hold for $k = 1$. The same agent looks almost perfect or almost useless depending on the metric: pass@k fits when someone can check the attempts and keep the good one, pass^k when each user gets a single attempt and it has to work.
-    source: |-
-      Summary 04, section 5 (pass@k and variants); Summary 07, section 6 (Evaluation metrics and protocol)
-    refs:
-      - { material: 04-slides, anchor: "passk", label: "pass@k" }
-      - { material: 07-slides, pages: "69" }
   - id: 09-sampling-many-and-filtering
     topic: |-
       Sampling many and filtering
     status: published
     stem: |-
-      AlphaCode samples a very large set of programs and filters them on the example tests. On reasoning problems with $k$ samples each, Yue et al. find that an RL-trained model beats its base model at small $k$ while the base model catches up at large $k$. What links the two?
+      On a set of programming tasks, a model has pass@1 = 0.1 and pass@50 = 0.9. In production, it samples 50 programs per task and returns one of them. What does the system need to solve close to 90% of the tasks?
     options:
       A: |-
-        Models often contain a correct answer among many samples; a filter harvests it, and RL mostly moves it to small $k$
+        A majority vote over the outputs of the programs, since errors cancel out with 50 samples.
       B: |-
-        Both show that pass^k rises with $k$, so drawing more samples always makes a deployed system more reliable
+        A way to recognize a correct program, such as running each of them on the tests of the task.
       C: |-
-        Both rely on a process reward model that scores each intermediate step, which is why sampling at large $k$ works
+        Nothing more, since each of the 50 programs has a 90% chance of being correct.
       D: |-
-        Both show that the base model has no useful coverage at any $k$, so only RL training can produce correct programs
-    answer: A
+        A temperature close to 0, so that the 50 samples all concentrate on the best program.
+    answer: B
     explanation: |-
-      **A.** A model that solves a problem 2% of the time almost surely produces a correct solution among 1,000 samples, since $1 - 0.98^{1000} \approx 1$. The difficulty is to recognize it, and running the programs on example tests does that job. The base model catching up with the RL model at large $k$ says the same thing: the correct answers were already among its samples, and RL mostly made them likely enough to appear in the first tries. So the base model does have coverage. pass^k goes down with $k$, since every attempt must succeed, and neither method scores intermediate steps.
+      **B.** pass@50 = 0.9 says that at least one of the 50 programs is correct for 90% of the tasks, not which one. To turn this into solved tasks, the system must find the correct program, and running tests does that. A vote (A) returns the most frequent behaviour, but on many of these tasks only a few of the 50 programs are correct, and several wrong programs can share the same error. C confuses the two metrics: a program picked at random is correct 10% of the time. D makes the 50 samples nearly identical, so it loses the diversity that gives a high pass@50.
     source: |-
-      Summary 04, section 5 (pass@k and variants; Does RL create new abilities?); Summary 07, section 2 (Two workflows that beat agents)
+      Summary 04, section 5 (pass@k and variants); Summary 07, section 2 (Two workflows that beat agents)
     refs:
-      - { material: 04-slides, anchor: "does-rl-create-new-abilities", label: "Does RL create new abilities?" }
       - { material: 04-slides, anchor: "passk", label: "pass@k" }
       - { material: 07-slides, pages: "12" }
-  - id: 09-data-before-and-after
-    topic: |-
-      Data before and after
-    status: published
-    stem: |-
-      Which statement contrasting pre-training data with post-training data is correct?
-    options:
-      A: |-
-        Post-training data is chosen to add new knowledge, while pre-training data is chosen to teach the assistant format
-      B: |-
-        Both stages are judged by validation loss on held-out data, since that loss stays comparable as long as the tokenizer is unchanged
-      C: |-
-        Pre-training data quality hardly matters at trillions of tokens, while post-training needs at least millions of human demonstrations to work
-      D: |-
-        Pre-training spends most of the compute on trillions of tokens; post-training uses little compute, and a small curated set can beat a large one
-    answer: D
-    explanation: |-
-      **D.** Pre-training is where the model acquires almost all it knows, and that takes trillions of tokens: DeepSeek-V3 used about 2.7M GPU hours for it, against about 5,000 for post-training. Post-training mostly selects which behaviours to show (the format, the tone, following instructions), so few examples are enough if they are good: LIMA got competitive results with 1,000 curated ones. A swaps the two roles. Quality also matters at the scale of the web, where filtering clearly improves the models. Those filters are compared on benchmarks rather than on validation loss, because each filter changes the held-out text too.
-    source: |-
-      Summary 03, section 5 (The FineWeb pipeline); Summary 04, section 0 (Lifecycle of a language model) and section 2 (Supervised fine-tuning)
-    refs:
-      - { material: 04-slides, anchor: "post-training", label: "Post-training" }
-      - { material: 04-slides, anchor: "where-does-sft-data-come-from", label: "Where does SFT data come from?" }
-      - { material: 03-slides-2, pages: "4" }
-  - id: 09-mid-training-in-the-decay
-    topic: |-
-      Mid-training in the decay
-    status: published
-    stem: |-
-      Mid-training (a small high-quality mix of math, code, reasoning and instructions) is often placed during the learning rate decay that ends pre-training. Why is the decay a good place for it?
-    options:
-      A: |-
-        Instruction data cannot be used before the chat template is defined, and the template is only fixed at the end of pre-training
-      B: |-
-        During the decay the learning rate is already zero, so the new data cannot make the model forget the web distribution
-      C: |-
-        The decay is when gradient norms spike, and high-quality data is less noisy, which prevents the spikes
-      D: |-
-        Much of the loss gain is realized in the decay, so the mix used there shapes the final model and prepares post-training
-    answer: D
-    explanation: |-
-      **D.** While the learning rate is high, the weights keep bouncing around and the loss falls slowly. When it decays, the model settles and the loss drops sharply: in chess runs, a WSD run stays above the cosine run during its stable phase and catches up in the decay. The data seen while the model settles is also the last it sees, so it weighs a lot on the final model, and a mix with math, code and instructions brings it closer to what SFT and RL will ask. The learning rate only approaches zero at the end of the phase, otherwise the new data would teach nothing. The decay is not a moment of spikes, and instruction data can be used as plain text without a chat template.
-    source: |-
-      Summary 03, section 2 (Scheduling; Exercise 2: cosine vs WSD) and section 5 (Mid-training and long context); Summary 04, section 0 (Lifecycle of a language model)
-    refs:
-      - { material: 03-slides-2, pages: "17" }
-      - { material: 03-slides-1, pages: "38" }
-      - { material: 04-slides, anchor: "post-training", label: "Post-training" }
-  - id: 09-the-life-of-a-model
-    topic: |-
-      The life of a model
-    status: published
-    stem: |-
-      Which pipeline for building and serving a language model is sound from start to end?
-    options:
-      A: |-
-        SFT on instruction data, then pre-train on web text so the model keeps the format, then RL with a KL anchor to the pre-training data, then quantize
-      B: |-
-        Pre-train, run RL with verifiable rewards, then mid-train on a high-quality mix during a final decay, then SFT with the chat template, then serve
-      C: |-
-        Pre-train with a cosine schedule, branch decays from a mid-run checkpoint to try data mixes, SFT with loss on prompts and answers, DPO, then serve with static batching
-      D: |-
-        Pre-train with WSD, high-quality mix in the decay, SFT on answers only, RL anchored to the SFT model, quantize, serve with paged KV cache
-    answer: D
-    explanation: |-
-      **D.** Pre-training gives the knowledge, and the decay is the moment to switch to a high-quality mix. SFT then teaches the assistant format, with the loss on the answers only, because the model must write answers and not prompts. RL comes next and stays close to the SFT model, since that is the behaviour we want to keep, and quantization comes last because it only serves to read fewer bytes at inference. A starts with SFT on a model that knows nothing yet, and B does mid-training after RL, which would wash out what RL taught. C branches decays from a cosine run, whose learning rate is already falling, trains on the prompts, and uses static batching, where finished requests keep their slot until the longest one ends.
-    source: |-
-      Summary 03, section 5 (Mid-training and long context); Summary 04, section 2 (Loss masking) and section 3 (The objective); Summary 05, section 3 (PagedAttention) and section 4 (Weight quantization)
-    refs:
-      - { material: 03-slides-2, pages: "17" }
-      - { material: 04-slides, anchor: "loss-masking", label: "Loss masking" }
-      - { material: 04-slides, anchor: "the-objective", label: "The objective" }
-      - { material: 05-slides, pages: "46" }
   - id: 09-precision-in-training-and-in-serving
     topic: |-
       Precision in training and in serving
     status: published
     stem: |-
-      Which statement about number formats in training and in serving is correct?
+      A trained model can often be served with its weights rounded to 4 bits, with little loss of quality. Yet mixed-precision training keeps a copy of the weights in FP32, even though the matrix products run in bf16. Why does training need this precise copy?
     options:
       A: |-
-        W4A16 speeds up decode because 4-bit tensor cores compute four times more FLOPs per second than 16-bit ones
+        The range of bf16 is much smaller than that of FP32, so the largest weights would overflow without the copy.
       B: |-
-        Training is done in FP4 to save memory, and weights are converted back to FP32 for serving, since decode needs full precision
+        The gradients are computed in FP32, and a matrix product needs the weights and gradients in the same format.
       C: |-
-        Training keeps FP32 master weights with BF16 matmuls, no loss scaling; serving often uses W4A16 to read fewer bytes
+        Each update is tiny compared with the weight it changes, so in low precision it would often be rounded away.
       D: |-
-        BF16 needs loss scaling during training because it has fewer exponent bits than FP16, while serving uses FP32
+        The errors of rounded weights add up over the layers, and only the backward pass can correct them.
     answer: C
     explanation: |-
-      **C.** Training updates are tiny compared with the weights, and would be rounded away in 16 bits, so a master copy of the weights stays in FP32 while the matrix products run in BF16. BF16 has 8 exponent bits, the same range as FP32, so small gradients do not underflow. Loss scaling was invented for FP16, which has only 5. At inference, decode is limited by reading the weights, so storing them on 4 bits divides the traffic by 4 compared with BF16. In W4A16 they are converted back to 16 bits on the fly before the product, so the arithmetic itself is not faster: the gain is in bandwidth, and 4-bit arithmetic would need W4A4.
+      **C.** A bf16 number has only about 2 to 3 significant digits. Adding 0.0001 to a weight of 1 gives 1 again, so after thousands of such steps the weight would not have moved; the FP32 copy accumulates these small changes. At inference nothing is added to the weights, and the model tolerates one small rounding error on each. A is wrong because bf16 has the same 8 exponent bits as FP32, hence the same range. B is wrong because the forward and backward products both run in bf16. D is wrong because the backward pass computes gradients and corrects no rounding error, and rounding the weights also affects a served model, which works well.
     source: |-
       Summary 03, section 7 (Number formats; Mixed precision); Summary 05, section 4 (Weight quantization)
     refs:
       - { material: 03-slides-2, pages: "25-26" }
       - { material: 05-slides, pages: "46-47" }
-  - id: 09-extending-the-context-window
-    topic: |-
-      Extending the context window
-    status: published
-    stem: |-
-      A model pre-trained with RoPE at 8K tokens must handle 64K. Which plan is most likely to work?
-    options:
-      A: |-
-        Rescale RoPE (larger base, interpolation, YaRN) and continue pre-training on long documents mixed with regular data
-      B: |-
-        Lower the RoPE base so that every frequency pair completes more rotations within the new length
-      C: |-
-        Nothing is needed, since RoPE only encodes relative positions and therefore extrapolates to any length
-      D: |-
-        Replace RoPE by learned absolute position embeddings for the new positions, then fine-tune them on long documents only
-    answer: A
-    explanation: |-
-      **A.** RoPE rotates each pair of dimensions by an angle proportional to the position, and beyond 8K the model meets angles it never saw in training, so quality collapses even though the scores only depend on relative positions. With a base of 10,000 and heads of dimension 128, the slowest pair makes a full turn in about 54,000 tokens, so over 64K even that one repeats itself. A larger base or a rescaling of the positions slows the rotations down, while a lower base would speed them up and make things worse. The model then has to practice on long documents, mixed with regular data so that it does not lose the rest: Olmo 3 went from 8K to 64K with about two thirds of regular data. Learned absolute embeddings have no vector at all for unseen positions.
-    source: |-
-      Summary 02, section 5 (Complexity; Positional embeddings); Summary 03, section 5 (Mid-training and long context); Summary 06, section 5 (Long contexts and the base)
-    refs:
-      - { material: 02-notes, anchor: "interview-from-4k-to-128k-tokens", label: "Interview: from 4k to 128k tokens" }
-      - { material: 06-slides, anchor: "long-contexts-and-the-rope-base", label: "Long contexts and the RoPE base" }
-      - { material: 03-slides-2, pages: "18" }
-  - id: 09-a-loss-stuck-at-3-18
-    topic: |-
-      A loss stuck at 3.18
-    status: published
-    stem: |-
-      Two character-level models trained on Molière (91 symbols) get stuck at a loss near 3.18: a 4-block MiniGPT without residual connections, and an 8-block post-norm model trained without warmup. What does 3.18 correspond to?
-    options:
-      A: |-
-        The uniform model over 91 characters, because the network outputs equal probabilities for every symbol
-      B: |-
-        The bigram model, because the network can only use the previous character
-      C: |-
-        A model that only knows character frequencies (unigram), with no context reaching the output
-      D: |-
-        The entropy floor of French text, because both models had already learned everything learnable
-    answer: C
-    explanation: |-
-      **C.** Giving the same probability to the 91 characters costs $\ln 91 \approx 4.51$, and a trained bigram, which sees only the previous character, reaches about 2.7. A value of 3.18 is in between: the model has learned that "e" is frequent and "z" is rare, but its prediction ignores the context. In both networks the signal does not get through the depth: without residual connections, information and gradients must cross every sub-layer, and in post-norm the normalizations sit on the residual path and shrink the gradient at each block. It is not a floor of the text, because the same 4-block model with residuals reaches about 1.4.
-    source: |-
-      Summary 02, section 6 (Lab: a Transformer block) and section 3 (Lab: the training loop and a bigram model); Summary 06, section 3 (Where to normalize)
-    refs:
-      - { material: 02-notes, anchor: "experiment-ablating-the-residual-connections", label: "Experiment: ablating the residual connections" }
-      - { material: 02-notes, anchor: "model-1-bigram", label: "Model 1: Bigram" }
-      - { material: 06-notes, anchor: "pre-norm-versus-post-norm", label: "Pre-norm versus post-norm" }
   - id: 09-one-failure-two-remedies
     topic: |-
-      One failure, two remedies
+      Scaled attention scores that still explode
     status: published
     stem: |-
-      The $1/\sqrt{d_k}$ factor in attention and QK-norm both target the same problem. Which one?
+      In attention, the scores $q \cdot k$ are divided by $\sqrt{d_k}$ before the softmax. Still, late in a large pre-training run, some scores reach the hundreds and the loss spikes. Normalizing each query and key vector (QK-norm) fixes the run. Why was the factor $1/\sqrt{d_k}$ not enough?
     options:
       A: |-
-        Vanishing gradients through the residual stream, since both rescale the output of each block
+        It should have been $1/d_k$, since the standard deviation of a dot product grows in proportion to $d_k$.
       B: |-
-        Attention becoming permutation-equivariant, since both inject position information into the scores
+        It is applied before the softmax, while the saturation comes from the weights that the softmax outputs.
       C: |-
-        Large attention logits saturating the softmax, killing gradients and causing loss spikes
+        It only corrects the first block, since the deeper blocks read a residual stream that is no longer normalized.
       D: |-
-        The KV cache growing too large, since both reduce the size of stored keys
-    answer: C
+        It assumes entries of variance about 1, as at initialization, but the queries and keys can grow during training.
+    answer: D
     explanation: |-
-      **C.** The dot product of two random vectors of dimension $d_k$ with unit-variance entries has a size of about $\sqrt{d_k}$. With such large scores the softmax puts nearly all its weight on one token, and its gradient for the others is almost zero, so the head cannot correct itself. Dividing by $\sqrt{d_k}$ brings the scores back to a size of about 1 at initialization. During training the queries and keys can still grow, and QK-norm normalizes them so that the scores stay bounded, which is how the Marin 32B run recovered from a damaging loss spike. Neither remedy acts on the residual stream, carries positions or makes the keys smaller to store.
+      **D.** With independent entries of variance 1, the dot product has standard deviation $\sqrt{d_k}$, so the factor brings the scores back to about 1. It is a constant, and nothing in it reacts if the matrices $W_Q$ and $W_K$ grow during training and produce longer queries and keys. QK-norm controls their length at every step, so the softmax does not saturate. A is wrong because it is the variance that is proportional to $d_k$, and the standard deviation is its square root. B is wrong because large scores are what saturates the softmax, so acting before it is right. C is wrong because every block applies the factor, and in a pre-norm model every block normalizes its input.
     source: |-
       Summary 02, section 5 (The mechanism); Summary 03, section 6 (The main run: monitoring and incidents); Summary 06, section 3 (Where to normalize)
     refs:
@@ -958,124 +260,29 @@ questions:
       - { material: 06-slides, anchor: "routing-token-by-token", label: "Routing, token by token" }
       - { material: 02-slides, anchor: "counting-parameters", label: "Counting parameters" }
       - { material: 03-slides-1, pages: "9" }
-  - id: 09-leaking-the-future
-    topic: |-
-      Leaking the future
-    status: published
-    stem: |-
-      Which pair of design choices would leak information from future tokens in a decoder trained with a causal mask?
-    options:
-      A: |-
-        RoPE applied to queries and keys, and a KV cache that stores past keys and values
-      B: |-
-        BatchNorm statistics over batch and sequence, and expert-choice routing
-      C: |-
-        RMSNorm computed per token, and token-choice routing in an MoE layer
-      D: |-
-        Pre-norm residual blocks, and weight tying between the embedding and the output head
-    answer: B
-    explanation: |-
-      **B.** The output at position $t$ may only depend on tokens up to $t$, because that is all there is at generation time. BatchNorm subtracts a mean computed over the batch and all the positions, so the value at $t$ contains a bit of the tokens after it. With expert choice, each expert keeps its top tokens of the batch, so whether token $t$ is accepted depends on how later tokens score. The causal mask does not help in either case, since it only acts inside attention. In the other options each operation looks at one token alone (RMSNorm, token choice, weight tying), at positions (RoPE) or only at the past (KV cache), and pre-norm just moves a per-token normalization.
-    source: |-
-      Summary 02, section 6 (Blocks); Summary 06, section 2 (Without capacity) and section 3 (Why not BatchNorm?)
-    refs:
-      - { material: 06-notes, anchor: "interview-why-not-batchnorm", label: "Interview: why not BatchNorm?" }
-      - { material: 06-slides, anchor: "without-capacity-dropless-moe-and-expert-choice", label: "Without capacity: dropless MoE and expert choice" }
-      - { material: 02-slides, anchor: "masking-future-positions", label: "Masking future positions" }
-  - id: 09-why-hybrids-instead-of-pure-ssms
-    topic: |-
-      Why hybrids instead of pure SSMs
-    status: published
-    stem: |-
-      State space models remove the growing KV cache, which limits the batch size when serving. Why do recent models still keep a few attention layers (hybrids)?
-    options:
-      A: |-
-        A fixed-size state cannot recall a long context exactly, and a few attention layers restore exact recall
-      B: |-
-        Attention layers are needed to inject positions, since SSMs are permutation-equivariant like attention
-      C: |-
-        SSMs cannot be trained in parallel at all, so attention layers are needed to make pre-training feasible
-      D: |-
-        SSMs have a per-token cost growing linearly with context, so attention layers are added to make generation cheaper
-    answer: A
-    explanation: |-
-      **A.** A state of fixed size holds a fixed amount of information, so it cannot store an arbitrarily long text word for word. In linear attention, for instance, a state of size $d \times d$ keeps about $d$ associations apart, and beyond that they blur into each other. The average loss hardly shows it, since few tokens need an exact recall, but the model fails to copy a phone number seen 10,000 tokens earlier. An attention layer keeps the keys and values of every token and can look them up exactly, and a few such layers are enough while the others keep the memory small. SSMs do read tokens in order, can be trained in parallel (Mamba uses a parallel scan), and have a constant cost per generated token.
-    source: |-
-      Summary 05, section 2 (Batching and the KV cache bottleneck); Summary 06, section 7 (Hybrids and the link with linear attention; The memory of a fixed-size state)
-    refs:
-      - { material: 06-notes, anchor: "interview-the-memory-of-a-fixed-size-state", label: "Interview: the memory of a fixed-size state" }
-      - { material: 06-slides, anchor: "hybrid-architectures", label: "Hybrid architectures" }
-      - { material: 05-slides, pages: "21" }
-  - id: 09-a-looped-model-at-decode-time
-    topic: |-
-      A looped model at decode time
-    status: published
-    stem: |-
-      A looped model applies an 8-layer block 4 times. Compared with a 32-layer model of the same width, what happens at decode?
-    options:
-      A: |-
-        It is 4x faster per token, because the loop reuses the activations of the first pass for the other three
-      B: |-
-        Its KV cache is 4x smaller, because keys and values are shared across loop iterations by construction
-      C: |-
-        Weight memory is 4x smaller, but compute, sequential depth and the KV cache per token match the 32-layer model
-      D: |-
-        It needs 4x more weight memory, since each loop iteration stores a copy of the block's parameters
-    answer: C
-    explanation: |-
-      **C.** The same 8 layers of weights are used 4 times, so there are 4 times fewer weights to store. Each pass still runs on a different input, the output of the previous one, so nothing can be reused: the compute is that of 32 layers, and the passes must wait for each other. Different inputs also give different keys and values, so each loop needs its own cache, 32 layers' worth in total. In the memory budget $W + KV \times B$, only $W$ shrinks. Keeping just the cache of the last loop during decoding has been shown to work almost as well in one model (Ouro), but it is an approximation and not a consequence of looping.
-    source: |-
-      Summary 05, section 2 (Memory, latency and throughput); Summary 06, section 8 (Depth as a loop; Huginn and Ouro)
-    refs:
-      - { material: 06-notes, anchor: "interview-looping-a-language-model", label: "Interview: looping a language model" }
-      - { material: 05-slides, pages: "23" }
   - id: 09-a-caveat-for-rag-retrieval
     topic: |-
       A caveat for RAG retrieval
     status: published
     stem: |-
-      A RAG retriever ranks chunks by cosine similarity of embeddings. Which property of embeddings is a real caveat?
+      A RAG system ranks chunks by the cosine similarity between their embeddings and that of the question. For "Is drug X safe during pregnancy?", it gives nearly the same score to "Drug X is safe during pregnancy" and to "Drug X is not safe during pregnancy". Why?
     options:
       A: |-
-        Embeddings of different words are always orthogonal, so two chunks that use synonyms never match
+        Texts used in similar contexts get close embeddings, so the score measures a shared topic, not what is claimed.
       B: |-
-        Words used in similar contexts, even antonyms like "good" and "bad", get close embeddings
+        Cosine similarity ignores the norm of the vectors, and a negation changes the norm but not the direction.
       C: |-
-        Cosine similarity grows with the length of the chunk, so long chunks are always retrieved first
+        The score counts the words that two texts have in common, and the two chunks differ by a single word.
       D: |-
-        Cosine similarity requires the query and chunk to be tokenized with the same number of tokens
-    answer: B
+        The two chunks have different lengths, and cosine similarity divides the score by the number of tokens.
+    answer: A
     explanation: |-
-      **B.** Embeddings are learned from contexts: two words get close vectors when they appear in similar sentences. Antonyms do ("the film was good", "the film was bad"), so a chunk that says the opposite of what we are looking for can still get a high score. Similar means about the same topic here, not that it agrees or answers the question. Synonyms are close for the same reason, and were only orthogonal in the older bag-of-words vectors. The cosine divides by the norms, so it depends only on the direction of the two vectors, and each text gives one vector of fixed size however many tokens it has.
+      **A.** Embeddings are learned from contexts: "safe" and "not safe" appear in the same kind of sentences, so the two chunks get close vectors, and both are close to the question. The retriever finds texts about the right topic, and the language model must then read what they say. B is right that cosine ignores the norm, but nothing puts the negation in the norm: it changes the direction a little. C describes bag-of-words methods, while dense embeddings also bring together texts without common words. D is wrong because cosine divides by the norms of the two vectors, not by the number of tokens.
     source: |-
-      Summary 02, section 3 (Embeddings); Summary 07, section 3 (Retrieval Augmented Generation, in practice); Summary 01, section 1.3 (Bag of words and TF-IDF)
+      Summary 02, section 3 (Embeddings); Summary 07, section 3 (In practice)
     refs:
       - { material: 02-slides, anchor: "some-examples", label: "Some examples" }
       - { material: 07-slides, pages: "23-24" }
-      - { material: 01-slides, pages: "16-17" }
-  - id: 09-recovering-from-mistakes
-    topic: |-
-      Recovering from mistakes
-    status: published
-    stem: |-
-      Agents are often trained by SFT on curated successful trajectories, while long tasks need agents that recover from their own mistakes. Which limit of SFT predicts that SFT alone will not teach this recovery?
-    options:
-      A: |-
-        SFT needs a value network to estimate which steps were mistakes, which agent trajectories do not provide
-      B: |-
-        SFT cannot use tool calls in the loss, so recovery actions, which are tool calls, are never trained
-      C: |-
-        Exposure bias: SFT only continues correct prefixes, so the model never sees states after its own errors
-      D: |-
-        SFT minimizes a reverse KL, which drops rare recovery behaviours from the training trajectories
-    answer: C
-    explanation: |-
-      **C.** In SFT the model always predicts the next token after a correct prefix, written by a human or taken from a successful trajectory. When it runs alone, it continues its own text, and after a first mistake it is in a situation that never appeared in training, so nothing has taught it what to do next. This is called exposure bias, and long tasks make it worse because there are more chances to slip. The remedy is feedback on what the model itself does, mistakes included, which is what RL in an environment gives. SFT minimizes the forward KL, trains on tool calls like on any text the model writes, and needs no value network, so the other options do not describe it.
-    source: |-
-      Summary 04, section 2 (What SFT cannot do); Summary 07, section 6 (SFT on agent trajectories; RL training)
-    refs:
-      - { material: 04-slides, anchor: "what-sft-cannot-do", label: "What SFT cannot do" }
-      - { material: 07-slides, pages: "66-68" }
   - id: 09-why-verification-is-cheap
     topic: |-
       Why verification is cheap
@@ -1097,30 +304,172 @@ questions:
     source: |-
       Summary 02, section 7 (The decoder Transformer and generation); Summary 05, section 5 (Speculative decoding)
     refs:
-      - { material: 02-slides, anchor: "sliding-windows", label: "Sliding windows" }
+      - { material: 02-slides, anchor: "masking-future-positions", label: "Masking future positions" }
       - { material: 05-slides, pages: "54" }
       - { material: 05-slides, pages: "19" }
-  - id: 09-masks-beyond-the-causal-mask
+  - id: 09-steering-the-last-hidden-state
     topic: |-
-      Masks beyond the causal mask
+      Steering the last hidden state
     status: published
     stem: |-
-      Packing several SFT examples into one sequence and Medusa's tree attention (the drafted tokens form a tree of candidate continuations) both modify the plain causal mask. What do they have in common?
+      Ignore the final normalization: the logit of a token is the dot product of the last hidden state $h$ with the row of this token in the output matrix. The rows of two tokens are $u_{\text{good}} = (2, 1)$ and $u_{\text{bad}} = (-1, 3)$. Steering replaces $h$ by $h + 2v$ with $v = (1, 1)$. By how much does the difference logit(good) − logit(bad) change?
     options:
       A: |-
-        Both approximate attention by dropping tokens far from the diagonal, like a sliding window
+        +1
       B: |-
-        Both share one KV head between all sequences in the pass, as grouped-query attention does
+        +2
       C: |-
-        Both remove the causal mask entirely, since the packed examples or the tree candidates are independent of each other
+        +6
       D: |-
-        The mask sets what each token sees and position ids follow the logical sequence, so several sequences share one pass
+        +10
+    answer: B
+    explanation: |-
+      **B.** The change of a logit is $2\,v \cdot u$: it is $2 \times 3 = 6$ for "good" and $2 \times 2 = 4$ for "bad", so the difference grows by 2, whatever $h$ is. A forgets the strength 2 of the steering, C only looks at the logit of "good", and D adds the two changes instead of subtracting them. The vector raises both logits, and what matters for the choice between the two tokens is its dot product with $u_{\text{good}} - u_{\text{bad}} = (3, -2)$.
+    source: |-
+      Summary 02, section 4 (The multi-layer perceptron); Summary 08, section 3 (Direct logit attribution) and section 6 (Steering and representation engineering)
+    refs:
+      - { material: 08-slides, anchor: "6-steering", label: "Steering and Representation Engineering" }
+      - { material: 08-slides, anchor: "direct-logit-attribution-the-idea", label: "Direct logit attribution: the idea" }
+      - { material: 02-slides, anchor: "logits", label: "Logits" }
+  - id: 09-a-probe-used-as-a-reward
+    topic: |-
+      A probe used as a reward
+    status: published
+    stem: |-
+      A linear probe on the activations of a model detects its deceptive answers with 98% accuracy. A team freezes the probe and runs RL on the model with a penalty whenever the probe fires. After training, the probe never fires, but human experts find as many deceptive answers as before. What is the best explanation?
+    options:
+      A: |-
+        The probe is a proxy: the model learned activations that the probe misses instead of learning to be honest.
+      B: |-
+        The probe is wrong on 2% of the answers, and the deceptive answers that remain are these 2%.
+      C: |-
+        RL only changes which tokens are sampled, so it cannot change the activations that the probe reads.
+      D: |-
+        The probe kept learning during RL, on the new answers of the model, and now labels all of them as honest.
+    answer: A
+    explanation: |-
+      **A.** The probe reads one direction that went along with deception in the original model. Once this signal is optimized against, the policy can lower it by representing deception differently, and nothing in the reward asks for more. It is the same failure as a policy that exploits a reward model: a good measure stops being one when it becomes the target. B cannot explain as many deceptive answers as before, since the probe used to catch nearly all of them. C is wrong because RL updates the weights, hence the activations, and the probe did stop firing. D contradicts the setup, where the probe is frozen.
+    source: |-
+      Summary 04, section 4 (Reward hacking); Summary 08, section 2 (The limits of probing)
+    refs:
+      - { material: 04-slides, anchor: "reward-hacking", label: "Reward hacking" }
+      - { material: 08-slides, anchor: "the-limits-of-probing", label: "The limits of probing" }
+      - { material: 08-slides, anchor: "what-interpretability-offers", label: "What interpretability offers" }
+  - id: 09-removing-a-direction-as-a-lora-update
+    topic: |-
+      Removing a direction as a LoRA update
+    status: published
+    stem: |-
+      In a chat model, refusal is carried by one unit direction $\hat r$ (a row vector of dimension $d$). To remove it, every matrix that writes into the residual stream is replaced by $W - (W\hat r^\top)\,\hat r$. Suppose you store this edit of $W$ as a LoRA adapter, $\Delta W = BA$. Which rank does the adapter need?
+    options:
+      A: |-
+        Rank $d - 1$, since the edited matrix still writes in all the directions except one.
+      B: |-
+        Rank $d$, since the edit can change every entry of the matrix $W$.
+      C: |-
+        Rank 1, since the update is the product of one column vector and one row vector.
+      D: |-
+        No rank is enough, since LoRA adds an update to $W$ and cannot remove a direction from it.
+    answer: C
+    explanation: |-
+      **C.** $W\hat r^\top$ is a column with one number per row of $W$, and $\hat r$ is a row, so $\Delta W = -(W\hat r^\top)\,\hat r$ is exactly a product $BA$ with $r = 1$. A gives the rank that the edited matrix can have, not the rank of the update. B is wrong because a matrix of rank 1 can have all its entries non-zero. D is wrong because adding the opposite of a component removes it. As with a merged LoRA adapter, the edited model has the same size and the same inference cost as the original.
+    source: |-
+      Summary 04, section 8 (LoRA); Summary 08, section 6 (Directional ablation: the refusal direction)
+    refs:
+      - { material: 04-slides, anchor: "lora-low-rank-adaptation", label: "LoRA: low-rank adaptation" }
+      - { material: 08-slides, anchor: "directional-ablation-the-refusal-direction", label: "Directional ablation: the refusal direction" }
+  - id: 09-patching-and-the-kv-cache
+    topic: |-
+      Patching and the KV cache
+    status: published
+    stem: |-
+      A decoder has 12 blocks, numbered 0 to 11. It has processed a prompt of 1,000 tokens. You run it again, but overwrite the output of block 5 at position 900 only. In which blocks can the keys and values of position 950 differ from those of the first run?
+    options:
+      A: |-
+        Blocks 6 to 11, since block 6 reads the output of block 5, which has been changed.
+      B: |-
+        Blocks 0 to 11, since position 950 attends to position 900 in every block.
+      C: |-
+        In no block, since the change was made at position 900 and each position has its own residual stream.
+      D: |-
+        Blocks 7 to 11, since the attention of block 6 is the first to carry the change to position 950.
     answer: D
     explanation: |-
-      **D.** Attention has no idea which tokens belong together: the mask says what each token can see, and the position ids say where it stands. When several conversations are packed in one sequence, each token sees only the earlier tokens of its own conversation, and positions restart at zero for each one. In tree attention, several candidate continuations share a pass, each token sees only its ancestors in the tree, and its position is its depth. The result is the same as running the sequences separately. Causality still holds inside each sequence, so the causal mask is refined and not removed, and nothing is approximated or shared between heads.
+      **D.** The keys and values of block 6 at position 950 are computed from the output of block 5 at position 950, which was not touched. The attention of block 6 then mixes the changed vector of position 900 into position 950, so the output of block 6 changes there, and so do the keys and values from block 7 on. A would be the answer for position 900 itself. B is wrong because blocks 0 to 5 compute their keys and values before the change. C forgets that attention moves information between positions, towards later ones because of the causal mask.
     source: |-
-      Summary 02, section 7 (The decoder Transformer and generation); Summary 04, section 2 (Interview: averaging the SFT loss); Summary 05, section 5 (Tree attention)
+      Summary 05, section 2 (The attention layer and the KV cache); Summary 08, section 4 (Clean, corrupted and patched runs; Where the information flows)
     refs:
-      - { material: 04-notes, anchor: "interview-averaging-the-sft-loss", label: "Interview: averaging the SFT loss" }
-      - { material: 05-slides, pages: "58" }
+      - { material: 08-slides, anchor: "one-patch-one-forward-pass", label: "One patch, one forward pass" }
       - { material: 02-slides, anchor: "masking-future-positions", label: "Masking future positions" }
+      - { material: 05-slides, pages: "15" }
+  - id: 09-early-predictions-and-exact-decoding
+    topic: |-
+      Early predictions and exact decoding
+    status: published
+    stem: |-
+      With the logit lens, you find that on 90% of the tokens, the top prediction of a 32-layer model is already its final one after layer 16. You want to speed up generation and still get exactly the text that greedy decoding gives with the full model. Which method does this?
+    options:
+      A: |-
+        Draft several tokens with the first 16 layers, then check them all with the full model in one pass.
+      B: |-
+        Stop after layer 16 for every token, since the last layers only refine a choice that is already made.
+      C: |-
+        Stop after layer 16 when the lens gives a high probability, since a confident prediction is the final one.
+      D: |-
+        Train an affine map from layer 16 to the last layer, then stop after layer 16 for every token.
+    answer: A
+    explanation: |-
+      **A.** The early predictions can serve as the draft of speculative decoding. The full model verifies several drafted tokens in one pass, keeps them up to the first one that differs from its own choice, and corrects that one, so the text is exactly that of the full model. It is also faster: a drafted token costs half a pass and is right 90% of the time, so one full pass confirms several tokens. B gives a wrong token about 10% of the time. C makes fewer errors, but a confident early prediction can still be revised by the last layers, and nothing checks it. D is the idea of the tuned lens: its predictions are closer to the final ones, but without a check they are not always equal.
+    source: |-
+      Summary 05, section 5 (Speculative decoding); Summary 08, section 3 (The logit lens; The tuned lens)
+    refs:
+      - { material: 05-slides, pages: "54" }
+      - { material: 08-slides, anchor: "what-the-logit-lens-shows", label: "What the logit lens shows" }
+      - { material: 08-slides, anchor: "the-tuned-lens", label: "The tuned lens" }
+  - id: 09-dead-latents-and-dead-experts
+    topic: |-
+      Dead latents and dead experts
+    status: published
+    stem: |-
+      A TopK sparse autoencoder keeps, for each input, only the $k$ latents with the highest scores. After training, many of its latents never fire. In a Mixture of Experts trained without any balancing mechanism, a few experts end up with all the tokens. What do these two failures have in common?
+    options:
+      A: |-
+        The loss penalizes the size of each active unit, so training pushes as many units as possible to zero.
+      B: |-
+        A unit that is not selected gets no gradient, so it does not improve and is not selected later either.
+      C: |-
+        There are more units than training inputs, so some units can never be selected, even once.
+      D: |-
+        The selection is fixed at initialization, so the units that start with low scores are never compared again.
+    answer: B
+    explanation: |-
+      **B.** In both cases only the top-scoring units take part in the computation, so only they receive a gradient and become more useful, and the gap grows. The remedies have the same goal, which is to give the others a chance: an auxiliary loss makes the dead latents reconstruct the remaining error, and balancing in an MoE raises the scores of underused experts or penalizes overloaded ones. A describes the $L_1$ penalty of the vanilla sparse autoencoder, which neither TopK nor an MoE uses. C is wrong because both see far more inputs than they have units. D is wrong because the scores are recomputed for every input.
+    source: |-
+      Summary 06, section 2 (Load balancing); Summary 08, section 8 (Gated, TopK, JumpReLU and BatchTopK SAEs)
+    refs:
+      - { material: 06-slides, anchor: "load-balancing", label: "Load balancing" }
+      - { material: 08-slides, anchor: "topk-saes", label: "TopK SAEs" }
+  - id: 09-a-backdoor-that-survives-rlhf
+    topic: |-
+      A backdoor that survives RLHF
+    status: published
+    stem: |-
+      A backdoored model writes secure code, except when the prompt says that the year is 2024: it then inserts vulnerabilities. The model goes through RLHF on thousands of coding prompts, none of which mentions 2024. Its reward is high during the whole run, and the backdoor is intact at the end. What is the best explanation?
+    options:
+      A: |-
+        The reward model gave high rewards to the vulnerable answers, since raters rarely notice such flaws.
+      B: |-
+        The KL penalty keeps the policy identical to the reference model, so RLHF cannot change any behaviour.
+      C: |-
+        The policy gradient acts on sampled answers, and the bad behaviour was never sampled, so never penalized.
+      D: |-
+        RLHF only trains the output layer of the model, while the backdoor is stored in the first blocks.
+    answer: C
+    explanation: |-
+      **C.** RL raises or lowers the probability of the answers that the model writes during training. Without the trigger, the model only writes secure code, so no update targets what it does when the year is 2024. The reward curve shows nothing for the same reason: like any behavioural test, it only covers the prompts that were tried. A is wrong because no vulnerable answer was produced, so none was scored. B is wrong because the KL penalty limits the change without forbidding it, otherwise RLHF would be useless. D is wrong because RLHF updates the weights of the whole model.
+    source: |-
+      Summary 04, section 3 (The policy gradient); Summary 08, section 1 (The limits of behavioural evaluation)
+    refs:
+      - { material: 08-slides, anchor: "sleeper-agents", label: "Sleeper agents" }
+      - { material: 08-slides, anchor: "why-open-the-box-the-limits-of-behaviour", label: "Why open the box? The limits of behaviour" }
+      - { material: 04-slides, anchor: "the-policy-gradient", label: "The policy gradient" }

@@ -250,3 +250,153 @@ test('practice: a checked question links the slides and our summary', async ({ p
   const target = await page.request.get((await source.getAttribute('href'))!);
   expect(target.ok()).toBe(true);
 });
+
+type Question = { id: string; set: string; official?: true; answer: string; hash: string; topicText: string };
+const bank = async (request: import('@playwright/test').APIRequestContext): Promise<Question[]> =>
+  (await (await request.get('/data/questions.json')).json()).questions;
+
+/** Opens the practice options, folded on small screens. */
+async function openOptions(page: import('@playwright/test').Page) {
+  await expect(page.locator('.filter-bar')).toHaveAttribute('aria-busy', 'false');
+  const more = page.locator('details.filter-more');
+  if (!(await more.evaluate((d: HTMLDetailsElement) => d.open))) await more.locator('summary').click();
+}
+
+test('practice: official questions come first in their set, with a badge, and can be shown alone', async ({ page, request }) => {
+  const questions = await bank(request);
+  const set = '04';
+  const inSet = questions.filter((q) => q.set === set);
+  const official = inSet.filter((q) => q.official).length;
+  const total = questions.filter((q) => q.official).length;
+  expect(official).toBeGreaterThan(0);
+  expect(official).toBeLessThan(inSet.length);
+
+  await page.goto(`/practice/?set=${set}`);
+  const cards = page.locator('.q-card');
+  const badge = page.locator('.q-card__head .badge', { hasText: 'Official' });
+  await expect(cards.first().locator('.badge', { hasText: 'Official' })).toHaveText("Official question, written by the course's teachers");
+  await expect(cards.first().locator('.q-card__set')).toHaveText(`Set ${set} · Q1`);
+  await expect(badge).toHaveCount(Math.min(official, 20));
+  if (official < 20) await expect(cards.nth(official).locator('.q-card__set')).toHaveText(`Set ${set} · Q${official + 1}`);
+
+  await openOptions(page);
+  await page.getByLabel('Only official').check({ force: true });
+  await expect(page).toHaveURL(new RegExp(`\\?set=${set}&official=1$`));
+  await expect(page.locator('.results-bar [role="status"]')).toContainText(`${official} questions match`);
+
+  await page.goto('/practice/?official=1');
+  await expect(page.locator('.results-bar [role="status"]')).toContainText(`${total} questions match · only official`);
+  await page.reload();
+  await expect(page.locator('.results-bar [role="status"]')).toContainText(`${total} questions match`);
+
+  await page.goto('/practice/?set=01&official=1');
+  await expect(page.locator('.empty-state')).toContainText('There are no official questions in this selection');
+  await page.getByRole('button', { name: 'Reset filters' }).click();
+  await expect(page).toHaveURL(/\/practice\/$/);
+});
+
+test('practice: session 8 (set 10) shows as 08, between 07 and HW2', async ({ page }) => {
+  await page.goto('/practice/');
+  const chips = page.locator('.chip-row button.chip');
+  await expect(chips.first()).toBeVisible();
+  const labels = (await chips.allTextContents()).map((t) => /^(HW2|Cross|\d\d)/.exec(t)![1]);
+  expect(labels).toEqual(['01', '02', '03', '04', '05', '06', '07', '08', 'HW2', 'Cross']);
+  await chips.filter({ hasText: /^08/ }).click();
+  await expect(page).toHaveURL(/\?set=10$/);
+  await expect(page.locator('.q-card__set').first()).toHaveText('Set 08 · Q1');
+  await expect(page.locator('.results-bar [role="status"]')).toContainText('set 08');
+});
+
+test('exam: official questions can be kept aside, and the choice is remembered', async ({ page, request }) => {
+  const official = new Set((await bank(request)).filter((q) => q.official).map((q) => q.id));
+  await page.goto('/exam/');
+  const option = page.getByLabel('Include official questions');
+  await expect(option).toBeChecked();
+  await option.uncheck({ force: true });
+  await page.reload();
+  await expect(option).not.toBeChecked();
+  await page.locator('#exam-n').fill('80');
+  await expect(page.locator('.legend')).toContainText('sessions 1 to 8');
+  await page.getByRole('button', { name: 'Start the exam' }).click();
+  await expect(page.locator('.exam-header')).toBeVisible();
+  const ids = await page.evaluate((key) => JSON.parse(localStorage.getItem(key)!).ids as string[], ACTIVE);
+  expect(ids).toHaveLength(80);
+  expect(ids.filter((id) => official.has(id))).toEqual([]);
+});
+
+test('exam: data stored before session 8 loads, and review shows the badge and session 08', async ({ page, request }) => {
+  const questions = await bank(request);
+  const pick = [
+    questions.find((q) => q.official && q.set === '10') ?? questions.find((q) => q.set === '10')!,
+    questions.find((q) => q.official && q.set === '02')!,
+    questions.find((q) => !q.official && q.set === '01')!,
+    questions.find((q) => q.set === '08')!,
+  ];
+  // The shape stored by the first version of the site, without hw2Target; one id is gone since.
+  const exam = {
+    v: 1, id: 'legacy-1', seed: 1, ids: [...pick.map((q) => q.id), '01-no-longer-there'], hashes: [...pick.map((q) => q.hash), 'gone000000'],
+    answers: { [pick[0].id]: pick[0].answer }, flagged: [], startedAt: Date.now() - 60_000, durationMs: 600_000, n: 5,
+    split: { course: 4, hw2: 1 }, current: 1, updatedAt: Date.now(),
+  };
+  await page.goto('/about/');
+  await page.evaluate(([key, value]) => localStorage.setItem(key, value), [ACTIVE, JSON.stringify(exam)]);
+  await page.goto('/exam/');
+  await expect(page.locator('.exam-header')).toContainText('Question 2 of 5');
+  // Nothing tells official questions apart while the exam runs.
+  await expect(page.locator('.exam-question .q-card')).toBeVisible();
+  await expect(page.locator('.exam-question .badge')).toHaveCount(0);
+
+  await page.locator('.exam-header__submit, .exam-bottom-bar .btn--primary').filter({ visible: true }).first().click();
+  await page.getByRole('button', { name: 'Submit now' }).click();
+  await expect(page.locator('.score-hero__sub')).toContainText('1 of 4 correct');
+  await expect(page.locator('.breakdown__set', { hasText: /^08/ })).toContainText('Mechanistic interpretability');
+  await expect(page.locator('.breakdown tr', { hasText: 'Mechanistic interpretability' }).getByRole('link', { name: 'Summary' })).toHaveAttribute(
+    'href',
+    '/sessions/08-mechanistic-interpretability/',
+  );
+  await expect(page.locator('.q-list .q-card__set').first()).toContainText('Set 08');
+  await expect(page.locator('.q-list .badge', { hasText: 'Official' })).toHaveCount(pick.filter((q) => q.official).length);
+});
+
+test('code blocks in questions scroll in their own box at 360px, with the keyboard too', async ({ page, request }) => {
+  const questions = (await (await request.get('/data/questions.json')).json()).questions as (Question & { stemHtml: string })[];
+  const withCode = questions.filter((q) => q.stemHtml.includes('<pre'));
+  const longest = (q: { stemHtml: string }) => Math.max(...q.stemHtml.split('\n').map((l) => l.length));
+  const q = withCode.sort((a, b) => longest(b) - longest(a))[0];
+  expect(q).toBeTruthy();
+  await page.setViewportSize({ width: 360, height: 800 });
+
+  const check = async (where: string) => {
+    const pre = page.locator('.q-card', { has: page.locator('pre') }).first().locator('pre').first();
+    await expect(pre, where).toBeVisible();
+    const m = await pre.evaluate((el) => ({
+      scrolls: el.scrollWidth > el.clientWidth,
+      right: el.getBoundingClientRect().right,
+      space: getComputedStyle(el).whiteSpace,
+      mono: getComputedStyle(el).fontFamily,
+      page: document.documentElement.scrollWidth,
+    }));
+    expect(m, where).toMatchObject({ scrolls: true, page: 360, space: 'pre' });
+    expect(m.right, where).toBeLessThanOrEqual(360);
+    expect(m.mono, where).toContain('JetBrains Mono');
+    await pre.focus();
+    await page.keyboard.press('ArrowRight');
+    await expect.poll(() => pre.evaluate((el) => el.scrollLeft), where).toBeGreaterThan(0);
+  };
+
+  await page.goto(`/practice/?q=${encodeURIComponent(q.topicText)}`);
+  await check('practice');
+
+  const exam = {
+    v: 1, id: 'code-1', seed: 1, ids: [q.id], hashes: [q.hash], answers: {}, flagged: [], startedAt: Date.now(),
+    durationMs: 600_000, n: 1, split: { course: 1, hw2: 0 }, hw2Target: 0, current: 0, updatedAt: Date.now(),
+  };
+  await page.evaluate(([key, value]) => localStorage.setItem(key, value), [ACTIVE, JSON.stringify(exam)]);
+  await page.goto('/exam/');
+  await expect(page.locator('.exam-header')).toBeVisible();
+  await check('exam');
+  await page.locator('.exam-bottom-bar .btn--primary').click();
+  await page.getByRole('button', { name: 'Submit now' }).click();
+  await expect(page.locator('.score-hero')).toBeVisible();
+  await check('review');
+});

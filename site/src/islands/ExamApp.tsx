@@ -91,6 +91,7 @@ export default function ExamApp({ sets, sessionSlugs, repoUrl }: Props) {
       n: opts.n,
       seed,
       preferUnseen: opts.preferUnseen,
+      includeOfficial: opts.includeOfficial,
       progress: store.loadProgress(questions),
     });
     const exam = createExam({ sample, byId, seed, durationMs: Math.round(opts.minutes * 60_000), now: Date.now() });
@@ -135,7 +136,7 @@ export default function ExamApp({ sets, sessionSlugs, repoUrl }: Props) {
     const test = parseTestParams(params);
     if (test) {
       window.history.replaceState(window.history.state, '', location.pathname);
-      start({ n: test.n, minutes: test.minutes, seed: test.seed, preferUnseen: false });
+      start({ n: test.n, minutes: test.minutes, seed: test.seed, preferUnseen: false, includeOfficial: true });
       return;
     }
     const m = RESULT_HASH.exec(location.hash);
@@ -245,7 +246,10 @@ export default function ExamApp({ sets, sessionSlugs, repoUrl }: Props) {
       {view.kind === 'setup' && questions ? (
         <ExamSetup
           questions={questions}
+          sets={sets}
           history={history}
+          includeOfficial={storeRef.current?.loadPrefs().exam?.includeOfficial !== false}
+          onIncludeOfficial={(includeOfficial) => storeRef.current?.updatePrefs({ exam: { includeOfficial } })}
           active={active}
           onStart={start}
           onResume={() => {

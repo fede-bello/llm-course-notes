@@ -1,0 +1,887 @@
+# yaml-language-server: $schema=./schema.json
+
+title: "Official practice questions"
+official: true
+questions:
+  - id: official-01
+    set: "02"
+    topic: |-
+      Subword tokens versus whole words
+    status: published
+    stem: |-
+      Why do LLMs use subword tokens rather than a vocabulary of whole words?
+    options:
+      A: |-
+        Words give longer sequences than subwords, so attention, whose cost is quadratic in the length, would cost more.
+      B: |-
+        A word vocabulary has no ID for new words, names or typos, and unrelated IDs for related forms (*long*, *longer*).
+      C: |-
+        A vocabulary of words would be too small to cover a language, while subwords can be combined in many more ways.
+      D: |-
+        Subword tokens are defined by linguists from the morphology of each language, so they carry meaning that whole words do not.
+    answer: B
+    explanation: |-
+      **B.** Words give the shortest sequences, but the vocabulary is open: every new name, typo or inflected form is missing, and related forms get unrelated IDs. Subword tokens are learned from data (BPE), so that frequent words are single tokens and rare words are split into frequent pieces. A word vocabulary is too large, not too small, and subwords are not hand-written by linguists.
+    source: |-
+      Summary 02, section 2 (Tokenization)
+    refs:
+      - { material: 02-slides, anchor: "1-tokenization", label: "1. Tokenization" }
+  - id: official-02
+    set: "02"
+    topic: |-
+      Gradient of the input embeddings
+    status: published
+    stem: |-
+      A language model looks up its input tokens in an embedding matrix `nn.Embedding(V, d)`. Its output layer is a separate matrix (no weight tying). After the backward pass on one batch, which rows of the embedding matrix have a non-zero gradient?
+    options:
+      A: |-
+        Only the rows of the tokens that appear in the input batch.
+      B: |-
+        All the rows: the softmax gives a probability to every token of the vocabulary.
+      C: |-
+        Only the row of the target token at each position.
+      D: |-
+        None: embeddings are fixed by the tokenizer and not trained.
+    answer: A
+    explanation: |-
+      **A.** The embedding is a look-up: the output depends only on the rows that were looked up, so the other rows receive no gradient. The softmax over the vocabulary involves the output layer, whose rows all receive a gradient at every position. This is why a rare token's input embedding is updated rarely, and why the question excludes weight tying: with a tied matrix, every row would receive a gradient through the output layer.
+    source: |-
+      Summary 02, section 4 (The multi-layer perceptron)
+    refs:
+      - { material: 02-slides, anchor: "an-advanced-question", label: "An advanced question" }
+      - { material: 02-slides, anchor: "the-decoder-only-transformer", label: "The decoder-only Transformer" }
+  - id: official-03
+    set: "02"
+    topic: |-
+      MLP without activation functions
+    status: published
+    stem: |-
+      An MLP has three linear layers and no activation function between them. What can it compute?
+    options:
+      A: |-
+        The same functions as the same MLP with ReLU activations, but it trains more slowly.
+      B: |-
+        Only linear (affine) functions of its input, like a single linear layer.
+      C: |-
+        Any continuous function, provided the hidden layers are wide enough.
+      D: |-
+        Only functions with outputs between 0 and 1.
+    answer: B
+    explanation: |-
+      **B.** A composition of affine maps is affine: $W_3(W_2(W_1 x + b_1) + b_2) + b_3 = Wx + b$. The non-linearity between the layers is what gives an MLP more expressive power than a single layer.
+    source: |-
+      Summary 02, section 4 (The multi-layer perceptron)
+    refs:
+      - { material: 02-slides, anchor: "neurons-and-layers", label: "Neurons and layers" }
+      - { material: 02-slides, anchor: "activation-functions", label: "Activation functions" }
+  - id: official-04
+    set: "02"
+    topic: |-
+      Transforming the logits before the softmax
+    status: published
+    stem: |-
+      A model outputs the logits $z = (2, 1, 0)$ over a vocabulary of three tokens. Which change of the logits leaves the next-token distribution $\text{softmax}(z)$ unchanged?
+    options:
+      A: |-
+        Multiplying each logit by 2: $(4, 2, 0)$.
+      B: |-
+        Dividing the logits by their sum: $(2/3, 1/3, 0)$.
+      C: |-
+        Adding 100 to each logit: $(102, 101, 100)$.
+      D: |-
+        Replacing each logit by its exponential: $(e^2, e^1, 1)$.
+    answer: C
+    explanation: |-
+      **C.** $\text{softmax}(z + c)_i = e^{z_i + c} / \sum_j e^{z_j + c} = \text{softmax}(z)_i$: only the differences between logits matter. Multiplying the logits by 2 is sampling at temperature $1/2$, which sharpens the distribution.
+    source: |-
+      Summary 02, section 4 (The multi-layer perceptron); Summary 02, section 7 (Autoregressive generation)
+    refs:
+      - { material: 02-slides, anchor: "logits", label: "Logits" }
+      - { material: 02-slides, anchor: "sampling-temperature-top-k-top-p", label: "Sampling: temperature, top-k, top-p" }
+  - id: official-05
+    set: "02"
+    topic: |-
+      Gradient of the cross-entropy
+    status: published
+    stem: |-
+      A model gives the probabilities $p = \text{softmax}(z) = (0.7, 0.2, 0.1)$ to three tokens, and the target is the second token. What is the gradient of the loss $\mathcal{L} = -\log p_2$ with respect to the logits $z$?
+    options:
+      A: |-
+        $(0.7, -0.8, 0.1)$
+      B: |-
+        $(-0.7, 0.8, -0.1)$
+      C: |-
+        $(0, -5, 0)$
+      D: |-
+        $(0.7, 0.2, 0.1)$
+    answer: A
+    explanation: |-
+      **A.** The gradient of the cross-entropy with respect to the logits is $p - e_y$, the prediction minus the one-hot target: $(0.7, 0.2 - 1, 0.1)$. Gradient descent therefore raises the logit of the target and lowers the others in proportion to their probability. $(0, -5, 0)$ is the gradient with respect to $p$, not $z$.
+    source: |-
+      Summary 02, section 4 (The loss: cross-entropy)
+    refs:
+      - { material: 02-notes, anchor: "interview-the-gradient-of-the-cross-entropy", label: "Interview: the gradient of the cross-entropy" }
+      - { material: 04-slides, anchor: "why-cross-entropy", label: "Why cross-entropy?" }
+  - id: official-06
+    set: "02"
+    topic: |-
+      Parameters of an MLP language model
+    status: published
+    stem: |-
+      An MLP language model concatenates the embeddings of the last 3 tokens (dimension 64 each), applies a hidden layer of 512 neurons, then an output layer over a vocabulary of 50,257 tokens. Where are most of its parameters?
+    options:
+      A: |-
+        In the embedding table, with one row per token.
+      B: |-
+        In the hidden layer, which sees the three embeddings at once.
+      C: |-
+        Spread about equally between the three parts.
+      D: |-
+        In the output layer, with one output per token.
+    answer: D
+    explanation: |-
+      **D.** Embeddings: $50{,}257 \times 64 \approx 3.2$M. Hidden layer: $192 \times 512 \approx 0.1$M. Output layer: $512 \times 50{,}257 \approx 25.7$M, almost 90% of the total. The matrices that touch the vocabulary dominate small models.
+    source: |-
+      Summary 02, section 4 (The parameters and limits of the MLP)
+    refs:
+      - { material: 02-slides, anchor: "an-mlp-language-model", label: "An MLP language model" }
+      - { material: 02-slides, anchor: "the-parameters-of-the-mlp", label: "The parameters of the MLP" }
+  - id: official-07
+    set: "02"
+    topic: |-
+      Window MLP versus attention
+    status: published
+    stem: |-
+      An MLP language model predicts the next token from the concatenation of the embeddings of the last $k$ tokens. Which of its limitations does attention remove?
+    options:
+      A: |-
+        Each slot of the window has its own weights, and the tokens before the window are ignored.
+      B: |-
+        It cannot compute non-linear functions of its context, since it only concatenates embeddings.
+      C: |-
+        Its number of parameters grows with the size of the vocabulary, through its embedding table.
+      D: |-
+        It must be trained one position at a time, while attention predicts all the positions of a text in parallel.
+    answer: A
+    explanation: |-
+      **A.** The first layer of the window MLP has separate weights for each of the $k$ slots, so the same word is processed differently depending on its position in the window; its size grows with $k$, and nothing before the window is seen. Attention uses the same query, key and value matrices at every position, whatever the length of the context. The MLP is non-linear, through its hidden layer; both models have embedding and output matrices that grow with the vocabulary; and the window MLP can also be trained on all positions at once, with one window per position.
+    source: |-
+      Summary 02, section 4 (The multi-layer perceptron); Summary 02, section 5 (Self-attention)
+    refs:
+      - { material: 02-slides, anchor: "limitations-of-mlps", label: "Limitations of MLPs" }
+      - { material: 02-slides, anchor: "the-mlp-inside-a-transformer", label: "The MLP inside a Transformer" }
+  - id: official-08
+    set: "02"
+    topic: |-
+      Debugging a self-attention head
+    status: published
+    stem: |-
+      Here is a self-attention head, without mask. `Q`, `K` and `V` have shape `(B, T, d_head)`.
+
+      ```python
+      scores = Q @ K.transpose(-2, -1) / math.sqrt(d_head)   # (B, T, T)
+      weights = F.softmax(scores, dim=1)
+      out = weights @ V                                       # (B, T, d_head)
+      ```
+
+      The code runs without error. What is wrong?
+    options:
+      A: |-
+        `K` should not be transposed: the scores should be `Q @ K`, so that each query meets each key.
+      B: |-
+        The softmax is taken over the queries; it should be taken over the keys, the last dimension.
+      C: |-
+        The scores should be divided by `d_head`, not by its square root, to keep their variance at one.
+      D: |-
+        The output should be `V @ weights`, so that each value vector is weighted by its attention score.
+    answer: B
+    explanation: |-
+      **B.** Row $i$ of `scores` holds the scores of query $i$ against all the keys. The softmax must be taken along this row (`dim=-1`), so that each output is a weighted average of the values. With `dim=1`, each column sums to one instead, and the weights that a token gives to the other tokens can add up to anything. `Q @ K.transpose(-2, -1)` is what compares each query with each key, and `weights @ V` is the weighted average; dividing by `d_head` would bring the variance of the scores to $1/d_{\text{head}}$, not 1.
+    source: |-
+      Summary 02, section 5 (The mechanism)
+    refs:
+      - { material: 02-slides, anchor: "implementing-a-self-attention-head", label: "Implementing a self-attention head" }
+      - { material: 02-slides, anchor: "context-vectors", label: "Context vectors" }
+      - { material: 02-slides, anchor: "why-scale-the-attention-scores", label: "Why scale the attention scores?" }
+  - id: official-09
+    set: "02"
+    topic: |-
+      Cost of doubling the context
+    status: published
+    stem: |-
+      The context length of a Transformer is doubled, with the same width. Per layer and per sequence, how do (i) the cost of the MLPs and (ii) the number of entries of the attention score matrices change?
+    options:
+      A: |-
+        Both are multiplied by 4.
+      B: |-
+        Both are multiplied by 2.
+      C: |-
+        (i) does not change, and (ii) is multiplied by 4.
+      D: |-
+        (i) is multiplied by 2, and (ii) by 4.
+    answer: D
+    explanation: |-
+      **D.** The MLP processes each token separately, so its cost is linear in the number of tokens $n$. The score matrix compares every token with every other one: it has $n^2$ entries per head. This is why attention dominates the cost for long contexts.
+    source: |-
+      Summary 02, section 5 (Complexity)
+    refs:
+      - { material: 02-slides, anchor: "complexity", label: "Complexity" }
+  - id: official-10
+    set: "02"
+    topic: |-
+      What the MLP of a block sees
+    status: published
+    stem: |-
+      Inside a Transformer block, the MLP is applied to a tensor `x` of shape `(B, T, d)`:
+
+      ```python
+      mlp = nn.Sequential(nn.Linear(d, 4 * d), nn.GELU(), nn.Linear(4 * d, d))
+      h = mlp(x)          # (B, T, d)
+      ```
+
+      On which entries of `x` does `h[b, t]` depend?
+    options:
+      A: |-
+        On `x[b, :t+1]`, the tokens up to position `t`, as in any causal model.
+      B: |-
+        On all the positions `x[b, :]`, since the MLP receives the whole sequence.
+      C: |-
+        Only on `x[b, t]`: each token is processed separately, with the same weights.
+      D: |-
+        On `x[:, t]`, the tokens at position `t` in all the sequences of the batch.
+    answer: C
+    explanation: |-
+      **C.** `nn.Linear` multiplies the last dimension by its weight matrix and treats all the other dimensions as a batch. The MLP therefore never mixes positions (nor sequences): attention is the only component of the block that moves information between tokens, and the causal mask is what restricts it to the past.
+    source: |-
+      Summary 02, section 5 (Self-attention)
+    refs:
+      - { material: 02-slides, anchor: "the-mlp-in-code", label: "The MLP in code" }
+      - { material: 02-slides, anchor: "the-mlp-inside-a-transformer", label: "The MLP inside a Transformer" }
+  - id: official-11
+    set: "02"
+    topic: |-
+      Attention with identical keys
+    status: published
+    stem: |-
+      In a self-attention head, all the key vectors happen to be identical. What is the output $z_i$ of a token $i$?
+    options:
+      A: |-
+        The value vector of token $i$ itself.
+      B: |-
+        The zero vector, since the scores no longer distinguish the tokens.
+      C: |-
+        The value vector of the first token, since the softmax selects the first of several equal scores.
+      D: |-
+        The average of the value vectors of the tokens it attends to.
+    answer: D
+    explanation: |-
+      **D.** All the scores $q_i \cdot k_j$ are equal, so the softmax gives the same weight to every token, and $z_i = \sum_j \text{softmax}(\alpha)_{i,j} v_j$ is the plain average of the values. The softmax never selects a single token: it gives weights that sum to one, and equal scores give equal weights.
+    source: |-
+      Summary 02, section 5 (The mechanism)
+    refs:
+      - { material: 02-slides, anchor: "context-vectors", label: "Context vectors" }
+      - { material: 02-slides, anchor: "attention-as-a-database-lookup", label: "Attention as a database lookup" }
+  - id: official-12
+    set: "02"
+    topic: |-
+      LayerNorm by hand
+    status: published
+    stem: |-
+      LayerNorm, with $\gamma = 1$, $\beta = 0$ and a negligible $\epsilon$, is applied to the token vector $x = (2, 4, 6, 8)$. What is the output?
+    options:
+      A: |-
+        $(2, 4, 6, 8)/\sqrt{120}$
+      B: |-
+        $(-3, -1, 1, 3)$
+      C: |-
+        $(-3, -1, 1, 3)/\sqrt{5}$
+      D: |-
+        $(2, 4, 6, 8)/20$
+    answer: C
+    explanation: |-
+      **C.** LayerNorm subtracts the mean of the entries of the vector (5), which gives $(-3, -1, 1, 3)$, and divides by their standard deviation, $\sqrt{(9 + 1 + 1 + 9)/4} = \sqrt{5}$, across the features of this one token. $(-3, -1, 1, 3)$ is only centred; $(2, 4, 6, 8)/\sqrt{120}$ is $x/\|x\|$, a different normalization; dividing by 20 divides by the sum of the entries.
+    source: |-
+      Summary 02, section 6 (Blocks)
+    refs:
+      - { material: 02-slides, anchor: "layer-normalization", label: "Layer normalization" }
+  - id: official-13
+    set: "02"
+    topic: |-
+      The vector of a token after the last block
+    status: published
+    stem: |-
+      A pre-norm Transformer has $L$ blocks, each with an attention sub-layer and an MLP sub-layer, both with residual connections. Just before the final LayerNorm, what is the vector of a token?
+    options:
+      A: |-
+        The output of the last MLP sub-layer, which reads the residual stream.
+      B: |-
+        Its input embedding plus the sum of the outputs of the $2L$ sub-layers.
+      C: |-
+        The average of the outputs of the $L$ blocks, each weighted equally.
+      D: |-
+        The composition of the $2L$ sub-layers applied to its input embedding.
+    answer: B
+    explanation: |-
+      **B.** Each sub-layer reads the residual stream and adds its output to it ($x \leftarrow x + \text{Attention}(x)$, then $x \leftarrow x + \text{MLP}(x)$), so the final vector is the input embedding (token plus position) plus the sum of all the contributions. This is what lets interpretability study the contribution of each sub-layer separately. Without residual connections, it would be the composition of the sub-layers.
+    source: |-
+      Summary 02, section 6 (Blocks)
+    refs:
+      - { material: 02-slides, anchor: "the-residual-stream", label: "The residual stream" }
+      - { material: 02-slides, anchor: "residual-connections", label: "Residual connections" }
+  - id: official-14
+    set: "02"
+    topic: |-
+      Parameters saved by weight tying
+    status: published
+    stem: |-
+      GPT-2 small has 124M parameters, a vocabulary of 50,257 tokens and width 768. Its output layer uses the input embedding matrix (weight tying). About how many parameters does weight tying save?
+    options:
+      A: |-
+        $768 \times 768$, the size of one projection matrix of width 768.
+      B: |-
+        $2 \times 50{,}257 \times 768$, since two matrices of the size of the vocabulary are removed.
+      C: |-
+        None: the two matrices share their gradients, but each is stored separately.
+      D: |-
+        $50{,}257 \times 768$, the size of one embedding matrix.
+    answer: D
+    explanation: |-
+      **D.** Without tying, the model would have two $50{,}257 \times 768$ matrices, one to embed the tokens and one to produce the logits. Tying uses the same matrix for both, saving $50{,}257 \times 768 \approx 38.6$M parameters, about a third of the size of GPT-2 small.
+    source: |-
+      Summary 02, section 7 (The decoder Transformer and generation); Summary 02, section 7 (Lab: MiniGPT)
+    refs:
+      - { material: 02-slides, anchor: "the-decoder-only-transformer", label: "The decoder-only Transformer" }
+      - { material: 02-slides, anchor: "counting-parameters", label: "Counting parameters" }
+  - id: official-15
+    set: "02"
+    topic: |-
+      Why generation is sequential
+    status: published
+    stem: |-
+      In training, one forward pass over a window of $T$ tokens gives the $T$ next-token predictions. Why does generating $T$ new tokens take $T$ forward passes?
+    options:
+      A: |-
+        The KV cache grows at each step, and it can only be filled one token at a time.
+      B: |-
+        Sampling, unlike the argmax used during training, cannot be done for several positions at once.
+      C: |-
+        Each new token depends on the tokens before it, which must be sampled first.
+      D: |-
+        Each forward pass computes the logits of the last position only.
+    answer: C
+    explanation: |-
+      **C.** In training, all the tokens of the window are known, so all the predictions are computed at once. In generation, token $t + 1$ is not known until it has been sampled from the prediction at position $t$: generation is sequential. A forward pass computes the logits of every position (generation only reads the last one); the KV cache of a whole prompt is filled in one pass; and training does not take an argmax: the loss uses the probabilities of the true next tokens.
+    source: |-
+      Summary 02, section 7 (Autoregressive generation)
+    refs:
+      - { material: 02-slides, anchor: "autoregressive-generation", label: "Autoregressive generation" }
+      - { material: 02-slides, anchor: "a-sliding-window-on-a-sentence", label: "A sliding window, on a sentence" }
+  - id: official-16
+    set: "02"
+    topic: |-
+      Sampling settings equal to greedy
+    status: published
+    stem: |-
+      Which sampling setting always produces the same text as greedy decoding, which picks the most likely token at each step?
+    options:
+      A: |-
+        Temperature 1, which leaves the logits unchanged.
+      B: |-
+        Top-p sampling with $p = 1$, at any temperature.
+      C: |-
+        Top-k sampling with $k = 2$ at a low temperature, such as 0.5.
+      D: |-
+        Top-k sampling with $k = 1$, at any temperature.
+    answer: D
+    explanation: |-
+      **D.** Top-k with $k = 1$ keeps only the most likely token, which is then sampled with probability 1 whatever the temperature. Temperature 1 is plain sampling from the model's distribution, and top-p with $p = 1$ keeps every token, so it samples at any temperature above 0. A low temperature makes the most likely token more probable, but the second one keeps a positive probability: only the limit $T \to 0$ is greedy.
+    source: |-
+      Summary 02, section 7 (Autoregressive generation)
+    refs:
+      - { material: 02-slides, anchor: "sampling-temperature-top-k-top-p", label: "Sampling: temperature, top-k, top-p" }
+  - id: official-17
+    set: "02"
+    topic: |-
+      Memory of the weights
+    status: published
+    stem: |-
+      About how much memory do the weights of an 8B-parameter model take in bf16, and in int4?
+    options:
+      A: |-
+        16 GB and 4 GB.
+      B: |-
+        32 GB and 8 GB.
+      C: |-
+        8 GB and 2 GB.
+      D: |-
+        16 GB and 8 GB.
+    answer: A
+    explanation: |-
+      **A.** The memory of the weights is the number of parameters times the bytes per parameter: 2 bytes in bf16 (16 GB) and half a byte in int4 (4 GB). 32 GB and 8 GB are fp32 (4 bytes) and int8 (1 byte).
+    source: |-
+      Summary 02, section 8 (Using Hugging Face models)
+    refs:
+      - { material: 02-slides, anchor: "memory-requirements", label: "Memory requirements" }
+  - id: official-18
+    set: "06"
+    topic: |-
+      Heavy ball on a constant slope
+    status: published
+    stem: |-
+      The heavy ball method updates $m \leftarrow \beta m + \nabla \mathcal{L}(\theta)$, then $\theta \leftarrow \theta - \eta\, m$, with $\beta = 0.8$. On a long slope where the gradient is the same vector $g$ at every step, how far does $\theta$ move at each step, after many steps?
+    options:
+      A: |-
+        About $\eta g$: the momentum averages the gradients, and a constant gradient is its own average.
+      B: |-
+        About $5\,\eta g$, in the direction of $-g$, once the momentum has reached a steady value.
+      C: |-
+        About $0.8\,\eta g$: the momentum keeps only a fraction $\beta$ of the gradient.
+      D: |-
+        A distance that grows without bound, since the momentum adds a new gradient at every step.
+    answer: B
+    explanation: |-
+      **B.** With a constant gradient, $m_t = (1 + \beta + \cdots + \beta^{t-1})\, g \to g/(1 - \beta) = 5g$. The speed grows at first but converges, since old gradients are forgotten geometrically. The heavy ball sums the gradients rather than averaging them; Adam's first moment, multiplied by $1 - \beta_1$, is an average. This amplification along consistent directions is what makes momentum faster than gradient descent along the floor of a valley, where $\eta$ cannot be raised because of the steep direction.
+    source: |-
+      Summary 06, section 1 (Momentum)
+    refs:
+      - { material: 06-slides, anchor: "momentum-steps-add-up", label: "Momentum: steps add up" }
+      - { material: 06-slides, anchor: "momentum-on-a-long-slope", label: "Momentum on a long slope" }
+  - id: official-19
+    set: "06"
+    topic: |-
+      RoPE base for long contexts
+    status: published
+    stem: |-
+      Llama 3 raises the RoPE base from 10,000 to 500,000 to handle contexts of 128k tokens. What is the reason?
+    options:
+      A: |-
+        With base 10,000, even the slowest pairs make several full turns over 128k tokens, so distant positions can look alike.
+      B: |-
+        With base 10,000, the fastest pair of dimensions rotates too slowly to tell apart neighbouring tokens; a larger base makes it rotate faster.
+      C: |-
+        A larger base makes the attention score depend only on the relative position, which matters more for long contexts.
+      D: |-
+        A larger base reduces the cost of attention over long contexts, since the rotation angles take fewer operations to compute.
+    answer: A
+    explanation: |-
+      **A.** Pair $i$ rotates by $\theta_i = \text{base}^{-2i/d}$ per token, so its wavelength is $2\pi/\theta_i$. The slow pairs are the ones that encode coarse positions; if their wavelength is shorter than the context, two positions one wavelength apart look alike. Raising the base slows down all the pairs except the first one, whose frequency is always 1, so it does not change the fastest pair. The score depends only on relative positions whatever the base, and the base does not change the cost of attention: the angles are computed once, and their number does not depend on the base.
+    source: |-
+      Summary 06, section 5 (Long contexts and the base)
+    refs:
+      - { material: 06-slides, anchor: "long-contexts-and-the-rope-base", label: "Long contexts and the RoPE base" }
+      - { material: 06-slides, anchor: "rope-the-key-property", label: "RoPE: the key property" }
+  - id: official-20
+    set: "06"
+    topic: |-
+      Input injection in looped models
+    status: published
+    stem: |-
+      A looped model computes $s_0 = x$, then $s_i = R(s_{i-1})$ for $i = 1, \ldots, r$. A variant adds the input at every loop: $s_i = R(s_{i-1} + x)$. What problem does this input injection address?
+    options:
+      A: |-
+        Backpropagating through $r$ loops costs a memory proportional to $r$, which limits the loops in training.
+      B: |-
+        Without it, the loops share the same weights and cannot do different computations at different loops.
+      C: |-
+        Without it, the input fades over the loops, and the iteration drifts when run for more loops than in training.
+      D: |-
+        Without it, the loops must run one after the other; with it, they can run in parallel.
+    answer: C
+    explanation: |-
+      **C.** In the plain form, the input enters only through the initial state, and nothing reminds the block of it later: such models diverge beyond the number of loops seen in training. Rereading the input at every loop makes the iteration behave like an algorithm that consults its data at each step, and gives a stable behaviour far beyond the trained number of loops. The memory cost of backpropagation is addressed by truncated backpropagation, not by input injection. The weights are still shared, and the loops are still sequential.
+    source: |-
+      Summary 06, section 7 (Input injection and training)
+    refs:
+      - { material: 06-slides, anchor: "input-injection", label: "Input injection" }
+      - { material: 06-slides, anchor: "training-a-looped-model", label: "Training a looped model" }
+  - id: official-21
+    set: "04"
+    topic: |-
+      Slips in long solutions after SFT
+    status: published
+    stem: |-
+      A model is fine-tuned with SFT on step-by-step solutions written by experts, all of them correct. At inference, when it makes a slip early in a long solution, it rarely recovers, although it applies the method correctly when it starts well. Which limitation of SFT does this illustrate?
+    options:
+      A: |-
+        The cross-entropy minimises the KL divergence from the data to the model, which is mode-seeking: the model keeps only the most common solution and drops the rare corrections.
+      B: |-
+        Loss masking hides the prompt, so the model cannot look back at the problem statement after the first steps.
+      C: |-
+        The model is always trained on prefixes written by others, without mistakes: after its own slip, it is in a situation never seen in training.
+      D: |-
+        SFT cannot do better than its labels: the model reproduces the mistakes of the experts' solutions.
+    answer: C
+    explanation: |-
+      **C.** This is exposure bias. During SFT, the model always predicts the next token after a correct prefix, while at inference it conditions on what it generated itself, mistakes included; nothing in SFT tells it how to recover. The KL from the data to the model is mode-covering, not mode-seeking. Loss masking does not hide the prompt from the model. SFT does not do better than its labels, but here the labels are correct.
+    source: |-
+      Summary 04, section 2 (What SFT cannot do)
+    refs:
+      - { material: 04-slides, anchor: "what-sft-cannot-do", label: "What SFT cannot do" }
+      - { material: 04-slides, anchor: "why-cross-entropy", label: "Why cross-entropy?" }
+      - { material: 04-slides, anchor: "loss-masking", label: "Loss masking" }
+  - id: official-22
+    set: "04"
+    topic: |-
+      SFT versus pre-training
+    status: published
+    stem: |-
+      How does supervised fine-tuning (SFT) differ from pre-training?
+    options:
+      A: |-
+        SFT replaces the next-token loss by a score of the whole answer, so that helpful answers are rewarded rather than likely ones.
+      B: |-
+        It uses the same next-token cross-entropy, but on conversations in the chat template, with answers in the style of an assistant.
+      C: |-
+        SFT only trains the last layers of the model, which hold the format of the answers, while pre-training trains all the layers.
+      D: |-
+        SFT trains on answers sampled from the model itself and kept when they are correct, while pre-training uses text written by humans.
+    answer: B
+    explanation: |-
+      **B.** SFT uses the loss of pre-training on a different kind of data: next-token prediction with the cross-entropy, on conversations formatted with the chat template, usually with the loss restricted to the answer tokens. A score of the whole answer is a reward, which belongs to reinforcement learning. Full SFT updates all the weights, as pre-training does (LoRA is a separate choice). Training on the model's own answers kept by a checker is rejection sampling fine-tuning, one particular source of SFT labels; the usual labels are written by humans or by a stronger model.
+    source: |-
+      Summary 04, section 2 (Supervised fine-tuning (SFT))
+    refs:
+      - { material: 04-slides, anchor: "supervised-fine-tuning-sft", label: "Supervised fine-tuning (SFT)" }
+      - { material: 04-slides, anchor: "labels-from-the-model-itself", label: "Labels from the model itself" }
+  - id: official-23
+    set: "04"
+    topic: |-
+      LIMA and small SFT datasets
+    status: published
+    stem: |-
+      LIMA fine-tuned a 65B base model on only 1,000 carefully chosen examples, with results competitive with models fine-tuned on much larger datasets. Why can so few examples be enough?
+    options:
+      A: |-
+        A model of 65B parameters memorises each example in one step, so it needs fewer examples than a small model to learn the same facts.
+      B: |-
+        The knowledge comes from pre-training; SFT mainly teaches the format and the tone of an assistant, which a few examples can show.
+      C: |-
+        The 1,000 examples were chosen to cover the questions of the evaluation, so the model only had to recall their answers.
+      D: |-
+        Fine-tuning uses a much larger learning rate than pre-training, so each example changes the weights as much as thousands of pre-training texts.
+    answer: B
+    explanation: |-
+      **B.** This is the superficial alignment hypothesis: the base model already has the knowledge and the abilities, and SFT teaches it which of them to use and in which format to present them. The quality of the examples matters more than their number. A thousand examples cannot teach the facts needed to answer open questions, whatever the size of the model, and an evaluation on the training questions would measure nothing. Fine-tuning learning rates are usually smaller than those of pre-training, and a larger step would not bring knowledge that the data does not contain.
+    source: |-
+      Summary 04, section 2 (Supervised fine-tuning (SFT))
+    refs:
+      - { material: 04-slides, anchor: "where-does-sft-data-come-from", label: "Where does SFT data come from?" }
+      - { material: 04-slides, anchor: "supervised-fine-tuning-sft", label: "Supervised fine-tuning (SFT)" }
+  - id: official-24
+    set: "04"
+    topic: |-
+      Logit distillation
+    status: published
+    stem: |-
+      A small model is trained to imitate a large model of the same family. Compared with SFT on answers sampled from the large model, what does training on its full next-token distributions (logit distillation) bring, and what does it require?
+    options:
+      A: |-
+        A distribution over the vocabulary at each position instead of one token; this requires the large model's logits and the same tokenizer.
+      B: |-
+        The small model learns from its own answers; this requires the large model to grade each of these answers with a reward.
+      C: |-
+        Fewer training examples are needed, since the answers are shorter; this requires the two models to have the same number of layers.
+      D: |-
+        It works with any model reached through an API, since only the text of the answers is used; this requires no access to the weights.
+    answer: A
+    explanation: |-
+      **A.** The loss compares the two distributions at every position, $\text{KL}(p_T \,\|\, p_\theta)$, so the student learns which other tokens the teacher finds plausible, not only the one that was sampled. The teacher's logits are needed, and the two models must share their vocabulary, which is why logit distillation is used within a model family. Distillation through an API only gives text, which is SFT on sampled answers (sequence-level distillation). Training on the student's own answers is on-policy distillation, a different method, and the student can have fewer layers than the teacher.
+    source: |-
+      Summary 04, section 2 (Knowledge distillation)
+    refs:
+      - { material: 04-slides, anchor: "labels-as-distributions-knowledge-distillation", label: "Labels as distributions: knowledge distillation" }
+      - { material: 04-slides, anchor: "on-policy-distillation", label: "On-policy distillation" }
+  - id: official-25
+    set: "04"
+    topic: |-
+      Rejection sampling as a policy gradient
+    status: published
+    stem: |-
+      Rejection sampling fine-tuning samples $K$ answers per prompt from the current model, keeps those that pass a checker, and fine-tunes on them with SFT. Seen as a policy gradient $\mathbb{E}_{y \sim \pi_\theta}\big[r(x, y)\, \nabla_\theta \log \pi_\theta(y \mid x)\big]$, which reward does it use?
+    options:
+      A: |-
+        $r = +1$ for the answers that pass and $r = -1$ for the others, so that the wrong answers become less likely.
+      B: |-
+        The advantage $r - \bar{r}$, relative to the mean reward of the $K$ answers to the same prompt, as in GRPO.
+      C: |-
+        $r = 1$ for the answers that pass and $r = 0$ for the others: the wrong answers give no negative signal.
+      D: |-
+        None: SFT on the model's own answers cannot change the model, since these answers already have a high probability under it.
+    answer: C
+    explanation: |-
+      **C.** The gradient of the SFT loss on an answer is $-\nabla_\theta \log \pi_\theta(y \mid x)$, so SFT on the kept answers follows $\sum_{\text{kept}} \nabla_\theta \log \pi_\theta(y \mid x)$: a policy gradient with weight 1 for the kept answers and 0 for the others. The wrong answers are thrown away rather than pushed down, which is the limitation that RL with a baseline removes. Training on the model's own answers does change it: it raises the probability of the answers that pass, relative to the others.
+    source: |-
+      Summary 04, section 2 (Labels from the model itself); Summary 04, section 3 (The policy gradient)
+    refs:
+      - { material: 04-slides, anchor: "labels-from-the-model-itself", label: "Labels from the model itself" }
+      - { material: 04-slides, anchor: "the-policy-gradient", label: "The policy gradient" }
+  - id: official-26
+    set: "04"
+    topic: |-
+      PPO clipping above the upper bound
+    status: published
+    stem: |-
+      PPO maximises $\mathbb{E}_t\big[\min\big(\rho_t A_t,\ \text{clip}(\rho_t, 1 - \epsilon, 1 + \epsilon)\, A_t\big)\big]$, where $\rho_t = \pi_\theta(y_t \mid s_t)/\pi_{\text{old}}(y_t \mid s_t)$ and $\epsilon = 0.2$. After a few gradient steps on the same batch, a token with a positive advantage $A_t$ has $\rho_t = 1.3$. What does this token contribute to the next gradient step?
+    options:
+      A: |-
+        Nothing: beyond $1 + \epsilon$, the clipped term is constant, so its gradient is zero.
+      B: |-
+        A gradient that lowers its probability, to bring $\rho_t$ back to 1.2.
+      C: |-
+        The same gradient as at $\rho_t = 1$: clipping only acts on tokens with a negative advantage.
+      D: |-
+        A gradient weighted by 1.3, the importance weight that corrects for the change of policy.
+    answer: A
+    explanation: |-
+      **A.** With $A_t > 0$, the term is $\min(1.3\,A_t, 1.2\,A_t) = 1.2\,A_t$, which does not depend on $\theta$: the token stops contributing, so one batch cannot raise its probability further. Clipping does not pull the ratio back, it only removes the incentive to go further. It acts in both directions: for $A_t < 0$, there is no gain below $1 - \epsilon$.
+    source: |-
+      Summary 04, section 3 (Importance sampling and PPO clipping)
+    refs:
+      - { material: 04-slides, anchor: "the-ppo-update-clipping", label: "The PPO update: clipping" }
+  - id: official-27
+    set: "04"
+    topic: |-
+      Rising reward, worse answers in RLHF
+    status: published
+    stem: |-
+      In RLHF, the policy is optimised against a frozen reward model trained on comparisons between answers of the SFT model. As training goes on, the score of the reward model keeps rising, while human raters find the answers worse: they have become much longer and full of bullet points. What is the best explanation?
+    options:
+      A: |-
+        The reward model keeps learning during RL and overfits the answers of the policy, which it sees more and more often.
+      B: |-
+        The KL penalty grows as the policy moves away from the SFT model, and ends up degrading the fluency of the answers.
+      C: |-
+        The policy gradient has a high variance, so the policy follows random directions that happen to increase the score of the reward model.
+      D: |-
+        The reward model is an imperfect proxy of human preferences: the policy exploits features that it overrates, such as length.
+    answer: D
+    explanation: |-
+      **D.** This is reward hacking, an instance of Goodhart's law: the policy maximises the score of the reward model, not the actual quality, and the further it moves from the SFT answers, the more it finds answers on which the two disagree. Reward models often prefer long and formatted text. The reward model is frozen, as the question says. The KL penalty keeps the policy close to the SFT model, where the reward model can be trusted; it limits reward hacking rather than causing it. Random directions would not make the reward rise steadily.
+    source: |-
+      Summary 04, section 4 (Reward hacking)
+    refs:
+      - { material: 04-slides, anchor: "reward-hacking", label: "Reward hacking" }
+      - { material: 04-slides, anchor: "interview-the-reward-goes-up-but-the-model-is-worse-for-users", label: "Interview: the reward goes up, but the model is worse for users" }
+  - id: official-28
+    set: "04"
+    topic: |-
+      Computing the advantages of GRPO
+    status: published
+    stem: |-
+      The following code is meant to compute the advantages of GRPO, with binary rewards, for a batch of `PROMPTS` prompts with `GROUP` answers each.
+
+      ```python
+      rewards = rewards.view(PROMPTS, GROUP)
+      advantages = (rewards - rewards.mean()) / (rewards.std() + 1e-4)
+      ```
+
+      Compared with GRPO, what changes?
+    options:
+      A: |-
+        Nothing: with binary rewards, the mean and the standard deviation of the whole batch are those of each group.
+      B: |-
+        Each answer is compared with the answers to all the prompts, so the advantages partly measure how easy each prompt is.
+      C: |-
+        The advantages no longer sum to zero over the batch, so the loss grows without bound and training diverges.
+      D: |-
+        The policy can no longer improve, since a baseline computed from the sampled answers makes the gradient zero in expectation.
+    answer: B
+    explanation: |-
+      **B.** GRPO compares each answer with the other answers to the same prompt: the mean and the standard deviation must be taken within each group, `rewards.mean(1, keepdim=True)` and `rewards.std(1, keepdim=True)`. Here the baseline is the mean over the batch: on an easy prompt every answer, scored 1, is above it and is reinforced, whereas GRPO gives such a group no signal; on a prompt whose answers are all wrong every answer is below it, although neither group says which answer is better. The batch statistics differ from those of a group as soon as the prompts differ in difficulty. The advantages still sum to zero over the batch, and the policy can still improve; the signal is just noisier, and no longer the group-relative one of GRPO.
+    source: |-
+      Summary 04, section 5 (GRPO)
+    refs:
+      - { material: 04-slides, anchor: "grpo-group-relative-policy-optimization", label: "GRPO (Group Relative Policy Optimization)" }
+      - { material: 04-slides, anchor: "where-does-the-baseline-come-from", label: "Where does the baseline come from?" }
+  - id: official-29
+    set: "04"
+    topic: |-
+      GRPO and the length of the answers
+    status: published
+    stem: |-
+      In the original GRPO objective, the loss of each answer is averaged over its tokens (the factor $1/|y_i|$), and every token of answer $i$ gets the same advantage $A_i$. What effect does this have on the length of the answers?
+    options:
+      A: |-
+        Each token of a long wrong answer is penalised less than each token of a short one, so wrong answers tend to get longer.
+      B: |-
+        None: dividing by the length makes the total contribution of every answer independent of its length, so no length is favoured.
+      C: |-
+        Long answers get a larger total weight, so the model learns to write longer correct answers, a sign that it thinks more.
+      D: |-
+        It only affects the KL term, which is computed per token; the advantage term is shared by all tokens and does not depend on the length.
+    answer: A
+    explanation: |-
+      **A.** Each answer has the same total weight $A_i$, spread over its $|y_i|$ tokens. For a wrong answer, a long answer dilutes the penalty over more tokens; for a right answer, each token of a short answer is rewarded more. Over training, wrong answers get longer, which can be mistaken for the model "thinking more". Dr. GRPO removes the factor $1/|y_i|$ for this reason. The factor multiplies the advantage term, so it does not only concern the KL.
+    source: |-
+      Summary 04, section 5 (Fixing GRPO (2025))
+    refs:
+      - { material: 04-slides, anchor: "fixing-grpo-2025", label: "Fixing GRPO (2025)" }
+      - { material: 04-slides, anchor: "the-grpo-objective", label: "The GRPO objective" }
+  - id: official-30
+    set: "04"
+    topic: |-
+      pass@1 versus pass@256 after RL
+    status: published
+    stem: |-
+      On a set of math problems with known answers, a model trained with RLVR has a higher pass@1 than its base model, but the base model has a higher pass@256. In both cases, the final answers are compared with the known ones. Which interpretation is consistent with these results?
+    options:
+      A: |-
+        RL has erased knowledge of the base model, so the RL model is worse on every problem; only pass@256 is sensitive enough to detect it.
+      B: |-
+        pass@256 is close to 1 for any model, since with enough samples every problem is eventually solved, so the comparison at large $k$ is not informative.
+      C: |-
+        The RL model has learned to exploit the verifier: its pass@1 is inflated by answers that pass the check without being correct.
+      D: |-
+        RL has concentrated the probability on answers the base model already sampled: this helps with one sample but loses coverage.
+    answer: D
+    explanation: |-
+      **D.** pass@k is the probability that at least one of $k$ samples is correct: at large $k$ it measures coverage, whether correct answers have a non-negligible probability at all. RL lowers the entropy of the model, which raises pass@1 but can push some correct answers to a negligible probability, so that with 256 samples the base model solves problems that the RL model no longer reaches. A model that is better at pass@1 is not worse on every problem. pass@k does not tend to 1 for a problem whose correct answers have probability zero. The comparison with the known answers is exact here, so there is no verifier to exploit.
+    source: |-
+      Summary 04, section 5 (pass@k and variants); Summary 04, section 5 (Does RL create new abilities?)
+    refs:
+      - { material: 04-slides, anchor: "does-rl-create-new-abilities", label: "Does RL create new abilities?" }
+      - { material: 04-slides, anchor: "passk", label: "pass@k" }
+      - { material: 04-slides, anchor: "sft-and-rl-covering-and-sharpening", label: "SFT and RL: covering and sharpening" }
+  - id: official-31
+    set: "04"
+    topic: |-
+      Parameters of a LoRA adapter
+    status: published
+    stem: |-
+      LoRA is applied to a weight matrix of size $3072 \times 3072$, with rank $r = 8$. How many parameters does the adapter train?
+    options:
+      A: |-
+        $3072 \times 8$
+      B: |-
+        $3072^2$
+      C: |-
+        $2 \times 3072 \times 8$
+      D: |-
+        $3072^2/8$
+    answer: C
+    explanation: |-
+      **C.** The update is $\Delta W = BA$ with $B$ of size $3072 \times 8$ and $A$ of size $8 \times 3072$: $2 \times 3072 \times 8$ parameters, against $3072^2$ for the full matrix, $3072/16 = 192$ times fewer. $3072 \times 8$ counts only one of the two factors, $3072^2$ is the full matrix, and dividing it by the rank does not give the size of the factors.
+    source: |-
+      Summary 04, section 8 (LoRA)
+    refs:
+      - { material: 04-slides, anchor: "lora-low-rank-adaptation", label: "LoRA (Low-Rank Adaptation)" }
+  - id: official-32
+    set: "04"
+    topic: |-
+      Cost of a merged LoRA adapter
+    status: published
+    stem: |-
+      After LoRA training, the adapter of each layer is merged into its weights: $W \leftarrow W + \frac{\alpha}{r} BA$. What is the cost of the merged model at inference, compared with the base model?
+    options:
+      A: |-
+        Higher: each merged layer computes the product of the three matrices $W$, $B$ and $A$ at every token.
+      B: |-
+        Lower: each merged matrix has rank at most $r$, so its product with a vector costs less.
+      C: |-
+        About twice as high, since each merged matrix stores both the original weights and their update.
+      D: |-
+        The same: each merged matrix has the size of $W$, so the model has exactly the base architecture.
+    answer: D
+    explanation: |-
+      **D.** $W + \frac{\alpha}{r} BA$ is computed once, and it is a matrix of the same size as $W$: the merged model has the same shape, and the same cost, as the base model. Only the update $BA$ has rank at most $r$; $W$, and therefore the sum, is in general of full rank. Keeping the adapter separate costs two small extra products per layer, which is the price of swapping adapters per request; merging removes it.
+    source: |-
+      Summary 04, section 8 (LoRA)
+    refs:
+      - { material: 04-slides, anchor: "lora-low-rank-adaptation", label: "LoRA (Low-Rank Adaptation)" }
+  - id: official-33
+    set: "10"
+    topic: |-
+      A gender direction in GPT-2
+    status: published
+    stem: |-
+      A gender direction is the mean of the differences *male* $-$ *female* of the residual stream of GPT-2 at layer 8, over 6 pairs (*he/she*, *man/woman*, *king/queen*, ...). On 8 other pairs, not used to build it, every male word projects further along this direction than its female counterpart. What does this support?
+    options:
+      A: |-
+        GPT-2 uses gender to make its predictions, since its own activations separate the male words from the female ones.
+      B: |-
+        GPT-2 has a gender neuron at layer 8, a coordinate of the stream whose value is positive for the male words.
+      C: |-
+        Nothing: in dimension 768, a direction built from 6 pairs can separate any pairs, whatever the words.
+      D: |-
+        Gender is approximately one direction of the stream, which generalises to words that were not used to build it.
+    answer: D
+    explanation: |-
+      **D.** One direction, computed from a handful of pairs, orders 8 new pairs correctly: this is what the linear representation hypothesis predicts. The test pairs were not used to build the direction, so the argument about fitting points in high dimension, which concerns the training points, does not apply. Reading a concept is an observation: showing that GPT-2 uses it requires an intervention, such as moving the stream along the direction. The direction is a combination of the 768 coordinates, not one of them.
+    source: |-
+      Summary 08, section 1 (The linear representation hypothesis)
+    refs:
+      - { material: 08-slides, anchor: "a-concept-that-is-a-direction-gender", label: "A concept that is a direction: gender" }
+      - { material: 08-slides, anchor: "the-linear-representation-hypothesis", label: "The linear representation hypothesis" }
+      - { material: 08-slides, anchor: "the-limits-of-probing", label: "The limits of probing" }
+  - id: official-34
+    set: "10"
+    topic: |-
+      Why probes are linear
+    status: published
+    stem: |-
+      Why are probes usually linear (a logistic regression) rather than a small MLP trained on the same activations?
+    options:
+      A: |-
+        A linear probe can only read what the network has already computed, while an MLP probe could compute the concept itself.
+      B: |-
+        The residual stream is a sum of contributions, so every function of it is linear, and an MLP probe would bring nothing more.
+      C: |-
+        A logistic regression always reaches a higher held-out accuracy than an MLP, which overfits on the small datasets of probing.
+      D: |-
+        A logistic regression outputs a probability, while an MLP probe only outputs a class, which says less about the model.
+    answer: A
+    explanation: |-
+      **A.** The probe is meant to measure what the activations contain in a directly usable form, so it is deliberately weak. An expressive probe can compute the concept from raw information (for instance combine a negation with an adjective), and its success then says more about the probe than about the network. The stream is a sum, but each term is a non-linear function of the input, and a function of the stream need not be linear. An MLP can reach a higher accuracy than a logistic regression, which is exactly the problem, and it can output probabilities as well.
+    source: |-
+      Summary 08, section 2 (The probing protocol)
+    refs:
+      - { material: 08-slides, anchor: "the-probing-protocol", label: "The probing protocol" }
+  - id: official-35
+    set: "10"
+    topic: |-
+      When the sentiment forms
+    status: published
+    stem: |-
+      Sentences end with *really* or *not* followed by a sentiment adjective (*not good* is negative, *not bad* positive). A probe per layer, at the last token, is trained on sentences with 10 adjectives and tested on 6 others. It is at chance on the embeddings (layer 0) and near-perfect from layer 4 on. What does this show?
+    options:
+      A: |-
+        The embeddings of the adjectives carry no sentiment: *good* and *bad* only become different from layer 4 on.
+      B: |-
+        At layer 0 the last token only holds the adjective; the first blocks bring in the negation and combine the two.
+      C: |-
+        The sentiment is computed by block 3 alone, so the earlier blocks can be removed without changing the prediction.
+      D: |-
+        The probes of layers 0 to 3 are badly trained; with more sentences, they would reach the accuracy of layer 4.
+    answer: B
+    explanation: |-
+      **B.** The label depends on the negation, which is at an earlier position: at layer 0, the stream at the last token is the embedding of the adjective, and no probe can read the label there. Attention must bring the negation to the last position, and a non-linear computation must combine it with the polarity of the adjective, since the label is their XOR. The embeddings do carry the polarity of the adjective, but the polarity is not the label (*not bad* is positive). Probes only observe: they do not show which block does the work, and the earlier blocks may prepare what later ones need. More data cannot recover a label that is not present at that position.
+    source: |-
+      Summary 08, section 2 (When do concepts form?)
+    refs:
+      - { material: 08-slides, anchor: "the-sentiment-appears-at-layer-4", label: "The sentiment appears at layer 4" }
+      - { material: 08-slides, anchor: "when-do-concepts-form", label: "When do concepts form?" }
+      - { material: 08-slides, anchor: "the-limits-of-probing", label: "The limits of probing" }
+  - id: official-36
+    set: "10"
+    topic: |-
+      Logit lens versus tuned lens
+    status: published
+    stem: |-
+      The tuned lens learns an affine map per layer before the final LayerNorm and the unembedding, and gives better early predictions than the logit lens. Why is the logit lens still the default for a first look?
+    options:
+      A: |-
+        It reads the true intermediate predictions of the model, since each block is trained to predict the next token.
+      B: |-
+        The tuned lens must be trained again for every prompt, which is too slow to analyse more than a few inputs.
+      C: |-
+        It has no trained parameters, so what it shows comes from the model alone, not from a learned translator.
+      D: |-
+        The tuned lens fine-tunes the weights of the model, so the model it reads is no longer the one that was trained.
+    answer: C
+    explanation: |-
+      **C.** This is the argument of linear probes: the more expressive the reader, the more its predictions say about the reader rather than the model. The logit lens has no parameters and cannot cheat, which is why it comes first, even though its early predictions are often meaningless. The blocks are trained jointly for the final output only, so nothing guarantees that an intermediate stream is already in the basis of the output. The tuned lens is trained once on a corpus, not per prompt, and the model stays frozen: only the translators are trained.
+    source: |-
+      Summary 08, section 3 (The tuned lens)
+    refs:
+      - { material: 08-slides, anchor: "the-tuned-lens", label: "The tuned lens" }
+      - { material: 08-slides, anchor: "what-the-logit-lens-shows", label: "What the logit lens shows" }

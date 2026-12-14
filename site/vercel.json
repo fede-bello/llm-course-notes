@@ -1,5 +1,12 @@
 {
   "$schema": "https://openapi.vercel.sh/vercel.json",
+  "redirects": [
+    {
+      "source": "/sessions/08-advanced-topics(/.*)?",
+      "destination": "/sessions/08-mechanistic-interpretability/",
+      "permanent": true
+    }
+  ],
   "headers": [
     {
       "source": "/(.*)",

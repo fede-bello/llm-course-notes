@@ -76,7 +76,7 @@
 
 /* Practice and exam call to action strip */
 .cta-grid { display: grid; gap: var(--space-4); }
-@media (min-width: 760px) { .cta-grid { grid-template-columns: 1fr 1fr; } }
+@media (min-width: 760px) { .cta-grid { grid-template-columns: 1fr 1fr; } .cta-card--wide { grid-column: 1 / -1; } }
 .cta-card { display: flex; flex-direction: column; gap: var(--space-3); padding: var(--space-6); border-radius: var(--radius); background: var(--surface); border-left: 4px solid var(--primary); }
 .cta-card--accent { border-left-color: var(--accent); }
 .cta-card h3 { margin: 0; font: 700 var(--step-2) var(--font-ui); color: var(--text-strong); }
@@ -117,8 +117,6 @@
 .materials__item a:hover { border-color: var(--primary); }
 .materials__item .icon { width: 16px; height: 16px; }
 .materials__item .ext { width: 12px; height: 12px; opacity: 0.7; }
-.materials--empty .materials__empty { display: flex; align-items: center; gap: var(--space-3); margin: 0; color: var(--text); font-size: var(--step--1); }
-.materials--empty .materials__empty .icon { width: 20px; height: 20px; color: var(--muted); }
 
 /* Reading layout: prose plus sticky TOC */
 .reading { display: grid; gap: var(--space-6); padding-top: var(--space-8); }
@@ -177,10 +175,10 @@
 .prose blockquote { margin: 1.5em 0; padding: 0.2em 0 0.2em 1.2em; border-left: 3px solid var(--border-strong); color: var(--text); }
 
 /* Code */
-.prose code, .q-card code, .cheatsheet code, .prose pre {
+.prose code, .cheatsheet code, .prose pre {
   font-variant-ligatures: none; font-feature-settings: "liga" 0, "calt" 0;
 }
-.prose code, .q-card code, .cheatsheet code {
+.prose code, .cheatsheet code {
   font-family: var(--font-mono); font-size: 0.86em; background: var(--surface); border: 1px solid var(--border);
   border-radius: var(--radius-sm); padding: 0.08em 0.32em; overflow-wrap: anywhere;
 }
@@ -202,7 +200,7 @@
 .math-scroll { display: block; margin: 1.2em 0; overflow-x: auto; overflow-y: hidden; padding: 0.15em 0; }
 .math-scroll .katex-display { margin: 0; }
 .katex { font-size: 1.06em; }
-.q-card .katex, .cheatsheet .katex { font-size: 1.04em; }
+.cheatsheet .katex { font-size: 1.04em; }
 
 /* Callouts */
 .callout { margin: 1.8em 0; padding: var(--space-4) var(--space-6) var(--space-4) var(--space-4); border-left: 4px solid var(--border-strong); border-radius: 0 var(--radius) var(--radius) 0; background: var(--surface); }

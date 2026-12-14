@@ -1,9 +1,9 @@
 import type { APIRoute } from 'astro';
 import { getCollection } from 'astro:content';
-import type { QuestionsPayload } from '../../lib/content/types';
+import { compareSets, type QuestionsPayload } from '../../lib/content/types';
 
 export const GET: APIRoute = async () => {
-  const sets = (await getCollection('quizSets')).map((e) => e.data).sort((a, b) => a.id.localeCompare(b.id));
+  const sets = (await getCollection('quizSets')).map((e) => e.data).sort((a, b) => compareSets(a.id, b.id));
   const questions = (await getCollection('questions'))
     .map((e) => e.data)
     .sort((a, b) => a.order - b.order)

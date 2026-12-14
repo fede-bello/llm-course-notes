@@ -9,8 +9,17 @@ import { renderMarkdown, parseMarkdown } from './renderMarkdown';
 import { checkRef, checkStandalone, loadMaterials, refLink, type Materials } from './refs';
 import { renderSource } from './sourceLinks';
 import type { z } from 'zod';
-import { ID_MAX_LENGTH, ID_PATTERN, questionSchema, quizHeaderSchema, type QuestionSource, type QuizFile } from './schema';
-import { LETTERS, type Letter, type QuestionData, type QuestionsPayload, type QuizSet, type SetId } from './types';
+import {
+  ID_MAX_LENGTH,
+  ID_PATTERN,
+  OFFICIAL_COUNT,
+  officialHeaderSchema,
+  officialQuestionSchema,
+  questionSchema,
+  quizHeaderSchema,
+  type QuestionSource,
+} from './schema';
+import { compareSets, LETTERS, type Letter, type QuestionData, type QuestionsPayload, type QuizSet, type SetId } from './types';
 
 export interface QuizLoadResult {
   sets: QuizSet[];
@@ -153,10 +162,19 @@ function setKind(set: SetId): Pick<QuizSet, 'kind' | 'session'> {
   return { kind: 'session', session: set === '10' ? 8 : Number(set) };
 }
 
-function checkQuestion(q: QuestionSource, i: number, set: SetId, rep: FileReporter, warnings: { longCorrect: boolean }, materials: Materials): QuestionData {
+/**
+ * Official questions keep the teachers' wording, so the checks on style (pointers to the slides, lengths)
+ * do not apply to them; everything the site needs to render and score a question still does.
+ */
+function checkQuestion(q: QuestionSource, i: number, set: SetId, official: boolean, rep: FileReporter, materials: Materials): QuestionData {
   const p: YamlPath = ['questions', i];
   const id = q.id;
-  if (!id.startsWith(`${set}-`)) rep.error(rep.lineOf([...p, 'id']), id, `id must start with "${set}-"`);
+  if (official) {
+    const n = Number(/^official-(\d\d)$/.exec(id)?.[1]);
+    if (!(n >= 1 && n <= OFFICIAL_COUNT)) {
+      rep.error(rep.lineOf([...p, 'id']), id, `id must be "official-" and a number from 01 to ${OFFICIAL_COUNT}, as in the teachers' document; new questions go in the other files`);
+    }
+  } else if (!id.startsWith(`${set}-`)) rep.error(rep.lineOf([...p, 'id']), id, `id must start with "${set}-"`);
   if (!ID_PATTERN.test(id)) rep.error(rep.lineOf([...p, 'id']), id, 'id must be kebab case (lowercase letters, digits and single dashes)');
   if (id.length > ID_MAX_LENGTH) rep.error(rep.lineOf([...p, 'id']), id, `id is ${id.length} characters long, the maximum is ${ID_MAX_LENGTH}`);
 
@@ -171,7 +189,7 @@ function checkQuestion(q: QuestionSource, i: number, set: SetId, rep: FileReport
     if (prev) rep.error(rep.lineOf([...p, 'options', k]), id, `option ${k} has the same text as option ${prev}`);
     seen.set(t, k);
   }
-  for (const { message, index } of checkStandalone(q.explanation)) {
+  for (const { message, index } of official ? [] : checkStandalone(q.explanation)) {
     rep.error(rep.lineInField([...p, 'explanation'], q.explanation.slice(0, index).split('\n').length), id, message);
   }
   q.refs.forEach((ref, n) => {
@@ -192,11 +210,10 @@ function checkQuestion(q: QuestionSource, i: number, set: SetId, rep: FileReport
 
   const correctLen = q.options[q.answer].length;
   const longestOther = Math.max(...LETTERS.filter((k) => k !== q.answer).map((k) => q.options[k].length));
-  if (correctLen > 1.5 * longestOther) {
+  if (!official && correctLen > 1.5 * longestOther) {
     rep.warn(rep.lineOf([...p, 'options', q.answer]), id, `correct option is ${(correctLen / longestOther).toFixed(1)}x the longest distractor; it may give the answer away`);
-    warnings.longCorrect = true;
   }
-  if (q.stem.length > 400) rep.warn(rep.lineOf([...p, 'stem']), id, `stem is ${q.stem.length} characters long (over 400)`);
+  if (!official && q.stem.length > 400) rep.warn(rep.lineOf([...p, 'stem']), id, `stem is ${q.stem.length} characters long (over 400)`);
 
   return {
     id,
@@ -211,6 +228,7 @@ function checkQuestion(q: QuestionSource, i: number, set: SetId, rep: FileReport
     refs,
     sourceHtml: source.html,
     ...(q.author !== undefined ? { author: q.author } : {}),
+    ...(official ? { official } : {}),
     status: q.status,
     hash: questionHash(q),
   };
@@ -234,13 +252,27 @@ export function relToRepo(file: string): string {
 
 const valueAt = (root: unknown, p: YamlPath): unknown => p.reduce<unknown>((v, k) => (v as Record<string | number, unknown> | null | undefined)?.[k], root);
 
+/** The only file of official questions; each one names the set it belongs to. */
+export const OFFICIAL_FILE = 'official.yaml';
+
+export interface QuizFileResult {
+  /** Absent for official.yaml, whose questions go into the sets of the other files. */
+  set?: QuizSet;
+  /** The source of each valid question, aligned with `questions`. */
+  sources: QuestionSource[];
+  questions: QuestionData[];
+  /** Line of each question id. */
+  lines: Map<string, number>;
+}
+
 export function loadQuizFile(
   file: string,
   text: string,
   errors: string[],
   warnings: string[],
   materials: Materials = loadMaterials(),
-): { quiz: QuizFile; set: QuizSet; questions: QuestionData[]; lines: Map<string, number> } | undefined {
+): QuizFileResult | undefined {
+  const official = path.basename(file) === OFFICIAL_FILE;
   const lines = new LineCounter();
   const doc = parseDocument(text, { lineCounter: lines, prettyErrors: false });
   const rep = new FileReporter(relToRepo(file), doc, lines, errors, warnings);
@@ -262,12 +294,12 @@ export function loadQuizFile(
       rep.error(rep.lineOf(ip), qid, `${msg}${where}`);
     }
   };
-  const header = quizHeaderSchema.safeParse(raw);
+  const header = (official ? officialHeaderSchema : quizHeaderSchema).safeParse(raw);
   if (!header.success) reportIssues(header.error.issues, [], undefined);
   const rawQuestions: unknown[] = Array.isArray(raw?.questions) ? raw.questions : [];
-  const valid: { q: QuestionSource; i: number }[] = [];
+  const valid: { q: QuestionSource & { set?: string }; i: number }[] = [];
   rawQuestions.forEach((rq, i) => {
-    const parsedQ = questionSchema.safeParse(rq);
+    const parsedQ = (official ? officialQuestionSchema : questionSchema).safeParse(rq);
     if (parsedQ.success) {
       valid.push({ q: parsedQ.data, i });
       return;
@@ -276,42 +308,45 @@ export function loadQuizFile(
     reportIssues(parsedQ.error.issues, ['questions', i], typeof rid === 'string' ? rid : undefined);
   });
   if (!header.success) return undefined;
-  const quiz: QuizFile = { ...header.data, questions: valid.map((v) => v.q) };
-  const set = quiz.set as SetId;
+  const fileSet = 'set' in header.data ? (header.data.set as SetId) : undefined;
   const prefix = path.basename(file).slice(0, 2);
-  if (prefix !== set) rep.error(rep.lineOf(['set']), undefined, `set "${set}" does not match the file name prefix "${prefix}"`);
+  if (fileSet && prefix !== fileSet) rep.error(rep.lineOf(['set']), undefined, `set "${fileSet}" does not match the file name prefix "${prefix}"`);
 
-  const flags = { longCorrect: false };
-  const questions = valid.map(({ q, i }) => checkQuestion(q, i, set, rep, flags, materials));
-  const idLines = new Map(valid.map(({ q, i }) => [q.id, rep.lineOf(['questions', i, 'id'])]));
+  const questions = valid.map(({ q, i }) => checkQuestion(q, i, fileSet ?? (q.set as SetId), official, rep, materials));
+  const { title } = header.data;
+  checkText(title, ['title'], 'title', undefined, rep, false);
+  const result: QuizFileResult = {
+    sources: valid.map((v) => v.q),
+    questions,
+    lines: new Map(valid.map(({ q, i }) => [q.id, rep.lineOf(['questions', i, 'id'])])),
+  };
+  if (!fileSet) return result;
 
-  const published = quiz.questions.filter((q) => q.status === 'published');
+  const published = questions.filter((q) => q.status === 'published');
   if (published.length >= 8) {
     for (const k of LETTERS) {
       const share = published.filter((q) => q.answer === k).length / published.length;
       if (share > 0.4) rep.warn(rep.lineOf(['questions']), undefined, `answer ${k} is ${(share * 100).toFixed(0)}% of the published answers in this set (over 40%)`);
     }
   }
-
-  checkText(quiz.title, ['title'], 'title', undefined, rep, false);
-  const descriptionHtml = quiz.description !== undefined ? checkAndRender(quiz.description, ['description'], 'description', undefined, rep, false) : undefined;
+  const description = 'description' in header.data ? header.data.description : undefined;
+  const descriptionHtml = description !== undefined ? checkAndRender(description, ['description'], 'description', undefined, rep, false) : undefined;
   return {
-    quiz,
-    set: { id: set, title: quiz.title, ...(descriptionHtml ? { descriptionHtml } : {}), ...setKind(set), count: questions.length },
-    questions,
-    lines: idLines,
+    ...result,
+    set: { id: fileSet, title, ...(descriptionHtml ? { descriptionHtml } : {}), ...setKind(fileSet), count: questions.length },
   };
 }
 
+/** The numbered set files in order, then official.yaml if there is one. */
 export function quizFiles(dir = QUIZ_DIR): string[] {
   return fs
     .readdirSync(dir)
-    .filter((f) => /^\d\d-[a-z0-9-]+\.ya?ml$/.test(f))
+    .filter((f) => f === OFFICIAL_FILE || /^\d\d-[a-z0-9-]+\.ya?ml$/.test(f))
     .sort()
     .map((f) => path.join(dir, f));
 }
 
-/** Reads, validates and renders every quiz file. Never throws on content errors: check `errors`. */
+/** Reads, validates and renders every quiz file, with the official questions first in their sets. Never throws on content errors: check `errors`. */
 export function loadQuiz(dir = QUIZ_DIR): QuizLoadResult {
   const errors: string[] = [];
   const warnings: string[] = [];
@@ -328,10 +363,15 @@ export function loadQuiz(dir = QUIZ_DIR): QuizLoadResult {
       if (prev) errors.push(`${here} [${q.id}] duplicate id, already used at ${prev}`);
       else firstSeen.set(q.id, here);
     }
-    sets.push(res.set);
+    if (res.set) sets.push(res.set);
     questions.push(...res.questions);
   }
-  sets.sort((a, b) => a.id.localeCompare(b.id));
+  sets.sort((a, b) => compareSets(a.id, b.id));
+  questions.sort((a, b) => compareSets(a.set, b.set) || Number(b.official ?? false) - Number(a.official ?? false));
+  for (const s of sets) s.count = questions.filter((q) => q.set === s.id).length;
+  for (const id of new Set(questions.map((q) => q.set))) {
+    if (!sets.some((s) => s.id === id)) errors.push(`${relToRepo(path.join(dir, OFFICIAL_FILE))}:1 has questions of set "${id}", which has no valid file ${id}-<name>.yaml`);
+  }
   return { sets, questions, errors, warnings };
 }
 

@@ -1,13 +1,14 @@
 ---
 import Icon from '../components/Icon.astro';
 import SessionCard from '../components/SessionCard.astro';
-import { loadSessions, totalQuestions } from '../components/sessions';
+import { countOfficial, loadSessions, totalQuestions } from '../components/sessions';
 import { EXAM_DATE } from '../components/site';
 import BaseLayout from '../layouts/BaseLayout.astro';
 import '../styles/prose.css';
 
 const sessions = await loadSessions();
 const total = await totalQuestions();
+const official = await countOfficial();
 
 const [y, m, d] = EXAM_DATE.split('-').map(Number);
 const now = new Date();
@@ -26,6 +27,7 @@ const examLabel = new Intl.DateTimeFormat('en-GB', { weekday: 'short', day: 'num
         <div class="hero__actions">
           <a class="btn btn--on-gradient" href="/practice/">Practice questions <Icon name="arrow" /></a>
           <a class="btn btn--on-gradient-outline" href="/exam/">Take a mock exam</a>
+          {official > 0 && <a class="btn btn--on-gradient-outline" href="/practice/?official=1">{official} official questions</a>}
         </div>
       </div>
       <div class="countdown" role="group" aria-label="Exam countdown" data-exam-date={EXAM_DATE} hidden={buildDays < 0}>
@@ -45,7 +47,7 @@ const examLabel = new Intl.DateTimeFormat('en-GB', { weekday: 'short', day: 'num
           <h2 class="section-title" id="fits">How the course fits together</h2>
           <div class="prose">
             <p>The course follows the life of a model. Session 1 sets up what a language model is and how text becomes tokens. Session 2 builds the transformer from the ground up. Session 3 covers pre-training at scale: compute budgets, scaling laws and how the training data is collected and filtered. Session 4 turns a pre-trained model into an assistant through supervised fine-tuning and preference or reward based methods.</p>
-            <p>Session 5 is about using the model: decoding strategies and making inference fast and cheap. Session 6 goes back to the model itself with what changed since 2017: optimizers (AdamW, Muon), mixture of experts, normalization and residuals, SwiGLU, rotary positions, attention variants, state space models and looped transformers. Session 7 puts the model in a loop with tools, which is what agents are.</p>
+            <p>Session 5 is about using the model: decoding strategies and making inference fast and cheap, with attention variants that shrink the KV cache. Session 6 goes back to the model itself with what changed since 2017: optimizers (AdamW, Muon), mixture of experts, normalization and residuals, SwiGLU, rotary positions, state space models and looped transformers. Session 7 puts the model in a loop with tools, which is what agents are. Session 8 opens the model up: mechanistic interpretability looks for what its internal activations represent and which parts of it cause an answer.</p>
           </div>
         </div>
         <aside class="grading" aria-labelledby="grading-title">
@@ -68,6 +70,13 @@ const examLabel = new Intl.DateTimeFormat('en-GB', { weekday: 'short', day: 'num
 
     <section class="home-section" aria-label="Practice and exam">
       <div class="cta-grid">
+        {official > 0 && (
+          <div class="cta-card cta-card--wide">
+            <h3>Official practice questions</h3>
+            <p>{official} questions written by the course's teachers, in the format of the final exam. They are marked "Official" in the question bank and reproduced here for classmates.</p>
+            <a class="btn btn--primary" href="/practice/?official=1">Practice the official questions</a>
+          </div>
+        )}
         <div class="cta-card">
           <h3>Practice by session</h3>
           <p>Filter the {total} questions by session, HW2 or cross-session, retry the ones you got wrong, and read why each distractor is wrong.</p>

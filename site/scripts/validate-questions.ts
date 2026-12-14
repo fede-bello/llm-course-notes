@@ -8,7 +8,7 @@ import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { LineCounter, parseDocument } from 'yaml';
 import type { z } from 'zod';
-import { loadQuiz, quizFiles, relToRepo } from '../src/lib/content/loadQuestions';
+import { loadQuiz, OFFICIAL_FILE, quizFiles, relToRepo } from '../src/lib/content/loadQuestions';
 import { COURSE_DIR, HOMEWORK_FILE, QUIZ_DIR, QUIZ_SCHEMA_FILE, SESSIONS_FILE } from '../src/lib/content/paths';
 import { citableIds, loadMaterials } from '../src/lib/content/refs';
 import { homeworkFileSchema, quizJsonSchema, sessionsFileSchema } from '../src/lib/content/schema';
@@ -25,7 +25,7 @@ export function checkSchemaFile(file = QUIZ_SCHEMA_FILE): string[] {
 
 /** Set ids that have a quiz file, whether or not it loads; a broken file is reported by the loader. */
 export function quizFileSets(dir = QUIZ_DIR): Set<string> {
-  return new Set(quizFiles(dir).map((f) => path.basename(f).slice(0, 2)));
+  return new Set(quizFiles(dir).map((f) => path.basename(f)).filter((f) => f !== OFFICIAL_FILE).map((f) => f.slice(0, 2)));
 }
 
 /** Parses and validates one YAML file; `data` is undefined when there are problems. */
@@ -113,8 +113,9 @@ function main(): void {
   for (const w of res.warnings) console.warn(`warning: ${w}`);
   for (const e of errors) console.error(`error: ${e}`);
   const proposed = res.questions.filter((q) => q.status === 'proposed').length;
+  const official = res.questions.filter((q) => q.official).length;
   console.log(
-    `${res.questions.length} questions in ${res.sets.length} sets (${proposed} proposed): ${errors.length} error(s), ${res.warnings.length} warning(s)`,
+    `${res.questions.length} questions in ${res.sets.length} sets (${official} official, ${proposed} proposed): ${errors.length} error(s), ${res.warnings.length} warning(s)`,
   );
   if (errors.length > 0) process.exit(1);
 }

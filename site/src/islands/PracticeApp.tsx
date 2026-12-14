@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
-import type { QuizSet, SetId } from '../lib/content/types';
+import { compareSets, type QuizSet, type SetId } from '../lib/content/types';
 import {
   DEFAULT_FILTERS,
   type OnlyFilter,
@@ -33,6 +33,7 @@ function filtersFromPrefs(raw: unknown): Partial<PracticeFilters> {
   if (Array.isArray(p.sets)) out.sets = p.sets.map((s) => parseSetParam(String(s))).filter((s): s is SetId => s !== null);
   if (typeof p.query === 'string') out.query = p.query;
   if (p.only === 'wrong' || p.only === 'unseen' || p.only === 'all') out.only = p.only;
+  if (typeof p.official === 'boolean') out.official = p.official;
   if (typeof p.shuffle === 'boolean') out.shuffle = p.shuffle;
   const seed = parsePracticeSeed(String(p.seed ?? ''));
   if (seed !== null) out.seed = seed;
@@ -98,7 +99,7 @@ export default function PracticeApp({ sets, repoUrl }: Props) {
   };
 
   const toggleSet = (id: SetId) =>
-    update({ sets: filters.sets.includes(id) ? filters.sets.filter((s) => s !== id) : [...filters.sets, id].sort() });
+    update({ sets: filters.sets.includes(id) ? filters.sets.filter((s) => s !== id) : [...filters.sets, id].sort(compareSets) });
 
   const setOnly = (only: OnlyFilter, on: boolean) => update({ only: on ? only : 'all' });
 
@@ -108,9 +109,10 @@ export default function PracticeApp({ sets, repoUrl }: Props) {
     [questions, filters, snapshot],
   );
   const inScope = useMemo(
-    () => (questions ? questions.filter((q) => filters.sets.length === 0 || filters.sets.includes(q.set)) : []),
-    [questions, filters.sets],
+    () => filterQuestions(questions ?? [], { ...DEFAULT_FILTERS, sets: filters.sets, official: filters.official }, {}),
+    [questions, filters.sets, filters.official],
   );
+  const countOf = (s: QuizSet) => (filters.official && questions ? questions.filter((q) => q.set === s.id && q.official).length : s.count);
   const stats = progressStats(inScope, progress);
   const pages = Math.max(1, Math.ceil(matching.length / PAGE_SIZE));
   const current = Math.min(page, pages);
@@ -129,16 +131,18 @@ export default function PracticeApp({ sets, repoUrl }: Props) {
     listTop.current?.focus({ preventScroll: true });
   };
 
-  const statsLabel =
+  const scopeLabel =
     filters.sets.length === 0
       ? 'Progress, all sets'
       : filters.sets.length === 1
         ? `${setPrefix(filters.sets[0])} progress`
         : `Progress, ${filters.sets.length} sets`;
+  const statsLabel = filters.official ? `${scopeLabel}, official only` : scopeLabel;
 
   const describe: string[] = [];
   if (filters.sets.length > 0) describe.push(`${filters.sets.length === 1 ? 'set' : 'sets'} ${filters.sets.map(setLabel).join(', ')}`);
   if (filters.query.trim()) describe.push(`"${filters.query.trim()}"`);
+  if (filters.official) describe.push('only official');
   if (filters.only === 'wrong') describe.push('only wrong');
   if (filters.only === 'unseen') describe.push('only unseen');
 
@@ -167,7 +171,7 @@ export default function PracticeApp({ sets, repoUrl }: Props) {
                 onClick={() => toggleSet(s.id)}
               >
                 {setLabel(s.id)}
-                <span class="chip__count">{s.count}</span>
+                <span class="chip__count">{countOf(s)}</span>
               </button>
               ),
             )}
@@ -195,12 +199,17 @@ export default function PracticeApp({ sets, repoUrl }: Props) {
           <summary>
             <span>Options and progress</span>
             <span class="muted">
+              {filters.official ? 'Official · ' : ''}
               {filters.shuffle ? 'Shuffle on · ' : ''}
               {stats.answered}/{stats.total} answered
             </span>
           </summary>
           <div class="filter-more__body">
             <div class="filter-group">
+              <label class="switch">
+                Only official
+                <input type="checkbox" disabled={!restored} checked={filters.official} onChange={(e) => update({ official: e.currentTarget.checked })} />
+              </label>
               <label class="switch">
                 Only wrong
                 <input type="checkbox" disabled={!restored} checked={filters.only === 'wrong'} onChange={(e) => setOnly('wrong', e.currentTarget.checked)} />
@@ -313,13 +322,15 @@ export default function PracticeApp({ sets, repoUrl }: Props) {
           <div class="panel empty-state">
             <p class="panel__title">No questions match</p>
             <p>
-              {filters.only === 'wrong'
+              {filters.only === 'wrong' && inScope.length > 0
                 ? 'Nothing answered wrong in this selection yet.'
-                : filters.only === 'unseen'
+                : filters.only === 'unseen' && inScope.length > 0
                   ? 'You have seen every question in this selection.'
-                  : 'Try other words or fewer filters.'}
+                  : filters.official && inScope.length === 0
+                    ? 'There are no official questions in this selection.'
+                    : 'Try other words or fewer filters.'}
             </p>
-            <button class="btn btn--outline" type="button" onClick={() => update({ sets: [], query: '', only: 'all' })}>
+            <button class="btn btn--outline" type="button" onClick={() => update({ sets: [], query: '', only: 'all', official: false })}>
               Reset filters
             </button>
           </div>

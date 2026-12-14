@@ -1,8 +1,9 @@
 import type { Letter, QuestionData, SetId } from '../../src/lib/content/types';
 
-export const REAL_COUNTS: Record<string, number> = {
-  '01': 42, '02': 40, '03': 43, '04': 61, '05': 44, '06': 58, '07': 40, '08': 44, '09': 47,
-};
+/** Set sizes of a plausible bank, not the real one. A list, because an object would put the key '10' first. */
+export const BANK_COUNTS: [SetId, number][] = [
+  ['01', 42], ['02', 40], ['03', 43], ['04', 61], ['05', 44], ['06', 58], ['07', 40], ['10', 40], ['08', 44], ['09', 47],
+];
 
 export function makeQuestion(set: SetId, i: number, extra: Partial<QuestionData> = {}): QuestionData {
   const answer: Letter = (['A', 'B', 'C', 'D'] as const)[i % 4];
@@ -22,9 +23,9 @@ export function makeQuestion(set: SetId, i: number, extra: Partial<QuestionData>
   };
 }
 
-export function makeBank(counts: Record<string, number> = REAL_COUNTS): QuestionData[] {
+export function makeBank(counts: Partial<Record<SetId, number>> | [SetId, number][] = BANK_COUNTS): QuestionData[] {
   const out: QuestionData[] = [];
-  for (const [set, n] of Object.entries(counts)) for (let i = 1; i <= n; i++) out.push(makeQuestion(set as SetId, i));
+  for (const [set, n] of Array.isArray(counts) ? counts : Object.entries(counts)) for (let i = 1; i <= n; i++) out.push(makeQuestion(set as SetId, i));
   return out;
 }
 

@@ -1,156 +1,310 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "type": "object",
-  "properties": {
-    "set": {
-      "type": "string",
-      "enum": [
-        "10",
-        "01",
-        "02",
-        "03",
-        "04",
-        "05",
-        "06",
-        "07",
-        "08",
-        "09"
-      ]
-    },
-    "title": {
-      "type": "string",
-      "minLength": 1
-    },
-    "description": {
-      "type": "string"
-    },
-    "questions": {
-      "type": "array",
-      "items": {
-        "type": "object",
-        "properties": {
-          "id": {
-            "type": "string"
-          },
-          "topic": {
-            "type": "string"
-          },
-          "status": {
-            "type": "string",
-            "enum": [
-              "proposed",
-              "published"
-            ]
-          },
-          "author": {
-            "type": "string"
-          },
-          "stem": {
-            "type": "string"
-          },
-          "options": {
-            "type": "object",
-            "properties": {
-              "A": {
-                "type": "string"
-              },
-              "B": {
-                "type": "string"
-              },
-              "C": {
-                "type": "string"
-              },
-              "D": {
-                "type": "string"
-              }
+  "if": {
+    "required": [
+      "official"
+    ]
+  },
+  "then": {
+    "type": "object",
+    "properties": {
+      "title": {
+        "type": "string",
+        "minLength": 1
+      },
+      "official": {
+        "type": "boolean",
+        "const": true
+      },
+      "questions": {
+        "type": "array",
+        "items": {
+          "type": "object",
+          "properties": {
+            "id": {
+              "type": "string"
             },
-            "required": [
-              "A",
-              "B",
-              "C",
-              "D"
-            ],
-            "additionalProperties": false
-          },
-          "answer": {
-            "type": "string",
-            "enum": [
-              "A",
-              "B",
-              "C",
-              "D"
-            ]
-          },
-          "explanation": {
-            "type": "string"
-          },
-          "source": {
-            "type": "string"
-          },
-          "refs": {
-            "minItems": 1,
-            "maxItems": 4,
-            "type": "array",
-            "items": {
+            "topic": {
+              "type": "string"
+            },
+            "status": {
+              "type": "string",
+              "const": "published"
+            },
+            "stem": {
+              "type": "string"
+            },
+            "options": {
               "type": "object",
               "properties": {
-                "material": {
-                  "type": "string",
-                  "enum": [
-                    "01-slides",
-                    "02-perspectives",
-                    "02-slides",
-                    "02-notes",
-                    "02-notebook",
-                    "03-slides-1",
-                    "03-slides-2",
-                    "04-slides",
-                    "04-notes",
-                    "04-notebook",
-                    "05-slides",
-                    "06-slides",
-                    "06-notes",
-                    "06-notebook",
-                    "07-slides",
-                    "08-statement"
-                  ]
-                },
-                "pages": {
+                "A": {
                   "type": "string"
                 },
-                "anchor": {
+                "B": {
                   "type": "string"
                 },
-                "label": {
+                "C": {
+                  "type": "string"
+                },
+                "D": {
                   "type": "string"
                 }
               },
               "required": [
-                "material"
+                "A",
+                "B",
+                "C",
+                "D"
               ],
               "additionalProperties": false
+            },
+            "answer": {
+              "type": "string",
+              "enum": [
+                "A",
+                "B",
+                "C",
+                "D"
+              ]
+            },
+            "explanation": {
+              "type": "string"
+            },
+            "source": {
+              "type": "string"
+            },
+            "refs": {
+              "minItems": 1,
+              "maxItems": 4,
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "material": {
+                    "type": "string",
+                    "enum": [
+                      "01-slides",
+                      "02-perspectives",
+                      "02-slides",
+                      "02-notes",
+                      "02-notebook",
+                      "03-slides-1",
+                      "03-slides-2",
+                      "04-slides",
+                      "04-notes",
+                      "04-notebook",
+                      "05-slides",
+                      "06-slides",
+                      "06-notes",
+                      "06-notebook",
+                      "07-slides",
+                      "08-slides",
+                      "08-statement"
+                    ]
+                  },
+                  "pages": {
+                    "type": "string"
+                  },
+                  "anchor": {
+                    "type": "string"
+                  },
+                  "label": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "material"
+                ],
+                "additionalProperties": false
+              }
+            },
+            "set": {
+              "type": "string",
+              "enum": [
+                "10",
+                "02",
+                "04",
+                "06"
+              ]
             }
-          }
-        },
-        "required": [
-          "id",
-          "topic",
-          "status",
-          "stem",
-          "options",
-          "answer",
-          "explanation",
-          "source",
-          "refs"
-        ],
-        "additionalProperties": false
+          },
+          "required": [
+            "id",
+            "topic",
+            "status",
+            "stem",
+            "options",
+            "answer",
+            "explanation",
+            "source",
+            "refs",
+            "set"
+          ],
+          "additionalProperties": false
+        }
       }
-    }
+    },
+    "required": [
+      "title",
+      "official",
+      "questions"
+    ],
+    "additionalProperties": false
   },
-  "required": [
-    "set",
-    "title",
-    "questions"
-  ],
-  "additionalProperties": false
+  "else": {
+    "type": "object",
+    "properties": {
+      "set": {
+        "type": "string",
+        "enum": [
+          "10",
+          "01",
+          "02",
+          "03",
+          "04",
+          "05",
+          "06",
+          "07",
+          "08",
+          "09"
+        ]
+      },
+      "title": {
+        "type": "string",
+        "minLength": 1
+      },
+      "description": {
+        "type": "string"
+      },
+      "questions": {
+        "type": "array",
+        "items": {
+          "type": "object",
+          "properties": {
+            "id": {
+              "type": "string"
+            },
+            "topic": {
+              "type": "string"
+            },
+            "status": {
+              "type": "string",
+              "enum": [
+                "proposed",
+                "published"
+              ]
+            },
+            "author": {
+              "type": "string"
+            },
+            "stem": {
+              "type": "string"
+            },
+            "options": {
+              "type": "object",
+              "properties": {
+                "A": {
+                  "type": "string"
+                },
+                "B": {
+                  "type": "string"
+                },
+                "C": {
+                  "type": "string"
+                },
+                "D": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "A",
+                "B",
+                "C",
+                "D"
+              ],
+              "additionalProperties": false
+            },
+            "answer": {
+              "type": "string",
+              "enum": [
+                "A",
+                "B",
+                "C",
+                "D"
+              ]
+            },
+            "explanation": {
+              "type": "string"
+            },
+            "source": {
+              "type": "string"
+            },
+            "refs": {
+              "minItems": 1,
+              "maxItems": 4,
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "material": {
+                    "type": "string",
+                    "enum": [
+                      "01-slides",
+                      "02-perspectives",
+                      "02-slides",
+                      "02-notes",
+                      "02-notebook",
+                      "03-slides-1",
+                      "03-slides-2",
+                      "04-slides",
+                      "04-notes",
+                      "04-notebook",
+                      "05-slides",
+                      "06-slides",
+                      "06-notes",
+                      "06-notebook",
+                      "07-slides",
+                      "08-slides",
+                      "08-statement"
+                    ]
+                  },
+                  "pages": {
+                    "type": "string"
+                  },
+                  "anchor": {
+                    "type": "string"
+                  },
+                  "label": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "material"
+                ],
+                "additionalProperties": false
+              }
+            }
+          },
+          "required": [
+            "id",
+            "topic",
+            "status",
+            "stem",
+            "options",
+            "answer",
+            "explanation",
+            "source",
+            "refs"
+          ],
+          "additionalProperties": false
+        }
+      }
+    },
+    "required": [
+      "set",
+      "title",
+      "questions"
+    ],
+    "additionalProperties": false
+  }
 }

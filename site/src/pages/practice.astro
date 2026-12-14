@@ -3,10 +3,14 @@ import { getCollection } from 'astro:content';
 import { REPO_URL } from '../components/site';
 import PracticeApp from '../islands/PracticeApp';
 import BaseLayout from '../layouts/BaseLayout.astro';
+import { compareSets } from '../lib/content/types';
+import { practiceUrl } from '../islands/links';
+import { countOfficial } from '../components/sessions';
 import '../islands/quiz.css';
 
-const sets = (await getCollection('quizSets')).map((e) => e.data).sort((a, b) => a.id.localeCompare(b.id));
+const sets = (await getCollection('quizSets')).map((e) => e.data).sort((a, b) => compareSets(a.id, b.id));
 const total = sets.reduce((n, s) => n + s.count, 0);
+const official = await countOfficial();
 const lastSession = Math.max(0, ...sets.map((s) => s.session ?? 0));
 ---
 <BaseLayout title="Practice" description="Multiple choice practice questions for the Foundations of LLMs course, with explanations.">
@@ -18,6 +22,12 @@ const lastSession = Math.max(0, ...sets.map((s) => s.session ?? 0));
         {total} multiple choice questions on sessions 1 to {lastSession}, HW2 and links between sessions. Pick an option,
         press Check, and read why the others are wrong. Your progress stays in this browser.
       </p>
+      {official > 0 && (
+        <p class="page-head__note">
+          <a href={practiceUrl({ official: '1' })}>{official} of them are official practice questions</a>, marked
+          "Official": written by the course's teachers, reproduced here for classmates, and not covered by our CC BY license.
+        </p>
+      )}
     </header>
     <PracticeApp client:load sets={sets} repoUrl={REPO_URL} />
   </div>

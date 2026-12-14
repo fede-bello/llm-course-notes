@@ -3,7 +3,7 @@
  * and anchors exist in the HTML. Section names in notebooks are compared too, as warnings.
  * Usage: npm run check-refs                         downloads the public materials to a temporary folder
  *        npm run check-refs -- ../course/materials  uses a local copy (see course/fetch_materials.sh);
- *                                                   MATERIALS_DIR=... does the same
+ *                                                   MATERIALS_DIR=... does the same; fails if a material is there twice
  * PDFs need `pdfinfo` (poppler).
  */
 import { execFileSync } from 'node:child_process';
@@ -16,9 +16,9 @@ import { quizFiles, relToRepo } from '../src/lib/content/loadQuestions';
 import { checkRef, loadMaterials, parsePages } from '../src/lib/content/refs';
 import { refSchema, type Material, type RefSource } from '../src/lib/content/schema';
 
-/** Name of a material in a local copy: fetch_materials.sh adds _slides or _notes to the HTML files. */
+/** Name of a material in a local copy: `file` if it has one, else the name in the URL, to which fetch_materials.sh adds _slides or _notes for HTML. */
 export function localName(m: Material): string | undefined {
-  if (!m.url) return m.file;
+  if (m.file || !m.url) return m.file;
   const name = path.posix.basename(new URL(m.url).pathname);
   return m.kind === 'slides' || m.kind === 'notes' ? name.replace(/\.html$/, `_${m.kind}.html`) : name;
 }
@@ -64,6 +64,21 @@ export function checkAgainst(ref: RefSource, c: Contents): { error?: string; war
   return {};
 }
 
+/** Files of a local copy by name. Two copies of one material are an error: an old one would be checked silently. */
+export function indexLocal(dir: string, materials: Iterable<Material>): Map<string, string> {
+  const wanted = new Set([...materials].map(localName));
+  const found = new Map<string, string[]>();
+  for (const f of fs.readdirSync(dir, { recursive: true }) as string[]) {
+    const name = path.basename(f);
+    if (wanted.has(name)) found.set(name, [...(found.get(name) ?? []), path.join(dir, f)]);
+  }
+  const twice = [...found.values()].filter((files) => files.length > 1);
+  if (twice.length > 0) {
+    throw new Error(`more than one copy of the same material, keep only the current one:\n${twice.map((files) => `  ${files.sort().join('\n  ')}`).join('\n')}`);
+  }
+  return new Map([...found].map(([name, [file]]) => [name, file]));
+}
+
 async function download(url: string, dir: string, name: string): Promise<string> {
   const res = await fetch(url);
   if (!res.ok) throw new Error(`${url}: HTTP ${res.status}`);
@@ -75,11 +90,9 @@ async function download(url: string, dir: string, name: string): Promise<string>
 async function main(): Promise<void> {
   const given = process.argv[2] ?? process.env.MATERIALS_DIR;
   if (given && !fs.existsSync(given)) throw new Error(`${given} does not exist`);
-  const local = given
-    ? new Map((fs.readdirSync(given, { recursive: true }) as string[]).map((f) => [path.basename(f), path.join(given, f)]))
-    : undefined;
-  const tmp = local ? undefined : fs.mkdtempSync(path.join(os.tmpdir(), 'course-materials-'));
   const materials = loadMaterials();
+  const local = given ? indexLocal(given, materials.values()) : undefined;
+  const tmp = local ? undefined : fs.mkdtempSync(path.join(os.tmpdir(), 'course-materials-'));
   const contents = new Map<string, Contents | undefined>();
   const errors: string[] = [];
   const warnings: string[] = [];

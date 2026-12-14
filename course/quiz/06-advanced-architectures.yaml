@@ -30,19 +30,19 @@ questions:
       Condition number and momentum
     status: published
     stem: |-
-      On a quadratic with condition number $\kappa$ and the best hyperparameters for each method, how does the number of steps needed to reach a fixed accuracy scale?
+      A quadratic loss has condition number $\kappa = 100$, and another one has $\kappa = 10{,}000$. Each method uses its best hyperparameters on each loss. By what factor does the number of steps needed for a given accuracy grow from the first loss to the second?
     options:
       A: |-
-        Like $\sqrt\kappa$ for gradient descent and $\log\kappa$ for momentum
+        About 100 for both, since momentum only saves a constant factor
       B: |-
-        Like $\kappa^2$ for gradient descent and $\kappa$ for momentum
+        About 100 for gradient descent and about 10 for momentum
       C: |-
-        Like $\kappa$ for both, momentum only improves the constant
+        About 10,000 for gradient descent and about 100 for momentum
       D: |-
-        Like $\kappa$ for gradient descent and $\sqrt\kappa$ for momentum
-    answer: D
+        About 10 for gradient descent and about 3 for momentum
+    answer: B
     explanation: |-
-      **D.** The steep direction caps the learning rate of gradient descent, so the flat direction advances slowly: the error shrinks by at best $(\kappa-1)/(\kappa+1) \approx 1 - 2/\kappa$ per step, which takes a number of steps proportional to $\kappa$. Momentum adds up the small consistent gradients along the flat direction while the alternating ones across it partly cancel, and with tuned $\eta$ and $\beta$ the count drops to about $\sqrt\kappa$. For $\kappa = 25$, dividing the error by $10^6$ takes 45 steps instead of 173, a gap that widens as $\kappa$ grows, so the gain is more than a constant factor (C).
+      **B.** The steep direction caps the learning rate of gradient descent, so the flat direction advances slowly: the error shrinks by at best $(\kappa-1)/(\kappa+1) \approx 1 - 2/\kappa$ per step, and the number of steps grows like $\kappa$, here by a factor 100. Momentum adds up the small consistent gradients along the flat direction while the alternating ones across it partly cancel, which brings the number of steps down to about $\sqrt\kappa$, so the factor is $\sqrt{100} = 10$. The gain of momentum therefore widens as the valley gets narrower, and is not a constant. Factors of 10 and 3 would mean $\sqrt\kappa$ and $\kappa^{1/4}$, and factors of 10,000 and 100 would mean $\kappa^2$ and $\kappa$.
     source: |-
       Summary 06, section 1 (Momentum)
     refs:
@@ -53,70 +53,24 @@ questions:
       Momentum in a narrow valley
     status: published
     stem: |-
-      With heavy ball momentum and $\beta = 0.9$, a constant gradient component ends up amplified by $1/(1-\beta) = 10$. What happens in the long run to a component whose sign flips at every step, as across a narrow valley?
+      The heavy ball method updates $m \leftarrow \beta m + \nabla \mathcal{L}(\theta)$, then $\theta \leftarrow \theta - \eta\, m$, with $\beta = 0.9$. Across a narrow valley, one component of the gradient keeps the same size but flips its sign at every step. After many steps, by how much is this component multiplied in $m$, compared with the gradient alone?
     options:
       A: |-
-        It is multiplied by 10, like the constant component
+        It is multiplied by about 10
       B: |-
-        It is multiplied by about $1+\beta = 1.9$
+        It is multiplied by about 1.9
       C: |-
-        It is multiplied by about $1-\beta = 0.1$
+        It is multiplied by about 0.1
       D: |-
-        It is multiplied by about $1/(1+\beta) \approx 0.53$
+        It is multiplied by about 0.53
     answer: D
     explanation: |-
-      **D.** Momentum is a sum of past gradients in which each step back in time is weighted by one more factor $\beta$. If the sign flips at every step, the sum is $g - \beta g + \beta^2 g - \dots$, which converges to $\pm g/(1+\beta) \approx 0.53g$, while a constant gradient gives $g/(1-\beta) = 10g$. The consistent direction is therefore favored by a ratio of 19. That is like a large step along the valley and a small one across it, which a single $\eta$ cannot give gradient descent.
+      **D.** Momentum is a sum of past gradients in which each step back in time is weighted by one more factor $\beta$. If the sign flips at every step, the sum is $g - \beta g + \beta^2 g - \dots$, which converges to $\pm g/(1+\beta) \approx 0.53g$, while a constant gradient gives $g/(1-\beta) = 10g$. The consistent direction is therefore favored by a ratio of 19. 1.9 adds the last two gradients as if they had the same sign and forgets the others, and 0.1 is the factor $1-\beta$, which appears in an average and not in this sum. The result is like a large step along the valley and a small one across it, which a single $\eta$ cannot give gradient descent.
     source: |-
       Summary 06, section 1 (Momentum)
     refs:
       - { material: 06-slides, anchor: "momentum-oscillations-cancel", label: "Momentum: oscillations cancel" }
       - { material: 06-slides, anchor: "momentum-steps-add-up", label: "Momentum: steps add up" }
-  - id: 06-adam-and-loss-scale
-    topic: |-
-      Adam and loss scale
-    status: published
-    stem: |-
-      You multiply the training loss by 1000 and keep Adam's hyperparameters fixed. What happens to the update (ignoring $\epsilon$)?
-    options:
-      A: |-
-        It is divided by 1000, because $v$ grows quadratically with the loss
-      B: |-
-        It is multiplied by 1000, so $\eta$ must be divided by 1000
-      C: |-
-        It is unchanged, since $\hat m$ and $\sqrt{\hat v}$ both scale by 1000
-      D: |-
-        It is multiplied by $\sqrt{1000}$, since only the root of $v$ enters the step
-    answer: C
-    explanation: |-
-      **C.** Adam's step is $\eta\,\hat m/\sqrt{\hat v}$, where $\hat m$ averages the gradients and $\hat v$ their squares. Multiplying the loss by 1000 multiplies $\hat m$ by $10^3$ and $\hat v$ by $10^6$, so $\sqrt{\hat v}$ also grows by $10^3$ and the ratio does not change (A forgets the square root). Each coordinate still moves by roughly $\eta$, which is why Adam's learning rate is directly a step size in parameter space and is easier to tune than SGD's. Option B is what would happen with plain SGD.
-    source: |-
-      Summary 06, section 1 (Adaptive step sizes and Adam)
-    refs:
-      - { material: 06-slides, anchor: "adam", label: "Adam" }
-      - { material: 06-notes, anchor: "adam", label: "Adam" }
-  - id: 06-adam-limit-case
-    topic: |-
-      Adam limit case
-    status: published
-    stem: |-
-      What does Adam reduce to with $\beta_1 = \beta_2 = 0$ and $\epsilon \to 0$?
-    options:
-      A: |-
-        Heavy ball momentum
-      B: |-
-        Sign descent
-      C: |-
-        Plain gradient descent
-      D: |-
-        AdaGrad
-    answer: B
-    explanation: |-
-      **B.** With $\beta_1 = \beta_2 = 0$ there is no averaging: $\hat m$ is the current gradient $g$ and $\hat v$ is $g^2$. The update is then $\eta\, g/\sqrt{g^2} = \eta\, g/|g|$ for each coordinate, which is the sign of the gradient times $\eta$. Plain gradient descent would keep the size of $g$, heavy ball needs $\beta_1 > 0$ to remember past gradients, and AdaGrad divides by the root of the sum of all past squared gradients, not only the current one.
-    source: |-
-      Summary 06, section 1 (Adaptive step sizes and Adam)
-    refs:
-      - { material: 06-notes, anchor: "adam", label: "Adam" }
-      - { material: 06-slides, anchor: "adaptive-step-sizes", label: "Adaptive step sizes" }
   - id: 06-limit-of-adam-s-preconditioner
     topic: |-
       Limit of Adam's preconditioner
@@ -140,47 +94,33 @@ questions:
     refs:
       - { material: 06-slides, anchor: "adam-as-a-diagonal-preconditioner", label: "Adam as a diagonal preconditioner" }
       - { material: 06-slides, anchor: "the-limit-of-a-diagonal-preconditioner", label: "The limit of a diagonal preconditioner" }
-  - id: 06-adam-with-an-l2-penalty
-    topic: |-
-      Adam with an L2 penalty
-    status: published
-    stem: |-
-      Two weights start at 1 and receive zero-mean noisy gradients, with std $10^{-3}$ for the first and 10 for the second. They are trained with Adam plus an L2 penalty $\lambda = 0.1$. What happens?
-    options:
-      A: |-
-        The large-gradient weight goes to zero first, since its updates are larger
-      B: |-
-        The small-gradient weight goes to zero quickly while the other barely shrinks
-      C: |-
-        Neither moves, since the gradients have zero mean
-      D: |-
-        Both decay along the same curve $(1-\eta\lambda)^t$
-    answer: B
-    explanation: |-
-      **B.** With an L2 penalty, the term $\lambda\theta$ is part of the gradient, so Adam divides it by $\sqrt{\hat v}$, the typical gradient size of that weight. For the first weight the noise is tiny and $\lambda\theta \approx 0.1$ dominates, so it gets normalized into a full step of size $\eta$ and the weight shrinks at full speed (with $\eta = 10^{-3}$ it reaches zero in about 2,000 steps). For the second, $\sqrt{\hat v} \approx 10$ makes the pull toward zero negligible, and it is still above 0.8 after 20,000 steps. Larger gradients do not give larger steps in Adam (A), and the common curve of D is what AdamW gives by applying the decay outside this division.
-    source: |-
-      Summary 06, section 1 (AdamW: decoupled weight decay)
-    refs:
-      - { material: 06-slides, anchor: "with-adam-the-l2-penalty-is-not-weight-decay", label: "With Adam, the L2 penalty is not weight decay" }
-      - { material: 06-notes, anchor: "adam-with-l2-an-experiment", label: "Adam with L2: an experiment" }
   - id: 06-what-adamw-is
     topic: |-
-      What AdamW is
+      AdamW in code
     status: published
     stem: |-
-      Which statement about AdamW is correct?
+      The following update is meant to be AdamW (the bias corrections are omitted for simplicity).
+
+      ```python
+      g = p.grad + wd * p
+      m = b1 * m + (1 - b1) * g
+      v = b2 * v + (1 - b2) * g**2
+      p = p - lr * m / (v.sqrt() + eps)
+      ```
+
+      What is wrong?
     options:
       A: |-
-        It divides the decay by $\sqrt{\hat v}$, so each parameter gets a decay adapted to its gradients
+        The decay is divided by `v.sqrt()` with the rest of the gradient; it should shrink `p` by `lr * wd * p` in a separate step.
       B: |-
-        Each weight shrinks by a factor $1-\eta\lambda$ per step, regardless of its gradient scale
+        The decay should not enter the averages: `wd * p` should be added to `m` in the last line, just before the division.
       C: |-
-        It is Adam run on $\mathcal{L} + \frac\lambda2\|\theta\|^2$, with the penalty gradient included in $m$ and $v$
+        The decay has the wrong sign: `wd * p` should be subtracted from the gradient, otherwise the weights grow at every step.
       D: |-
-        It coincides with Adam plus L2 once $\beta_1 = 0$, since momentum is what couples the two
-    answer: B
+        Nothing: adding `wd * p` to the gradient and shrinking the weights by a constant factor are the same update for any optimizer.
+    answer: A
     explanation: |-
-      **B.** AdamW feeds Adam only the gradient and applies $\theta \leftarrow (1-\eta\lambda)\theta$ separately, hence "decoupled": it is no longer gradient descent on any penalized loss. C and A describe Adam plus L2, which is the problem AdamW fixes, and setting $\beta_1 = 0$ does not remove the division by $\sqrt{\hat v}$.
+      **A.** This code is Adam with an L2 penalty. The term `wd * p` goes into `m` and is then divided by `v.sqrt()`, so a weight with small gradients decays strongly and one with large gradients barely decays. AdamW gives Adam the gradient of the loss only, and multiplies every weight by `1 - lr * wd` in a separate step, whatever the size of its gradients. The two forms are the same for plain gradient descent, which does not rescale the gradient, but not for Adam. The sign is right, since the update subtracts `g` and therefore pulls `p` towards zero. Adding the decay to `m` just before the division would still divide it by `v.sqrt()`.
     source: |-
       Summary 06, section 1 (AdamW: decoupled weight decay)
     refs:
@@ -232,52 +172,29 @@ questions:
       - { material: 06-slides, anchor: "the-lasso-geometrical-interpretation", label: "The lasso: geometrical interpretation" }
       - { material: 06-slides, anchor: "ridge-geometrically", label: "Ridge, geometrically" }
       - { material: 06-notes, anchor: "l1-regularization-the-lasso", label: "L1 regularization: the lasso" }
-  - id: 06-ridge-and-conditioning
-    topic: |-
-      Ridge and conditioning
-    status: published
-    stem: |-
-      Adding a ridge penalty $\frac\lambda2\|\theta\|^2$ to a quadratic loss with Hessian eigenvalues between $\lambda_{\min}$ and $\lambda_{\max}$ changes the condition number to
-    options:
-      A: |-
-        $(\lambda_{\max}-\lambda)/(\lambda_{\min}-\lambda)$
-      B: |-
-        $(\lambda_{\max}+\lambda)/(\lambda_{\min}+\lambda)$
-      C: |-
-        $\lambda_{\max}/(\lambda_{\min}+\lambda)$
-      D: |-
-        $\lambda_{\max}/\lambda_{\min}$, unchanged
-    answer: B
-    explanation: |-
-      **B.** The Hessian of $\frac\lambda2\|\theta\|^2$ is $\lambda I$, so adding the penalty increases every eigenvalue of the Hessian by $\lambda$, the largest as well as the smallest (which rules out C). Adding the same amount to both ends brings their ratio closer to 1: with eigenvalues 0.01 and 1, $\lambda = 0.1$ takes the condition number from 100 to 10. This helps when features are nearly collinear, since $\lambda_{\min}$ is then close to zero, and it was the original motivation for ridge.
-    source: |-
-      Summary 06, section 1 (Regularization: lasso and ridge)
-    refs:
-      - { material: 06-notes, anchor: "l2-regularization-ridge", label: "L2 regularization: ridge" }
   - id: 06-the-muon-update
     topic: |-
       The Muon update
     status: published
     stem: |-
-      For a momentum matrix with SVD $M = U\Sigma V^\top$, which direction does Muon use for its update?
+      The momentum of a weight matrix has the SVD $M = U\Sigma V^\top$, with singular values $(10, 1, 0.1)$. Muon transforms $M$ before using it as the update. Ignoring approximation errors, what are the singular values and the singular vectors of the result?
     options:
       A: |-
-        $U\Sigma^{-1}V^\top$
+        $(1, 0.1, 0.01)$, with the singular vectors of $M$: the matrix is rescaled so that its largest singular value is 1.
       B: |-
-        $\mathrm{sign}(M)$, entry by entry
+        $(1, 1, 1)$, with the coordinate axes as singular vectors: the update no longer depends on the directions of $M$.
       C: |-
-        $UV^\top$
+        $(0.1, 1, 10)$, with the singular vectors of $M$: the directions that the momentum neglects move the most.
       D: |-
-        $M/\|M\|_F$
-    answer: C
+        $(1, 1, 1)$, with the singular vectors of $M$: every direction of the momentum moves by the same amount.
+    answer: D
     explanation: |-
-      **C.** The SVD reads $M$ as a map that sends each input direction $v_i$ to an output direction $u_i$ with strength $\sigma_i$. Muon sets every $\sigma_i$ to 1, which leaves $UV^\top$: the same pairs of directions, all moved by the same amount. $U\Sigma^{-1}V^\top$ would instead amplify the weakest directions the most, and $M/\|M\|_F$ only rescales the matrix, so the strong directions still dominate. The entry-wise sign treats the matrix as a list of separate numbers, which is closer to what Adam does.
+      **D.** The SVD reads $M$ as a map that sends each input direction $v_i$ to an output direction $u_i$ with strength $\sigma_i$. Muon sets every $\sigma_i$ to 1 and updates the weights with $UV^\top$, so the pairs of directions are kept and only their strengths are equalized. Inverting the singular values would give $U\Sigma^{-1}V^\top$, which amplifies the weakest directions, often mostly noise. Dividing by the largest singular value only changes the length of the step, and the strong direction would still dominate. Replacing $U$ and $V$ by the coordinate axes would throw away everything the gradient says.
     source: |-
       Summary 06, section 1 (Muon)
     refs:
       - { material: 06-slides, anchor: "muon-orthogonalized-momentum", label: "Muon: orthogonalized momentum" }
       - { material: 06-slides, anchor: "the-singular-value-decomposition", label: "The singular value decomposition" }
-      - { material: 06-slides, anchor: "newton-schulz", label: "Newton-Schulz" }
   - id: 06-why-orthogonalize
     topic: |-
       Why orthogonalize
@@ -301,97 +218,52 @@ questions:
     refs:
       - { material: 06-slides, anchor: "why-orthogonalize", label: "Why orthogonalize?" }
       - { material: 06-notes, anchor: "the-gradients-of-qwen-are-close-to-low-rank", label: "The gradients of Qwen are close to low rank" }
-  - id: 06-newton-schulz-coefficients
-    topic: |-
-      Newton-Schulz coefficients
-    status: published
-    stem: |-
-      Muon iterates $X \leftarrow aX + b(XX^\top)X + c(XX^\top)^2X$ with $(a,b,c) = (3.4445, -4.7750, 2.0315)$ rather than the classical $(15/8, -10/8, 3/8)$. Why?
-    options:
-      A: |-
-        They also rotate $U$ and $V$ towards the identity at each step
-      B: |-
-        They let the iteration skip the product $XX^\top$, the costly part on GPUs
-      C: |-
-        Their large slope at zero grows small singular values fast, though not exactly to 1
-      D: |-
-        They converge exactly to 1, like the classical ones, but in fewer iterations
-    answer: C
-    explanation: |-
-      **C.** Each iteration applies $\varphi(\sigma) = a\sigma + b\sigma^3 + c\sigma^5$ to every singular value and leaves $U$, $V$ untouched. With $\varphi'(0) \approx 3.4$ small values grow quickly, and after 5 iterations those above about $10^{-3}$ lie between 0.7 and 1.2, which is good enough. The classical coefficients are the ones that converge exactly, but slowly for small $\sigma$.
-    source: |-
-      Summary 06, section 1 (Muon)
-    refs:
-      - { material: 06-slides, anchor: "newton-schulz", label: "Newton-Schulz" }
-      - { material: 06-notes, anchor: "newton-schulz-animated", label: "Newton-Schulz, animated" }
   - id: 06-muon-in-practice
     topic: |-
-      Muon in practice
+      Which parameters use Muon
     status: published
     stem: |-
-      In large-scale use of Muon (Moonshot AI, GLM-4.5), which parameters are optimized with Muon?
+      Muon replaces the momentum $U\Sigma V^\top$ of a weight matrix by $UV^\top$. Large models use it for the matrices of attention and of the MLPs, but keep AdamW for the embedding table and the normalization gains. Why?
     options:
       A: |-
-        The hidden attention and MLP matrices, the rest staying on AdamW
+        The embeddings and the gains receive their gradient through the residual stream, so they have no momentum to orthogonalize.
       B: |-
-        Only the embedding and output matrices, which are the largest
+        The embeddings and the gains hold most of the parameters of a large model, so orthogonalizing them at every step would cost too much.
       C: |-
-        Only the normalization gains and biases
+        The gradients of the embeddings and of the gains already have equal singular values, so orthogonalizing them would change nothing.
       D: |-
-        All parameters, embeddings and norms included
-    answer: A
+        Equalizing directions makes sense for a linear map between hidden vectors, while an embedding table is a lookup and a gain is a vector.
+    answer: D
     explanation: |-
-      **A.** Muon treats a weight matrix as a linear map between hidden vectors and equalizes the directions in which it changes, which makes sense for the matrices inside attention and the MLPs. Gains and biases are vectors, so there is nothing to orthogonalize. An embedding matrix is a lookup table rather than a map applied to a hidden vector, and the output layer produces logits whose scale matters. These parameters are a small share of a large model and stay on AdamW.
+      **D.** The singular vectors of a hidden matrix are the input and output directions of a linear map, and Muon makes all of them move at the same speed. An embedding table is not applied to a hidden vector: each token reads one row, so its directions do not have this meaning. A gain is a vector, so there is no set of directions to equalize. These parameters are a small share of a large model, not most of it, so cost is not the reason. They do have gradients and a momentum like any other parameter, and nothing makes the singular values of the embedding gradient equal.
     source: |-
       Summary 06, section 1 (Muon)
     refs:
-      - { material: 06-slides, anchor: "muon-at-scale", label: "Muon at scale" }
+      - { material: 06-slides, anchor: "muon-a-weight-matrix-is-a-linear-map", label: "Muon: a weight matrix is a linear map" }
       - { material: 06-notes, anchor: "muon-at-scale", label: "Muon at scale" }
   - id: 06-optimizer-memory
     topic: |-
       Optimizer memory
     status: published
     stem: |-
-      Compared with AdamW, how much optimizer state per parameter does Muon store?
+      A model with 10B parameters is trained with the optimizer states stored in fp32 (4 bytes per number). About how much memory do these states take with AdamW, and with Muon? Assume that Muon is applied to all the parameters.
     options:
       A: |-
-        One state, the momentum, half of AdamW
+        80 GB and 80 GB
       B: |-
-        About zero, like Adafactor
+        80 GB and 40 GB
       C: |-
-        Two full matrices of size $m\times m$ and $n\times n$ per weight
+        40 GB and 80 GB
       D: |-
-        Two states, the same as AdamW
-    answer: A
+        40 GB and 20 GB
+    answer: B
     explanation: |-
-      **A.** Muon only remembers the momentum $M_t$. The orthogonalized update is recomputed from it at every step and then thrown away, so there is one stored number per parameter, against two for AdamW (the averages $m$ and $v$ of the gradient and of its square). C describes Shampoo, which keeps a left and a right preconditioner for each weight matrix. B describes Adafactor, which replaces the second moment of an $m\times n$ matrix by $m+n$ numbers.
+      **B.** AdamW stores two numbers per parameter, the average $m$ of the gradients and the average $v$ of their squares: $2 \times 4 \times 10$ GB $= 80$ GB. Muon stores only the momentum, one number per parameter, hence 40 GB. The orthogonalized update is computed from the momentum at every step and then thrown away, so $U$ and $V$ are never stored, and Muon does not need more memory than AdamW. Muon has no second moment either, which rules out equal amounts. 40 GB and 20 GB would be the answer with states in bf16, at 2 bytes per number.
     source: |-
-      Summary 06, section 1 (The optimizer zoo)
+      Summary 06, section 1 (Comparing optimizers)
     refs:
-      - { material: 06-slides, anchor: "the-optimizer-zoo", label: "The optimizer zoo" }
-      - { material: 06-slides, anchor: "muon-at-scale", label: "Muon at scale" }
-  - id: 06-orthogonalized-gradient-spectrum
-    topic: |-
-      Orthogonalized gradient spectrum
-    status: published
-    stem: |-
-      In the lab, gradients of a $896\times896$ Qwen matrix computed on 256 tokens are orthogonalized with Newton-Schulz. The orthogonalized singular values decay slowly but drop sharply after index 255. Why?
-    options:
-      A: |-
-        Muon explicitly zeroes every singular value below $10^{-3}$ before orthogonalizing
-      B: |-
-        Five Newton-Schulz iterations are too few to lift singular values beyond index 255
-      C: |-
-        bfloat16 rounding in Newton-Schulz destroys singular values past a fixed index
-      D: |-
-        The gradient has rank at most 256, and orthogonalization cannot add directions
-    answer: D
-    explanation: |-
-      **D.** The gradient of a weight matrix is a sum of one outer product per token, and each outer product has rank 1, so 256 tokens give a rank of at most 256. The singular values after index 255 are zero up to rounding, and multiplying zero by any factor leaves zero, so orthogonalization has nothing to lift there. Too few iterations (B) would explain small singular values that stay below 1, with a gradual decay, not a cliff at exactly the number of tokens. Muon has no explicit threshold either (A): it applies the same polynomial to every singular value.
-    source: |-
-      Summary 06, section 1 (Lab: optimizers)
-    refs:
-      - { material: 06-notes, anchor: "the-gradients-of-qwen-are-close-to-low-rank", label: "The gradients of Qwen are close to low rank" }
+      - { material: 06-slides, anchor: "comparing-optimizers", label: "Comparing optimizers" }
+      - { material: 06-notes, anchor: "muon-at-scale", label: "Muon at scale" }
   - id: 06-sgd-with-a-constant-learning-rate
     topic: |-
       SGD with a constant learning rate
@@ -413,26 +285,26 @@ questions:
     source: |-
       Summary 06, section 1 (Stochastic gradient descent)
     refs:
-      - { material: 06-slides, anchor: "stochastic-gradient-descent", label: "Stochastic gradient descent" }
+      - { material: 06-slides, anchor: "sgd-the-noise-floor", label: "SGD: the noise floor" }
       - { material: 06-notes, anchor: "stochastic-gradient-descent", label: "Stochastic gradient descent" }
   - id: 06-total-versus-active-parameters
     topic: |-
       Total versus active parameters
     status: published
     stem: |-
-      DeepSeek-V3 has 671B total and 37B active parameters. What does serving it require?
+      A Mixture of Experts model has 160B parameters in its experts (16 equal experts per layer, 2 used by each token) and 10B in the rest of the model. How much memory do its weights need in bf16 to serve it, and how many parameters does each token go through?
     options:
       A: |-
-        The memory of a 37B model and the compute per token of a 671B model
+        340 GB, and 30B parameters
       B: |-
-        The memory of a 37B model and the compute per token of a 37B model
+        60 GB, and 170B parameters
       C: |-
-        The memory of a 671B model and roughly the compute per token of a 37B model
+        60 GB, and 30B parameters
       D: |-
-        The memory of a 671B model and the compute per token of a 671B model
-    answer: C
+        340 GB, and 20B parameters
+    answer: A
     explanation: |-
-      **C.** In a Mixture of Experts, a router sends each token to a few experts (8 of 256 per layer here) and the other experts do nothing for that token, so the compute per token is that of the 37B parameters it goes through. The next token can be routed to any other expert, so all 671B parameters must still be loaded in memory. Total parameters therefore set the memory and active parameters set the compute per token.
+      **A.** A token uses 2 experts out of 16, so $160/8 = 20$B expert parameters, plus the 10B of the attention layers and the embeddings that every token uses: 30B active parameters, which set the compute per token. The next token can be sent to any other expert, so all the $160 + 10 = 170$B parameters must be loaded, at 2 bytes each: 340 GB. Counting 60 GB would mean loading only the parameters of one token. Counting 20B forgets the part of the model outside the experts, and 170B would be a dense model, where every token goes through every parameter.
     source: |-
       Summary 06, section 2 (MoE in practice and the trend)
     refs:
@@ -488,19 +360,19 @@ questions:
       Bias balancing
     status: published
     stem: |-
-      What is specific to DeepSeek-V3's "auxiliary-loss-free" balancing?
+      To balance the load of an MoE layer without an auxiliary loss, each expert gets a bias, raised when it receives too few tokens and lowered when it receives too many. The bias is added to the router scores to select the top-$K$ experts, but the gates that weight the expert outputs use the original scores. Why are the biased scores not used for the gates as well?
     options:
       A: |-
-        Experts choose their top tokens, so balance holds by construction
+        The bias reflects the recent load of an expert, not its relevance for the token, so it would distort the output of the layer.
       B: |-
-        A bias is added to the gates, scaling up the outputs of underused experts so they learn faster
+        The bias is set by a rule and not by a gradient, so the router could not be trained through gates that contain it.
       C: |-
-        A per-expert bias is added to scores only for selection and adjusted from the load
+        The gates would no longer sum to 1, so the norm of the output would grow each time a bias is raised.
       D: |-
-        A per-expert bias is learned by backpropagation, jointly with the LM loss
-    answer: C
+        The bias would change which experts are selected for each token, so the load would not be balanced any more.
+    answer: A
     explanation: |-
-      **C.** Each expert has a bias $b_i$ that is added to its routing score only when choosing the top experts. After each step it is raised if the expert received too few tokens and lowered if it received too many, a simple rule based on the load and not a gradient (so D is wrong). The gates that weight the expert outputs still come from the original scores, so the output is not distorted, which is what B gets wrong. The point is to avoid a balance loss whose gradient competes with the language modeling loss. A describes expert choice, a different routing scheme.
+      **A.** The bias is a tool to steer tokens towards underused experts. If it entered the gates, an expert would weigh more in the output just because it was recently idle, which has nothing to do with the token. With the original scores, the bias only decides who processes the token, and the mix of the outputs stays the one the router asked for. Changing the selection is the purpose of the bias, and it already does so. A constant added to a score does not block the gradient of the router, and the gates are normalized over the selected experts, so they would still sum to 1.
     source: |-
       Summary 06, section 2 (Load balancing)
     refs:
@@ -557,19 +429,19 @@ questions:
       What experts learn
     status: published
     stem: |-
-      What do routing analyses of trained MoE models (Mixtral, OLMoE, a small Granite model) suggest about expert specialization?
+      In a trained MoE, each token is sent to 8 of 32 experts. In a middle layer, two occurrences of the same token in different sentences share about 6 of their experts, and two different tokens share about 3. The load of the experts also changes between French theatre and Python code. Which interpretation fits all these results best?
     options:
       A: |-
-        Experts specialize by topic or domain, such as biology, law or mathematics
+        Routing is close to random: a router that had learned something would send the same token to exactly the same 8 experts.
       B: |-
-        Routing follows token form, such as punctuation or word pieces, more than topic
+        Routing depends largely on the token itself, and the two texts load different experts because they contain different tokens.
       C: |-
-        Each expert handles one language of the training mixture, so routing tracks language
+        The router has collapsed: two different tokens can only share experts if a few experts receive almost all the tokens.
       D: |-
-        Routing is close to uniform random, with no regularity across occurrences of a token
+        Experts specialize by domain: some hold the knowledge of French and others that of programming, so the load follows the topic.
     answer: B
     explanation: |-
-      **B.** In Mixtral, the experts used are about the same for biology text and for code, and the clear regularities are syntactic, such as indentation in Python. In OLMoE, the identity of the token largely predicts its experts. In a small Granite MoE (32 experts, 8 per token), punctuation, word pieces and short function words go to consistent experts, and two occurrences of the same token share far more experts than two different tokens, so routing is not random (D). The load does shift between French theatre and Python code, which can look like domain or language experts (A, C), but the two texts are made of different tokens, so token-driven routing already explains it.
+      **B.** Two random sets of 8 experts out of 32 share 2 on average. Sharing 6 for the same token is far above this, so the identity of the token explains much of the routing, and the context changes the rest. The change of load between theatre and code does not show experts of French or of programming: the two texts are made of different words and symbols, so routing by token is enough to produce it. To show a specialization by domain, one would have to compare the same tokens in both. Routing is not random, since 6 is well above 2, and it has not collapsed, since different tokens would then share nearly all their experts.
     source: |-
       Summary 06, section 2 (What do experts learn?; Lab: Mixture of Experts)
     refs:
@@ -599,22 +471,22 @@ questions:
       - { material: 06-notes, anchor: "interview-upcycling-a-dense-model", label: "Interview: upcycling a dense model" }
   - id: 06-token-dropping
     topic: |-
-      Token dropping
+      Capacity of an expert
     status: published
     stem: |-
-      With token choice and a capacity of $C = c\,TK/E$ slots per expert, what happens to a token routed to an expert that is already full?
+      An MoE layer with 8 experts and top-2 routing processes a batch of $T = 1{,}000$ tokens. Each expert has a fixed number of slots $C = c\,TK/E$, with $K = 2$, $E = 8$ and a capacity factor $c = 1.2$. The router sends 340 tokens to one of the experts. What happens?
     options:
       A: |-
-        The whole batch is recomputed with a larger capacity factor
+        40 of them skip this expert, and go on to the next layer through the residual connection.
       B: |-
-        The capacity of that expert is increased for this batch only, then reset
+        40 of them are sent to the expert with the next best score that still has free slots.
       C: |-
-        It is sent to its next best expert that still has free slots in this batch
+        190 of them skip this expert, and go on to the next layer through the residual connection.
       D: |-
-        It skips that expert and continues through the residual connection
-    answer: D
+        All 340 are processed, since the other experts have free slots that this one can use.
+    answer: A
     explanation: |-
-      **D.** Accelerators work best with shapes known in advance, so each expert gets a buffer with a fixed number of slots $C$. Once it is full, extra tokens are dropped for that expert: its output for them is zero, and the residual connection carries the token unchanged to the next layer, with less processing. Nothing is resized, recomputed or rerouted on the fly (A, B, C), since that would defeat the purpose of fixed shapes. A capacity factor $c$ a bit above 1 leaves some room for imbalance, at the price of empty slots.
+      **A.** The capacity is $1.2 \times 1{,}000 \times 2 / 8 = 300$ slots, so 40 tokens do not fit. They are dropped: this expert adds nothing to them, and they go on with the residual stream and the output of their other expert, if it has a free slot. Dropping 190 tokens would be the result with a capacity of 150, which forgets that each token is sent to 2 experts. The slots exist to give each expert a matrix product of a fixed size, so an expert cannot borrow slots from the others. Tokens are not rerouted either: each one keeps the experts chosen by its own scores.
     source: |-
       Summary 06, section 2 (Token choice, capacity, and dropping)
     refs:
@@ -648,68 +520,24 @@ questions:
       Removing one layer
     status: published
     stem: |-
-      In the lab, single layers of Qwen2.5-0.5B (base perplexity 21.69 on Molière) are removed one at a time. Which pattern is observed?
+      In a trained language model with 24 layers, skipping a single middle layer typically raises the perplexity from 22 to about 25, while skipping the first layer raises it above 50,000. What explains the difference?
     options:
       A: |-
-        Middle layers matter most, while the first and last ones are nearly redundant
+        The layer after a skipped middle layer recomputes the missing output from the same residual stream, which no layer can do for the first one.
       B: |-
-        Every layer matters about equally, each removal roughly doubling the perplexity
+        The first layer contains the embedding matrix, so without it the model does not know which tokens it has read.
       C: |-
-        Removing the last layer has no effect, since the final norm absorbs it
+        A middle layer adds a small update to a residual stream that keeps the rest, while every later layer relies on what the first one writes.
       D: |-
-        Removing layer 0 is catastrophic, while most middle layers cost only a few points
-    answer: D
+        The middle layers have learned almost nothing, so all of them could be skipped together at a similar cost, unlike the first one.
+    answer: C
     explanation: |-
-      **D.** Each layer only adds an update to the residual stream, so skipping a middle one leaves most of the information in place: most of these removals give a perplexity between 23 and 28, with exceptions such as layer 17 at 74.8. Layer 0 is different because it turns raw token embeddings into the representation that all later layers expect, and removing it gives 53,756. The last layer prepares the prediction, so it matters again (108.6), and the final norm, which only rescales, does not replace it (C).
+      **C.** With residual connections, a layer reads the stream and adds its output to it. Skipping a middle layer removes one small term and leaves everything written before it in place, so the later layers still find most of what they need. The first layer turns the token embeddings into the representation that all the other layers were trained to read, and without it their inputs look like nothing they have seen. A small cost for one layer does not mean a small cost for all of them together, since the small updates add up. The next layer has other weights and computes something else, so it does not redo the missing work. The embedding matrix comes before the first layer and is still there.
     source: |-
       Summary 06, section 3 (The residual stream)
     refs:
       - { material: 06-notes, anchor: "removing-one-layer", label: "Removing one layer" }
       - { material: 06-slides, anchor: "the-residual-stream", label: "The residual stream" }
-  - id: 06-attention-sinks
-    topic: |-
-      Attention sinks
-    status: published
-    stem: |-
-      Why does the first token of a sequence typically become an attention sink?
-    options:
-      A: |-
-        RoPE leaves position 0 unrotated, which makes its scores systematically the largest
-      B: |-
-        It carries the most semantic information, since it conditions the whole sequence
-      C: |-
-        It is a special token trained with an explicit sink objective during pretraining
-      D: |-
-        Idle heads need somewhere to put their weight, and every query can see it
-    answer: D
-    explanation: |-
-      **D.** The softmax forces weights to sum to 1, so a head with nothing to do learns a "no-op" position whose key every query matches and whose value is near zero. The first token is visible to every query under the causal mask and present in every sequence. RoPE scores depend only on relative position, so position 0 has no advantage there. A large weight on the first token usually means "idle head", not "important token".
-    source: |-
-      Summary 06, section 3 (Attention sinks)
-    refs:
-      - { material: 06-notes, anchor: "interview-attention-sinks", label: "Interview: attention sinks" }
-  - id: 06-streamingllm
-    topic: |-
-      StreamingLLM
-    status: published
-    stem: |-
-      A model trained with full attention is run with a rolling KV cache that evicts the oldest tokens, and its perplexity explodes once the text exceeds the window. What does StreamingLLM do?
-    options:
-      A: |-
-        Recomputes full attention over the whole text every few tokens
-      B: |-
-        Fine-tunes the model with sliding-window attention before deployment
-      C: |-
-        Raises the RoPE base so that positions beyond the window stay distinguishable
-      D: |-
-        Keeps the keys and values of the first few tokens in addition to the recent window
-    answer: D
-    explanation: |-
-      **D.** Attention weights must sum to 1, so heads with nothing to look for learn to park their weight on the first token, which is always visible and whose value adds almost nothing. Evicting it forces that weight onto real tokens, and the outputs of those heads change completely, hence the explosion. Keeping the keys and values of the first four tokens next to the recent window is enough to restore the perplexity over millions of tokens, without fine-tuning (B). The problem is the missing sink and not the range of RoPE (C): positions are assigned within the cache, so distances stay small. The model still cannot recall what was evicted.
-    source: |-
-      Summary 06, section 3 (Attention sinks)
-    refs:
-      - { material: 06-notes, anchor: "interview-attention-sinks", label: "Interview: attention sinks" }
   - id: 06-initialization-for-relu
     topic: |-
       Initialization for ReLU
@@ -762,19 +590,19 @@ questions:
       Pre-norm versus post-norm
     status: published
     stem: |-
-      In the lab, a post-norm character LM without warmup gets stuck at loss 3.18 while the pre-norm one reaches 1.95. Why does pre-norm not need warmup?
+      Two 8-block Transformers differ only in their sub-layers: `x = x + f(norm(x))` in model 1 and `x = norm(x + f(x))` in model 2. With a large learning rate from the first step, model 1 trains well and model 2 gets stuck. With a warmup of the learning rate, both train. Why is model 2 more fragile?
     options:
       A: |-
-        It normalizes with batch statistics, which are more stable early in training
+        Its normalization removes the input `x` from the sum, so the model behaves like a stack without residual connections.
       B: |-
-        Its residual path is a pure identity, so gradients reach early layers directly
+        Its residual stream is never normalized, so the norm of the activations grows with depth until training diverges.
       C: |-
-        It has no final normalization, so output gradients stay small at init
+        Its normalization uses the statistics of the batch, which are too noisy at the start when the weights are still random.
       D: |-
-        It has fewer parameters, so a large learning rate is safe from the start
-    answer: B
+        Its residual path crosses a normalization after every sub-layer, so the gradient does not flow directly to the early layers.
+    answer: D
     explanation: |-
-      **B.** Pre-norm computes $x + f(\mathrm{Norm}(x))$, so $x$ itself is never modified on its way through the stack and the gradient flows back along it unchanged. Post-norm computes $\mathrm{Norm}(x + f(x))$, which puts a normalization on that path after every sub-layer: in a random stack of 12 blocks, the gradient has to cross 24 of them and reaches the input close to zero. A large learning rate from the first step then breaks post-norm, and a warmup rescues it (final loss 2.00 in the same experiment). C is backwards, since pre-norm adds a final normalization because the stream is otherwise never normalized.
+      **D.** In model 1 (pre-norm), `x` is only ever added to, so the residual path is an identity and the gradient reaches the early layers unchanged. In model 2 (post-norm), this path goes through a normalization after each sub-layer, 16 of them in 8 blocks, and each one rescales the gradient. Training is then badly behaved at initialization, and a warmup is needed to get through this phase. The input `x` is still in the sum that model 2 normalizes, so its residual connections exist. The stream that is never normalized is that of model 1, which is why pre-norm models add a normalization after the last block. Both models normalize each token on its own features, not over the batch.
     source: |-
       Summary 06, section 3 (Where to normalize)
     refs:
@@ -785,24 +613,24 @@ questions:
       RMSNorm versus LayerNorm
     status: published
     stem: |-
-      An input vector with mean 1 and standard deviation 3 goes through LayerNorm and through RMSNorm, both with $\gamma = 1$ and no bias. Which is true?
+      LayerNorm and RMSNorm, both with $\gamma = 1$, no offset and a negligible $\epsilon$, are applied to a token vector $x$ whose entries are not all equal. You then replace $x$ by $10x$, or by $x + 10$ (10 added to every entry). Which outputs change?
     options:
       A: |-
-        Both outputs have mean 0 and RMS 1, since the two norms coincide after scaling
+        Only that of RMSNorm for $x + 10$: the three other outputs stay the same.
       B: |-
-        The LayerNorm output keeps a mean of $1/3$, the input mean over its std
+        None of them: both normalizations remove the scale and the offset of their input.
       C: |-
-        The RMSNorm output has standard deviation 1 and mean 0, like LayerNorm's
+        Those of both normalizations for $x + 10$, while neither changes for $10x$.
       D: |-
-        Both outputs have RMS 1, but the RMSNorm output keeps a nonzero mean
-    answer: D
+        Only that of LayerNorm for $x + 10$: the three other outputs stay the same.
+    answer: A
     explanation: |-
-      **D.** LayerNorm subtracts the mean and divides by the standard deviation, so its output has mean 0 and RMS 1. RMSNorm only divides by the root mean square, here $\sqrt{1^2+3^2} = \sqrt{10}$, so the RMS is 1 as well but the mean becomes $1/\sqrt{10} \approx 0.32$ and not 0. B would be LayerNorm without its centering step. Dropping the centering costs nothing in quality in practice, because the rescaling is what stabilizes training.
+      **A.** Both normalizations divide by a quantity proportional to the size of the vector, so multiplying $x$ by 10 cancels out in each of them. LayerNorm first subtracts the mean of the entries, so adding 10 to all of them also cancels out. RMSNorm does not subtract the mean: it only divides by the root mean square, which the offset changes, so its output for $x + 10$ is different. RMSNorm is cheaper because it skips this centering, and it works as well in practice because the rescaling is what stabilizes training.
     source: |-
       Summary 06, section 3 (LayerNorm and RMSNorm)
     refs:
       - { material: 06-slides, anchor: "layernorm-and-rmsnorm", label: "LayerNorm and RMSNorm" }
-      - { material: 06-notes, anchor: "rmsnorm-in-code", label: "RMSNorm in code" }
+      - { material: 06-notes, anchor: "layernorm-and-rmsnorm", label: "LayerNorm and RMSNorm" }
   - id: 06-why-not-batchnorm
     topic: |-
       Why not BatchNorm
@@ -844,7 +672,7 @@ questions:
     explanation: |-
       **A.** The standard MLP has two matrices between $d$ and $4d$, so $2\cdot4d^2 = 8d^2$ parameters. SwiGLU needs a third matrix because one branch computes the values and another computes the gate that multiplies them, which gives $3dh$. Setting $3dh = 8d^2$ gives $h = \frac83d$, two thirds of $4d$. Keeping $h = 4d$ (D) would cost $12d^2$, 50% more, and $h = 2d$ (B) only $6d^2$.
     source: |-
-      Summary 06, section 4 (Activations: SwiGLU)
+      Summary 06, section 4 (The MLP block)
     refs:
       - { material: 06-slides, anchor: "swiglu-the-modern-mlp-block", label: "SwiGLU: the modern MLP block" }
       - { material: 06-slides, anchor: "4-swiglu", label: "The MLP Block" }
@@ -853,45 +681,24 @@ questions:
       Where the parameters are
     status: published
     stem: |-
-      How are the 6.74B parameters of Llama 2 7B split?
+      You double the width $d$ of a Transformer, with the same number of layers, the same vocabulary and an MLP hidden size that stays proportional to $d$. How does its number of parameters change?
     options:
       A: |-
-        About 64% attention, 32% MLPs, 4% embeddings
+        The blocks and the embeddings both grow by 4, so the embeddings keep the same share of the model.
       B: |-
-        About 64% MLPs, 32% attention, 4% embeddings
+        The blocks and the embeddings both grow by 2, so the embeddings keep the same share of the model.
       C: |-
-        About 28% embeddings, the rest split evenly between attention and MLPs
+        The blocks grow by 4 and the embeddings by 2, so the embeddings become a smaller share of the model.
       D: |-
-        About one third each for attention, MLPs and embeddings
-    answer: B
+        The blocks grow by 2 and the embeddings by 4, so the embeddings become a larger share of the model.
+    answer: C
     explanation: |-
-      **B.** With width $d = 4096$, each of the 32 layers has four $d\times d$ attention matrices ($4d^2 = 67$M) and three MLP matrices of size $d\times11008$ (135M), so the MLP is about twice as large as attention. Over 32 layers that gives 2.15B for attention and 4.33B for the MLPs. The input and output embeddings add $2\times32000\times4096 = 0.26$B, only 4% of the total. Embeddings weigh more in small models, for example 28% in Qwen2.5-0.5B, because the vocabulary stays large while the layers shrink.
+      **C.** Each block has four attention matrices of size $d \times d$ and MLP matrices of size $d \times h$ with $h$ proportional to $d$, about $12d^2$ parameters in total, so doubling $d$ multiplies them by 4. The embedding matrix has one row of size $d$ per token of the vocabulary, $V \times d$ numbers, which only doubles. This is why the embeddings are a few percent of a 7B model but can exceed a quarter of a model with 0.5B parameters. The embeddings would grow by 4 only if the vocabulary doubled too, and the blocks would grow by 2 if the number of layers doubled instead of the width.
     source: |-
       Summary 06, section 4 (Where are the 7 billion parameters?)
     refs:
+      - { material: 06-slides, anchor: "4-swiglu", label: "The MLP Block" }
       - { material: 06-notes, anchor: "interview-where-are-the-7-billion-parameters", label: "Interview: where are the 7 billion parameters?" }
-  - id: 06-why-positions-are-needed
-    topic: |-
-      Why positions are needed
-    status: published
-    stem: |-
-      Ignoring the causal mask, what does a Transformer without any positional information compute?
-    options:
-      A: |-
-        Different outputs for permuted inputs, since attention scores depend on token order
-      B: |-
-        The same output vector for every token of the sequence, since attention averages over all of them
-      C: |-
-        A function that cannot be trained, since attention needs positions to define its scores
-      D: |-
-        A permutation-equivariant function: permuting the input tokens permutes the outputs the same way
-    answer: D
-    explanation: |-
-      **D.** Each token's query, key and value depend only on the token itself, and attention sums over the keys, a sum that does not change when its terms are reordered. The MLP acts on each token separately. Shuffling the input therefore only shuffles the outputs, and "dog bites man" and "man bites dog" are the same bag of tokens for the model, which is why positions must be added explicitly. The outputs still differ from one token to another, since each token has its own query (B), and attention scores are well defined without positions (C).
-    source: |-
-      Summary 06, section 5 (Positional information)
-    refs:
-      - { material: 06-slides, anchor: "5-positions", label: "Positional Information" }
   - id: 06-rope-and-relative-position
     topic: |-
       RoPE and relative position
@@ -915,207 +722,26 @@ questions:
     refs:
       - { material: 06-slides, anchor: "rope-the-key-property", label: "RoPE: the key property" }
       - { material: 06-slides, anchor: "rope-rotary-positional-embeddings", label: "RoPE: rotary positional embeddings" }
-  - id: 06-rope-base-and-long-context
-    topic: |-
-      RoPE base and long context
-    status: published
-    stem: |-
-      With head dimension 128 and base 10,000, the slowest RoPE pair has a wavelength of about 54,000 tokens. What goes wrong at a context of 128k, and what fixes it?
-    options:
-      A: |-
-        Scores stop depending on position, and rotating the values as well fixes it
-      B: |-
-        All pairs wrap around within the context, and a larger base fixes it
-      C: |-
-        Nothing, since RoPE scores are relative and the context length does not matter
-      D: |-
-        The fast pairs lose local order at long range, and lowering the base fixes it
-    answer: B
-    explanation: |-
-      **B.** A pair of dimensions is like a clock hand: after one full turn (its wavelength) it shows the same angle again. If even the slowest hand turns once every 54,000 tokens, positions 100,000 and 46,000 look almost the same to it, and no slower pair exists to separate them. Raising the base slows the hands down, and with base 500,000, 15 of the 64 pairs do not complete a turn within 128k tokens. Scores being relative does not help (C), since a distance of one wavelength looks like no distance at all. The fast pairs always wrap and still encode local order, and lowering the base would make the problem worse (D).
-    source: |-
-      Summary 06, section 5 (Long contexts and the base)
-    refs:
-      - { material: 06-slides, anchor: "long-contexts-and-the-rope-base", label: "Long contexts and the RoPE base" }
-      - { material: 06-notes, anchor: "the-rope-base-and-long-contexts", label: "The RoPE base and long contexts" }
-  - id: 06-rope-conventions
-    topic: |-
-      RoPE conventions
-    status: published
-    stem: |-
-      You implement RoPE with interleaved pairs $(0,1),(2,3),\dots$ and load a Qwen checkpoint. Your unit test of the relative-position property passes, yet the model outputs garbage. Why?
-    options:
-      A: |-
-        Both conventions pass that test, but Qwen's weights were trained with split halves
-      B: |-
-        Your implementation does not rotate the values, which Qwen's attention expects
-      C: |-
-        The interleaved convention only works with base 10,000, while Qwen uses $10^6$
-      D: |-
-        The relative property only holds for split halves, so your unit test is wrong
-    answer: A
-    explanation: |-
-      **A.** RoPE rotates pairs of coordinates, and any fixed way of pairing them gives scores that depend only on $n-m$, so the test cannot tell the conventions apart. Qwen was trained with split halves, where coordinate $i$ is paired with $i+d/2$. With interleaved pairs, your code rotates the wrong coordinates together at the wrong frequencies, which destroys the learned attention patterns. Permuting the rows of $W_Q$ and $W_K$ within each head fixes it without retraining, and comparing logits with a reference implementation would have caught it. RoPE never rotates the values (B), and the pairing has nothing to do with the base (C).
-    source: |-
-      Summary 06, section 5 (RoPE)
-    refs:
-      - { material: 06-notes, anchor: "interview-implementing-rope", label: "Interview: implementing RoPE" }
-      - { material: 06-notes, anchor: "rope", label: "RoPE" }
-  - id: 06-attention-versus-mlp-cost
-    topic: |-
-      Attention versus MLP cost
-    status: published
-    stem: |-
-      Per token and per layer, attention costs $8D^2 + 4CD$ FLOPs and the MLP $16D^2$. For $D = 4096$, beyond which context length $C$ does attention cost more than the MLP?
-    options:
-      A: |-
-        4,096
-      B: |-
-        2,048
-      C: |-
-        16,384
-      D: |-
-        8,192
-    answer: D
-    explanation: |-
-      **D.** Attention costs more when $8D^2 + 4CD > 16D^2$, so $4CD > 8D^2$ and $C > 2D = 8192$. The $8D^2$ term (the four projections) does not depend on the context, and the $4CD$ term (comparing the query with $C$ keys, then summing $C$ values) grows with it. Below 8,192 tokens the MLP is the larger cost. At $C = D = 4096$ (A), attention only costs $12D^2$, three quarters of the MLP.
-    source: |-
-      Summary 06, section 6 (Attention versus MLP cost)
-    refs:
-      - { material: 06-notes, anchor: "6-attention", label: "Attention Variants and FlashAttention" }
-      - { material: 06-notes, anchor: "attention-versus-mlp-cost", label: "Attention versus MLP cost" }
-  - id: 06-grouped-query-attention
-    topic: |-
-      Grouped-query attention
-    status: published
-    stem: |-
-      In Qwen2.5-0.5B, going from MHA with 14 KV heads to GQA with 2 KV heads mainly reduces
-    options:
-      A: |-
-        the KV cache per token by a factor 7
-      B: |-
-        the total parameter count by a factor 7
-      C: |-
-        the attention FLOPs by a factor 7
-      D: |-
-        the number of query heads from 14 to 2
-    answer: A
-    explanation: |-
-      **A.** The KV cache stores one key and one value per KV head for every past token, so going from 14 to 2 KV heads divides it by 7: from 84 KB to 12 KB per token over the 24 layers in bf16. Parameters change much less, because only the K and V projections shrink while the Q and output projections and the MLPs stay the same (attention goes from 3.2M to 1.8M parameters per layer). There are still 14 query heads (D), each computing its own scores over the context, so attention FLOPs are not divided by 7 either (C).
-    source: |-
-      Summary 06, section 6 (Sharing keys and values)
-    refs:
-      - { material: 06-notes, anchor: "grouped-query-attention", label: "Grouped-query attention" }
-      - { material: 06-notes, anchor: "sharing-keys-and-values", label: "Sharing keys and values" }
-  - id: 06-mla-and-rope
-    topic: |-
-      MLA and RoPE
-    status: published
-    stem: |-
-      Why does multi-head latent attention use a separate small RoPE key shared by all heads?
-    options:
-      A: |-
-        The 512-dimensional latent is too small to be rotated pairwise without losing content
-      B: |-
-        It is needed for sliding-window attention to work on cached latents
-      C: |-
-        Rotating the keys would stop $W_{UK}$ from being absorbed into the query side
-      D: |-
-        RoPE cannot be combined with any sharing of keys across heads, as GQA shows
-    answer: C
-    explanation: |-
-      **C.** Multi-head latent attention caches one small vector $c_s$ per past token, from which the key of each head is computed as $W_{UK}c_s$. To avoid recomputing all past keys at each step, $W_{UK}$ is merged into the query side: $q^\top W_{UK}c_s = (W_{UK}^\top q)^\top c_s$, so the query is compared directly with the cached latents. With RoPE the score becomes $q^\top R_{s-t}W_{UK}c_s$, and a matrix that changes with the position sits in between, so nothing fixed can be merged. The content part is therefore kept free of positions, and a separate 64-dimensional rotated key carries them. Sharing keys is not the obstacle (D), since GQA shares them across heads and uses RoPE normally.
-    source: |-
-      Summary 06, section 6 (Multi-head latent attention)
-    refs:
-      - { material: 06-notes, anchor: "interview-multi-head-latent-attention", label: "Interview: multi-head latent attention" }
-  - id: 06-why-flashattention-is-fast
-    topic: |-
-      Why FlashAttention is fast
-    status: published
-    stem: |-
-      What makes FlashAttention faster than a standard attention implementation?
-    options:
-      A: |-
-        It computes tiles in SRAM and never writes the score matrix to HBM
-      B: |-
-        It reduces the attention FLOPs from $O(N^2)$ to $O(N)$ with a tiled algorithm
-      C: |-
-        It stores the attention probabilities so the backward pass is cheaper
-      D: |-
-        It approximates the softmax with a low-rank factorization of the scores
-    answer: A
-    explanation: |-
-      **A.** Standard attention writes the full $N\times N$ score matrix to the GPU's large but slow memory (HBM), reads it back for the softmax, then writes and reads the probabilities in the same way. For one head with 8,192 tokens on an H100, that traffic takes about 160 µs against 34 µs of arithmetic, so memory is the bottleneck. FlashAttention processes small blocks inside the fast on-chip memory (SRAM) and only writes the final output. The result is exact (D) and the compute is still $O(N^2)$ (B). It does not store the probabilities (C): the backward pass recomputes them, which costs more FLOPs but less traffic.
-    source: |-
-      Summary 06, section 6 (FlashAttention and the online softmax)
-    refs:
-      - { material: 06-notes, anchor: "flashattention", label: "FlashAttention" }
-      - { material: 06-notes, anchor: "interview-why-is-flashattention-fast", label: "Interview: why is FlashAttention fast?" }
-  - id: 06-online-softmax
-    topic: |-
-      Online softmax
-    status: published
-    stem: |-
-      In the online softmax, a new block of scores raises the running max from $m$ to $m'$. By what factor are the old normalizer $\ell$ and the partial weighted sum of values multiplied?
-    options:
-      A: |-
-        $e^{m-m'}$
-      B: |-
-        1, they are left unchanged
-      C: |-
-        $m/m'$
-      D: |-
-        $e^{m'-m}$
-    answer: A
-    explanation: |-
-      **A.** For numerical stability a softmax is computed with $e^{s-m}$, where $m$ is the maximum score. The terms accumulated so far used the old maximum, and $e^{s-m}\cdot e^{m-m'} = e^{s-m'}$ converts them to the new one. The factor is at most 1, as expected since a larger maximum makes the old terms relatively smaller, while D has the sign reversed. Leaving the old terms unchanged (B) would mix two scales in the same sum. The normalizer and the weighted sum get the same factor, so their ratio at the end is the exact softmax output.
-    source: |-
-      Summary 06, section 6 (FlashAttention and the online softmax)
-    refs:
-      - { material: 06-notes, anchor: "the-online-softmax", label: "The online softmax" }
-  - id: 06-sliding-window-attention
-    topic: |-
-      Sliding-window attention
-    status: published
-    stem: |-
-      Mistral 7B uses sliding-window attention with window 4,096 in each of its 32 layers. Which statement is true?
-    options:
-      A: |-
-        Exact retrieval of any earlier token is guaranteed in every layer
-      B: |-
-        Information can travel about $32\times4096$ positions through the stack
-      C: |-
-        The cost per token still grows linearly with the full context length
-      D: |-
-        Each token can only use information from the last 4,096 tokens of the text
-    answer: B
-    explanation: |-
-      **B.** In one layer a token sees the previous 4,096 positions, but those positions have already gathered information from their own windows in the layer below. Each layer adds one hop of up to 4,096, so 32 layers reach about 131k positions, which is why D is wrong for the model as a whole. The cost per token depends on the window and not on the full context (C). Information that travels by hops is mixed and compressed on the way, so exact retrieval of any token is not guaranteed (A), and models like Gemma 3 add a few global layers for that.
-    source: |-
-      Summary 06, section 6 (Local and global attention)
-    refs:
-      - { material: 06-notes, anchor: "local-and-global-attention", label: "Local and global attention" }
   - id: 06-mamba-s-step-size
     topic: |-
       Mamba's step size
     status: published
     stem: |-
-      In Mamba, $h_t = e^{\Delta_tA}h_{t-1} + \Delta_tB_tx_t$ with $A$ negative and $\Delta_t$ computed from $x_t$. What does a large $\Delta_t$ do?
+      In Mamba, the state follows $h_t = e^{\Delta_tA}h_{t-1} + \Delta_tB_tx_t$, with $A$ negative and $\Delta_t > 0$ computed from the current token $x_t$. What does a large $\Delta_t$ do?
     options:
       A: |-
-        Forgets the old state and writes the current token strongly
+        It forgets the old state and writes the current token strongly
       B: |-
-        Keeps the old state unchanged and ignores the current token
+        It keeps the old state and almost ignores the current token
       C: |-
-        Increases the size of the hidden state for that token
+        It keeps the old state and writes the current token strongly
       D: |-
-        Switches the layer to full attention for that token
+        It forgets the old state and almost ignores the current token
     answer: A
     explanation: |-
-      **A.** Since $A$ is negative, a large $\Delta_t$ makes $e^{\Delta_tA}$ close to 0, which erases the old state, and makes the input term $\Delta_tB_tx_t$ large. A small $\Delta_t$ does the opposite: $e^{\Delta_tA}$ is close to 1 and the token is almost ignored, which is what B describes. $\Delta_t$ therefore plays the role of an LSTM gate, and lets the model skip filler tokens or reset at a document boundary. It only changes the values in the state, not its size (C), and the layer never computes attention (D).
+      **A.** Since $A$ is negative, a large $\Delta_t$ makes $e^{\Delta_tA}$ close to 0, which erases the old state, and makes the input term $\Delta_tB_tx_t$ large. A small $\Delta_t$ does the opposite: $e^{\Delta_tA}$ is close to 1 and the token is almost ignored, which is what B describes. $\Delta_t$ therefore plays the role of an LSTM gate, and lets the model skip filler tokens or reset at a document boundary. C would need $e^{\Delta_tA}$ to stay close to 1 while $\Delta_t$ grows, which a negative $A$ prevents. D is wrong because the input term grows with $\Delta_t$, so the token is not ignored.
     source: |-
-      Summary 06, section 7 (Mamba and selectivity)
+      Summary 06, section 6 (Mamba: a selective SSM)
     refs:
       - { material: 06-slides, anchor: "mamba-a-selective-ssm", label: "Mamba: a selective SSM" }
   - id: 06-s4-versus-mamba-training
@@ -1137,11 +763,10 @@ questions:
     explanation: |-
       **D.** With fixed $A$, $B$, $C$, unrolling the recurrence gives $h_t = \sum_{s\le t}A^{t-s}Bx_s$: the weight of a past token depends only on its distance $t-s$. That is the definition of a convolution, with kernel $CA^kB$, which an FFT computes for all positions at once. In Mamba the step size and the matrices $B_t$, $C_t$ are computed from each token, so the weight depends on the content as well and no single kernel exists. It is trained with a parallel scan instead. Both recurrences are linear in the state (A), and Mamba has a hidden state like S4 (C) and no softmax (B).
     source: |-
-      Summary 06, section 7 (Linear state space models; Mamba and selectivity)
+      Summary 06, section 6 (Linear state space models: S4; Mamba: a selective SSM)
     refs:
       - { material: 06-slides, anchor: "linear-state-space-models-s4", label: "Linear state space models: S4" }
-      - { material: 06-notes, anchor: "linear-state-space-models", label: "Linear state space models" }
-      - { material: 06-notes, anchor: "mamba-and-selectivity", label: "Mamba and selectivity" }
+      - { material: 06-slides, anchor: "mamba-a-selective-ssm", label: "Mamba: a selective SSM" }
   - id: 06-capacity-of-a-fixed-state
     topic: |-
       Capacity of a fixed state
@@ -1161,29 +786,7 @@ questions:
     explanation: |-
       **A.** Reading with $q = k_j$ gives $Sk_j = v_j + \sum_{s\ne j}(k_s^\top k_j)v_s$, the right value plus interference from the other stored pairs. If the keys were orthogonal the interference would vanish, but $\mathbb{R}^d$ has at most $d$ orthogonal directions, so the $d^2$ entries of $S$ do not buy $d^2$ associations (B). For random unit keys each overlap is about $1/\sqrt d$, so with $n$ pairs the noise grows like $\sqrt{n/d}$ and drowns the value once $n$ is of the order of $d$. For $d = 128$ that is about a hundred associations, which is why such models fail to copy a phone number seen 10,000 tokens earlier.
     source: |-
-      Summary 06, section 7 (The memory of a fixed-size state)
-    refs:
-      - { material: 06-notes, anchor: "interview-the-memory-of-a-fixed-size-state", label: "Interview: the memory of a fixed-size state" }
-  - id: 06-the-delta-rule
-    topic: |-
-      The delta rule
-    status: published
-    stem: |-
-      Compared with plain linear attention, what does the delta rule $S_t = S_{t-1} + \beta_t(v_t - S_{t-1}k_t)k_t^\top$ change?
-    options:
-      A: |-
-        It lets the state grow with the sequence length, like a KV cache
-      B: |-
-        It adds a softmax normalization over all past keys, as in full attention
-      C: |-
-        It writes only the correction, so a key's new value replaces the old one
-      D: |-
-        It raises the capacity of the state well beyond $d$ associations
-    answer: C
-    explanation: |-
-      **C.** Plain linear attention adds $v_tk_t^\top$ at each step, so writing a new value for a known key leaves the old one in the state and a read returns their sum. The delta rule first reads what the memory returns for this key, $S_{t-1}k_t$, and writes only the difference with $v_t$, so the new value replaces the old one. It is one gradient step on the error $\frac12\|Sk_t - v_t\|^2$. The state keeps its size $d\times d$ (A), so it is used better but its capacity does not exceed about $d$ associations (D).
-    source: |-
-      Summary 06, section 7 (The memory of a fixed-size state)
+      Summary 06, section 6 (The memory of a fixed-size state)
     refs:
       - { material: 06-notes, anchor: "interview-the-memory-of-a-fixed-size-state", label: "Interview: the memory of a fixed-size state" }
   - id: 06-hybrid-models
@@ -1191,21 +794,21 @@ questions:
       Hybrid models
     status: published
     stem: |-
-      Why do hybrids such as Jamba or Qwen3-Next keep a few full attention layers among many linear-time layers?
+      Some language models are made mostly of linear-time layers such as Mamba, which summarize the past in a state of fixed size, but keep a full attention layer every few layers. What do these attention layers bring?
     options:
       A: |-
-        One attention layer with a full cache can look up any past token, fixing exact recall
+        Exact recall: they keep the keys and values of all past tokens, so they can look up a detail that the state has lost
       B: |-
-        Attention layers are needed to inject positional information that SSM layers lack
+        Word order: they carry the position of each token, which the linear-time layers cannot represent on their own
       C: |-
-        SSM layers cannot be trained in parallel without attention layers around them
+        Parallel training: without them, the linear-time layers would have to be trained one token after the other
       D: |-
-        A few attention layers bring the total KV cache size down to zero
+        Lower memory: they use a cache of fixed size, while the memory of the linear-time layers grows with the text
     answer: A
     explanation: |-
-      **A.** A linear-time layer compresses the whole past into a state of fixed size, so it must discard details without knowing which ones will be asked for later. An attention layer keeps the keys and values of every token and can look up any of them exactly. A few such layers are enough to restore recall, while the others keep long contexts cheap (Jamba has one attention layer per seven Mamba layers, Qwen3-Next one per three linear ones). The KV cache becomes smaller but not zero (D), recurrent layers already process tokens in order and so know their positions (B), and they train in parallel on their own with a scan (C).
+      **A.** A linear-time layer compresses the whole past into a state of fixed size, so it must discard details without knowing which ones will be asked for later. An attention layer keeps the keys and values of every token and can look up any of them exactly. A few such layers are enough to restore recall, while the others keep long contexts cheap (Jamba has one attention layer per seven Mamba layers, Qwen3-Next one per three linear ones). Recurrent layers process tokens in order, so they already know the order (B), and they train in parallel on their own, with a scan (C). D is reversed: the attention layers are the ones whose cache grows with the text.
     source: |-
-      Summary 06, section 7 (Hybrids and the link with linear attention; The memory of a fixed-size state)
+      Summary 06, section 6 (Hybrids and the link with linear attention; The memory of a fixed-size state)
     refs:
       - { material: 06-slides, anchor: "hybrid-architectures", label: "Hybrid architectures" }
       - { material: 06-notes, anchor: "interview-the-memory-of-a-fixed-size-state", label: "Interview: the memory of a fixed-size state" }
@@ -1214,113 +817,350 @@ questions:
       Looping a language model
     status: published
     stem: |-
-      You replace a 24-layer model by 8 layers looped 3 times. Which statement is true?
+      Instead of a standard 24-layer language model, you train a block of 8 layers looped 3 times, with the same width and the same data. What do you expect from the looped model, compared with the 24-layer one?
     options:
       A: |-
-        Compute and latency per token match 24 layers, only weight memory is divided by 3
+        It is as good on both and generates about 3 times faster, since it has 3 times fewer weights to apply to each token.
       B: |-
-        Knowledge capacity matches the 24-layer model, since the effective depth is also 24
+        It recalls fewer facts, since it has fewer weights to store them, but it can come close on problems that need many steps.
       C: |-
-        Compute per token is divided by 3, since there are 3 times fewer weights
+        It is no better than an 8-layer model on both, since applying the same weights again cannot compute anything new.
       D: |-
-        The KV cache is divided by 3, since there are only 8 distinct layers
-    answer: A
+        It recalls as many facts, since its depth is the same, but it is far worse on problems that need many steps.
+    answer: B
     explanation: |-
-      **A.** Each loop runs the 8 layers in full and must wait for the previous loop, so the work and the latency per token are those of 24 layers (C). Only the weights are shared, and their memory is divided by 3. Facts are stored in the weights, about 2 bits per parameter with or without loops, so knowledge stays closer to the 8-layer model (B), while tasks that need many reasoning steps can benefit from the depth. The hidden states differ at each loop, so each loop has its own keys and values, and a direct implementation stores 24 caches (D).
+      **B.** Looping separates depth from parameters. Facts are stored in the weights, and looping does not add any, so the knowledge of the model is closer to that of 8 layers. Multi-step problems need many operations that depend on each other, and 3 loops of 8 layers do provide 24 layers of sequential computation. The cost per token is that of 24 layers, since each loop runs the 8 layers in full and waits for the previous one, so generation is not faster. Applying the same weights again does compute something new, because each loop starts from the output of the previous one.
     source: |-
-      Summary 06, section 8 (Huginn and Ouro)
+      Summary 06, section 7 (Depth as a loop; Huginn and Ouro)
     refs:
+      - { material: 06-slides, anchor: "why-loop", label: "Why loop?" }
       - { material: 06-notes, anchor: "interview-looping-a-language-model", label: "Interview: looping a language model" }
   - id: 06-generalizing-across-loop-counts
     topic: |-
       Generalizing across loop counts
     status: published
     stem: |-
-      In the lab's linked-list task, a looped model trained with exactly 6 loops works only at 6 loops, while one trained with a random number of loops between 4 and 8 still works at 24. What explains the difference?
+      A looped model must find, for each element of a linked list, the element 6 steps further. Trained with exactly 6 loops, it succeeds with 6 loops and fails with 5 or 8. Trained with a number of loops drawn at random between 4 and 8 at each step, it still succeeds with 24 loops. What explains the difference?
     options:
       A: |-
-        Random depth forces an update that works for any loop count
+        With a random number of loops, the answer must be right whenever the loop stops, so the model learns to keep a finished answer in place.
       B: |-
-        The random-depth model has more parameters, since it was trained for more loops
+        With a random number of loops, the model learns separate weights for each loop, so it has more capacity for long computations.
       C: |-
-        Truncated backpropagation lets gradients reach more loops in the second model
+        With exactly 6 loops, the model memorizes the training lists, and changing the number of loops creates new lists to learn from.
       D: |-
-        The second model has a learned exit gate that stops it after 6 loops
+        With a random number of loops, the model learns to skip the loops after the sixth, so 24 loops cost the same as 6.
     answer: A
     explanation: |-
-      **A.** With exactly 6 loops in training, the weights only need to give the right answer after the sixth application, and one loop more or less breaks them (0% of lists fully solved at 5 or 8 loops). When the number of loops is drawn at random, the answer must be right whenever the loop stops, so the model learns an update that leaves a finished answer in place. Adding the input at every loop and normalizing the state help it settle, and it still solves 95% of the lists at 24 loops. Both models have the same two blocks (B), backpropagate through all their loops (C) and have no exit gate (D).
+      **A.** With exactly 6 loops, training only asks for the right answer after the sixth application of the block, and nothing says what one more or one less should do. When the number of loops is random, the loss is applied at different depths, so a good update must make progress while the answer is incomplete and leave it unchanged once it is found. Such an update can be repeated far beyond the 8 loops seen in training. The weights are shared by all the loops in both models, so there is no extra capacity. All 24 loops are computed, since the model has no exit mechanism. Memorizing lists would not explain why the first model fails as soon as the number of loops changes.
     source: |-
-      Summary 06, section 8 (Lab: looped models)
+      Summary 06, section 7 (Lab: looped models)
     refs:
       - { material: 06-notes, anchor: "more-loops-at-test-time", label: "More loops at test time" }
       - { material: 06-slides, anchor: "training-a-looped-model", label: "Training a looped model" }
-  - id: 06-trm-s-two-states
-    topic: |-
-      TRM's two states
-    status: published
-    stem: |-
-      TRM keeps a question $x$, an answer $y$ and a latent $z$, all updated by the same 2-layer network $f$. Which description of one cycle is correct?
-    options:
-      A: |-
-        $y$ and $z$ are merged into one state, which works better on Sudoku
-      B: |-
-        $y \leftarrow f(x + y + z)$ is applied $n$ times, then $z \leftarrow f(y + z)$ once
-      C: |-
-        $z \leftarrow f(x + y + z)$ is applied $n$ times, then $y \leftarrow f(y + z)$ once
-      D: |-
-        $z$ and $y$ are updated by two different networks, as in HRM
-    answer: C
-    explanation: |-
-      **C.** $z$ is a scratchpad: it is refined $n$ times while reading the question, the current answer and itself, and then the answer $y$ is updated once from the result. The question $x$ only enters the update of $z$, and this is how the single network knows which of the two updates it is doing. B swaps the two roles. On Sudoku-Extreme the full model solves 87.4% of the puzzles, against 71.9% with the two states merged (A) and 82.4% with two separate networks (D), so both simplifying and splitting hurt.
-    source: |-
-      Summary 06, section 8 (Small data, hard puzzles: HRM and TRM)
-    refs:
-      - { material: 06-notes, anchor: "trm-a-simpler-reading-of-hrm", label: "TRM: a simpler reading of HRM" }
-      - { material: 06-notes, anchor: "what-makes-trm-work", label: "What makes TRM work" }
-      - { material: 06-slides, anchor: "trm-a-simpler-reading-of-hrm", label: "TRM: a simpler reading of HRM" }
   - id: 06-what-drives-hrm
     topic: |-
-      What drives HRM
+      Which component matters
     status: published
     stem: |-
-      The Hierarchical Reasoning Model (HRM), a small recurrent model for puzzles, was re-analysed on the ARC-AGI benchmark. Which component turned out to do most of the work?
+      A small model solves puzzles by refining its answer over several steps, with a loss after each step. Its network combines a fast and a slow module. Trained with 1 refinement step it solves 19% of the puzzles, and with 16 steps 39%. With a plain Transformer instead of the two modules, in the same 16-step pipeline, the score stays within 5 points. What do these results suggest?
     options:
       A: |-
-        The 1-step gradient through the last call of each module
+        The refinement only works with the two modules, since a plain Transformer cannot improve its own answer.
       B: |-
-        The deep supervision outer loop that refines the answer over many steps
+        Most of the performance comes from the two modules, since replacing them costs points even with 16 steps.
       C: |-
-        The two-level hierarchy of a fast low-level and a slow high-level module
+        Most of the performance comes from the refinement over many steps, and the two-module design adds little.
       D: |-
-        The Q-learning halting head that decides when to stop refining
-    answer: B
+        The refinement helps because 16 steps give the model 16 times more parameters than a single step.
+    answer: C
     explanation: |-
-      **B.** In deep supervision, the model produces an answer, gets a loss on it, and starts again from that answer, up to 16 times. Going from 1 to 16 such steps takes HRM from 19% to 39% on ARC-AGI-1. The hierarchy contributes little (C): a plain Transformer trained with the same pipeline comes within 5 points. The 1-step gradient (A) is even a weakness: in TRM, a simplified successor, backpropagating through a full cycle instead raises Sudoku-Extreme from 56.5% to 87.4%. The halting head (D) only decides when to stop refining.
+      **C.** Each comparison changes one component. Going from 1 to 16 refinement steps doubles the score, a gain of 20 points, while replacing the two modules by a plain Transformer changes it by at most 5. The refinement loop is therefore the main ingredient. Losing a few points shows that the modules may help a little, not that they do most of the work. The plain Transformer reaches almost the same score in the 16-step pipeline, so refinement does not need the two modules. Every step reuses the same weights, so more steps add computation and not parameters.
     source: |-
-      Summary 06, section 8 (Small data, hard puzzles: HRM and TRM)
+      Summary 06, section 7 (Small data, hard puzzles: HRM and TRM)
     refs:
       - { material: 06-slides, anchor: "a-critical-look", label: "A critical look" }
-      - { material: 06-notes, anchor: "what-makes-trm-work", label: "What makes TRM work" }
-  - id: 06-input-injection
+      - { material: 06-slides, anchor: "deep-supervision", label: "Deep supervision" }
+  - id: 06-adam-first-step
     topic: |-
-      Input injection
+      First step of Adam
     status: published
     stem: |-
-      Why do looped models feed the input at every loop, $s_i = R(s_{i-1} + e)$, rather than iterate $s_i = R(s_{i-1})$?
+      Adam starts with $m = v = 0$ and uses bias corrections, a learning rate $\eta = 0.01$ and a negligible $\epsilon$. The first gradient is $g = (0.001, -4)$. By how much does the first step change the two parameters?
     options:
       A: |-
-        Without it the input fades and the state drifts past the trained loop count
+        $(-0.00001,\ +0.04)$
       B: |-
-        It replaces positional encodings, which a recurrent block cannot use
+        $(-10,\ +0.0025)$
       C: |-
-        It allows all loops to run in parallel on the GPU instead of one after another
+        $(-0.0000025,\ +0.01)$
       D: |-
-        It removes the need for a prelude and a coda, which saves parameters
+        $(-0.01,\ +0.01)$
+    answer: D
+    explanation: |-
+      **D.** After the bias corrections, the first averages are $\hat m = g$ and $\hat v = g^2$, coordinate by coordinate. The step is $-\eta\, g/\sqrt{g^2} = -\eta\,\mathrm{sign}(g)$, so both parameters move by $0.01$, although their gradients differ by a factor 4,000. $(-0.00001, +0.04)$ is the step $-\eta g$ of gradient descent. $(-10, +0.0025)$ divides by $\hat v$ and forgets the square root. $(-0.0000025, +0.01)$ divides the whole gradient by its norm, which is about 4, instead of normalizing each coordinate on its own.
+    source: |-
+      Summary 06, section 1 (Adaptive step sizes and Adam)
+    refs:
+      - { material: 06-slides, anchor: "adam", label: "Adam" }
+      - { material: 06-notes, anchor: "adam", label: "Adam" }
+  - id: 06-newton-schulz-iteration
+    topic: |-
+      How Newton-Schulz orthogonalizes
+    status: published
+    stem: |-
+      Muon needs $UV^\top$ for a matrix $M = U\Sigma V^\top$. Instead of computing an SVD, it rescales $M$ and repeats $X \leftarrow aX + b(XX^\top)X + c(XX^\top)^2X$ a few times, with well-chosen constants $a$, $b$, $c$. Why does this work?
+    options:
+      A: |-
+        Each iteration makes one more row orthogonal to the previous ones, as Gram-Schmidt does, but with products that suit a GPU.
+      B: |-
+        Each iteration rotates $U$ and $V$ towards the identity, so that $X$ ends up diagonal, with its singular values on the diagonal.
+      C: |-
+        Each iteration keeps $U$ and $V$ and applies the same polynomial to each singular value, chosen to push them all towards 1.
+      D: |-
+        Each iteration removes the largest singular direction left in $X$, so a few iterations give the SVD of a matrix of low rank.
+    answer: C
+    explanation: |-
+      **C.** Since $V^\top V$ and $U^\top U$ are identities, $(XX^\top)X = U\Sigma^3V^\top$ and $(XX^\top)^2X = U\Sigma^5V^\top$. One iteration therefore gives $U(a\Sigma + b\Sigma^3 + c\Sigma^5)V^\top$: the singular vectors do not change, and each $\sigma$ becomes $a\sigma + b\sigma^3 + c\sigma^5$. With good constants, repeating this brings the singular values close to 1, which is $UV^\top$, using only matrix products, which GPUs compute fast. The iteration never computes the SVD, acts on all the directions at once and not one after the other, and leaves $U$ and $V$ as they are, which is what Muon needs.
+    source: |-
+      Summary 06, section 1 (Muon)
+    refs:
+      - { material: 06-slides, anchor: "newton-schulz", label: "Newton-Schulz" }
+      - { material: 06-slides, anchor: "orthogonalizing-is-expensive", label: "Orthogonalizing is expensive" }
+  - id: 06-swiglu-gate
+    topic: |-
+      Reading a SwiGLU gate
+    status: published
+    stem: |-
+      A SwiGLU MLP computes $\big(\mathrm{Swish}(xW_{\text{gate}}) \odot xW_{\text{up}}\big)W_{\text{down}}$, with $\mathrm{Swish}(z) = z\,\sigma(z)$ and $\sigma$ the sigmoid. For one hidden feature, $xW_{\text{gate}}$ is $10$ and $xW_{\text{up}}$ is $-3$. About which value of this feature is multiplied by $W_{\text{down}}$?
+    options:
+      A: |-
+        $0$, since the activation sets negative values to zero.
+      B: |-
+        $-30$, since the open gate multiplies the value by about 10.
+      C: |-
+        $-3$, since the gate is open and lets the value pass unchanged.
+      D: |-
+        $7$, since the outputs of the two branches are added.
+    answer: B
+    explanation: |-
+      **B.** $\sigma(10)$ is almost 1, so $\mathrm{Swish}(10) \approx 10$, and the entry-by-entry product gives $10 \times (-3) = -30$. The gate of SwiGLU is not limited to values between 0 and 1: it is close to 0 when closed and grows with its input when open. The value $-3$ would be the result with a plain sigmoid as the gate. The activation is applied to the gate branch only, so a negative value in the other branch is not cut, unlike in a ReLU MLP. The two branches are multiplied, not added.
+    source: |-
+      Summary 06, section 4 (The MLP block)
+    refs:
+      - { material: 06-slides, anchor: "swiglu-as-a-circuit", label: "SwiGLU as a circuit" }
+      - { material: 06-slides, anchor: "the-shape-of-swish", label: "The shape of Swish" }
+  - id: 06-rope-and-the-kv-cache
+    topic: |-
+      RoPE and the KV cache
+    status: published
+    stem: |-
+      A model with RoPE generates one token at a time with a KV cache. Its attention starts with:
+
+      ```python
+      q, k, v = W_q(x), W_k(x), W_v(x)    # x: new token, (B, 1, d)
+      pos = torch.arange(x.shape[1])
+      q, k = rope(q, pos), rope(k, pos)
+      K, V = cache.append(k, v)           # all tokens so far
+      ```
+
+      The text is good without the cache, but becomes garbage with it. What is the bug?
+    options:
+      A: |-
+        The values are cached without any rotation, so they do not match the rotated keys stored next to them.
+      B: |-
+        The cached keys are rotated only once, while they should be rotated again each time the text gets longer.
+      C: |-
+        Each new token is rotated as if it were at position 0, so its distances to the cached tokens are wrong.
+      D: |-
+        The new query is compared with the whole cache without a causal mask, so it can see future tokens.
+    answer: C
+    explanation: |-
+      **C.** `x` holds a single token, so `pos` is always `[0]`, and the query and the key of every new token get the rotation of position 0. All the generated tokens then look as if they were at the same place, and the scores no longer depend on the true distances. The fix is to start `pos` at the number of tokens already in the cache. A key is rotated by its own position, which never changes, so it can be rotated once and stored. RoPE never rotates the values, since positions should only affect which tokens are attended to. The cache only contains past tokens, so the new token needs no mask.
+    source: |-
+      Summary 06, section 5 (RoPE)
+    refs:
+      - { material: 06-notes, anchor: "interview-implementing-rope", label: "Interview: implementing RoPE" }
+      - { material: 06-slides, anchor: "rope-the-key-property", label: "RoPE: the key property" }
+  - id: 06-depth-versus-parameters
+    topic: |-
+      Depth versus parameters
+    status: published
+    stem: |-
+      The input is a linked list, and the model must output, for each element, the element 6 steps further. A 2-layer Transformer used once solves no list completely. The same 2 layers, with the same number of parameters and looped 6 times, solve all of them. What does this show?
+    options:
+      A: |-
+        The task needs more dependent steps of computation than 2 layers can do in one pass, and looping adds depth without parameters.
+      B: |-
+        The task needs several tokens of reasoning, and looping makes the model write one intermediate token at each loop.
+      C: |-
+        The task needs more memory than the weights of 2 layers provide, and looping adds one set of weights for each loop.
+      D: |-
+        The task needs more training than one pass provides, and looping shows each list 6 times to the optimizer.
     answer: A
     explanation: |-
-      **A.** Without injection, the input only enters through the initial state, and after many loops nothing reminds the block of the problem it is solving. Experiments show that such models diverge soon after the number of loops used in training. Adding $e$ at every loop lets the block reread the question each time, so the iteration can settle on a stable answer that no longer depends on the starting state. Each loop still needs the result of the previous one, so they cannot run in parallel (C), and the model still needs positional information and layers to embed the input and read the output (B, D).
+      **A.** To go 6 elements further, the model must compose several hops, and each one uses the result of the previous one. A single attention layer can at best double the number of hops already composed, so 2 layers stop at about 4, whatever their width. Looping the layers 6 times gives 12 layers of sequential computation with the same weights, which is enough. The number of parameters is the same in the two models, so capacity is not what was missing. The loops run inside one forward pass and no token is written, unlike in a chain of thought. The optimizer still makes one step per batch, after the last loop.
     source: |-
-      Summary 06, section 8 (Input injection and training)
+      Summary 06, section 7 (Lab: looped models)
     refs:
-      - { material: 06-slides, anchor: "input-injection", label: "Input injection" }
-      - { material: 06-notes, anchor: "input-injection", label: "Input injection" }
+      - { material: 06-notes, anchor: "depth-versus-parameters", label: "Depth versus parameters" }
+      - { material: 06-slides, anchor: "why-loop", label: "Why loop?" }
+  - id: 06-truncated-backpropagation
+    topic: |-
+      Truncated backpropagation
+    status: published
+    stem: |-
+      At each training step, a looped model runs its block 32 times, the first 24 loops without gradient, and backpropagates through the last 8 only. What changes compared with backpropagating through the 32 loops?
+    options:
+      A: |-
+        The activations to store and the cost of the forward pass are both divided by about 4.
+      B: |-
+        The activations to store are divided by about 4, but the forward pass still computes the 32 loops.
+      C: |-
+        The cost of the backward pass is divided by about 4, but the activations of the 32 loops are still stored.
+      D: |-
+        The activations to store are divided by about 4, but the weights of the first 24 loops are not trained.
+    answer: B
+    explanation: |-
+      **B.** Backpropagation needs the intermediate activations of every loop it goes through, so going through 8 loops instead of 32 divides this memory by about 4, and the backward pass is about 4 times cheaper too. The first 24 loops are still computed, since the last 8 start from their result, but their activations can be thrown away at once. All the loops share the same weights, so there are no weights of the first 24 loops: the gradient of the last 8 updates the block used everywhere. What is lost is the part of the gradient that goes through the early loops, whose result is treated as a constant.
+    source: |-
+      Summary 06, section 7 (Input injection and training)
+    refs:
+      - { material: 06-slides, anchor: "training-a-looped-model", label: "Training a looped model" }
+  - id: 06-trm-effective-depth
+    topic: |-
+      Effective depth of a recursive model
+    status: published
+    stem: |-
+      A tiny recursive model keeps an answer $y$ and a scratchpad $z$. One cycle updates $z$ 6 times, then $y$ once, and each update is one call of the same 2-layer network. A step of the model runs 3 cycles. How many layers of computation does a step apply one after the other, and how many layers of weights does the model store?
+    options:
+      A: |-
+        36 layers of computation, 2 layers of weights
+      B: |-
+        14 layers of computation, 2 layers of weights
+      C: |-
+        42 layers of computation, 2 layers of weights
+      D: |-
+        42 layers of computation, 4 layers of weights
+    answer: C
+    explanation: |-
+      **C.** One cycle makes $6 + 1 = 7$ calls, so 3 cycles make 21 calls, and each call applies 2 layers: 42 layers of computation in sequence. All the calls use the same network, so only 2 layers of weights are stored, and 4 would mean one network for $z$ and another for $y$. 36 layers forgets the updates of $y$, and 14 layers is the depth of a single cycle. The model gets the depth of a large network with very few parameters, which helps when there are only about a thousand training examples to fit.
+    source: |-
+      Summary 06, section 7 (Small data, hard puzzles: HRM and TRM)
+    refs:
+      - { material: 06-slides, anchor: "one-step-of-trm", label: "One step of TRM" }
+      - { material: 06-slides, anchor: "trm-the-tiny-recursive-model", label: "TRM: the Tiny Recursive Model" }
+  - id: 06-adam-when-gradients-change-sign
+    topic: |-
+      Adam when gradients change sign
+    status: published
+    stem: |-
+      Adam trains two parameters with $\beta_1 = 0.9$, $\beta_2 = 0.999$ and a negligible $\epsilon$. The gradient of the first is $0.01$ at every step. The gradient of the second alternates between $+1$ and $-1$. After many steps, how large are their updates?
+    options:
+      A: |-
+        Both are about $\eta$, since Adam divides each gradient by its own typical size.
+      B: |-
+        The second is about 100 times larger, since its gradients are 100 times larger.
+      C: |-
+        Both are close to 0, since the second moment keeps growing as steps accumulate.
+      D: |-
+        The first is about $\eta$ and the second is much smaller, since its gradients cancel in the average.
+    answer: D
+    explanation: |-
+      **D.** The update is $\eta\,\hat m/\sqrt{\hat v}$. For the first parameter, $\hat m = 0.01$ and $\sqrt{\hat v} = 0.01$, so the ratio is 1 and the step is $\eta$. For the second, $\sqrt{\hat v} = 1$, since squaring removes the signs, but positive and negative gradients almost cancel in $\hat m$, which stays around $\pm 0.05$: the step is about 20 times smaller than $\eta$. Dividing by the typical size gives a step of about $\eta$ only when the sign is stable. The raw size of the gradients does not matter, since it cancels in the ratio. The second moment is a moving average and not a sum, so it does not keep growing.
+    source: |-
+      Summary 06, section 1 (Adaptive step sizes and Adam)
+    refs:
+      - { material: 06-slides, anchor: "adam-three-properties", label: "Adam: three properties" }
+      - { material: 06-notes, anchor: "adam", label: "Adam" }
+  - id: 06-slow-and-fast-sinusoidal-pairs
+    topic: |-
+      Fast and slow sinusoidal pairs
+    status: published
+    stem: |-
+      In sinusoidal positional embeddings, each pair of dimensions holds the sine and the cosine of the position at its own frequency. Pair 1 repeats every 8 tokens and pair 2 every 60,000 tokens. Which pair clearly separates positions 100 and 103, and which one separates positions 100 and 20,100?
+    options:
+      A: |-
+        Pair 2 separates 100 from 103, and pair 1 separates 100 from 20,100.
+      B: |-
+        Pair 1 separates both, since a faster pair changes more between any two positions.
+      C: |-
+        Pair 1 separates 100 from 103, and pair 2 separates 100 from 20,100.
+      D: |-
+        Pair 2 separates both, since each position below 60,000 has its own angle.
+    answer: C
+    explanation: |-
+      **C.** Between positions 100 and 103, pair 1 makes $3/8$ of a turn, a large change, while pair 2 makes $3/60{,}000$ of a turn, which is almost invisible. Between 100 and 20,100, pair 1 makes exactly $20{,}000/8 = 2{,}500$ full turns and comes back to the same values, so it cannot tell them apart, while pair 2 makes a third of a turn. A fast pair changes a lot locally but repeats, so it is not better at every distance. A slow pair does give each position its own angle, but the angles of neighbours are too close to be useful. This is why the embedding uses many frequencies, from fast to slow.
+    source: |-
+      Summary 06, section 5 (Sinusoidal embeddings)
+    refs:
+      - { material: 06-slides, anchor: "sinusoidal-embeddings-the-periods", label: "Sinusoidal embeddings: the periods" }
+      - { material: 06-slides, anchor: "sinusoidal-embeddings-pictured", label: "Sinusoidal embeddings, pictured" }
+  - id: 06-generation-cost-of-a-recurrent-model
+    topic: |-
+      Generation cost of a recurrent model
+    status: published
+    stem: |-
+      Two models generate a long text: a Transformer with full attention and a KV cache, and a model made only of Mamba layers, which keep a state of fixed size. How do the attention or Mamba layers compare between token 1,000 and token 10,000?
+    options:
+      A: |-
+        Both models take the same time and memory per token, since the KV cache avoids recomputing the past.
+      B: |-
+        The Transformer reads and stores about 10 times more keys and values, while nothing changes for Mamba.
+      C: |-
+        Mamba takes about 10 times longer per token, since its recurrence starts again from the first token.
+      D: |-
+        Both need about 10 times more memory, since the state of Mamba must also describe 10 times more tokens.
+    answer: B
+    explanation: |-
+      **B.** With a KV cache, the new token is compared with the keys of all the past tokens, and the cache holds one key and one value per past token: both grow in proportion to the context. The cache avoids recomputing the keys and values, but they still have to be read at every step. Mamba updates its state from the previous state and the new token only, so a step costs the same at any position and never goes back to the first token. Its state has a fixed size, so the memory does not grow either. The price is that a fixed state cannot hold every detail of a longer and longer past.
+    source: |-
+      Summary 06, section 6 (Beyond attention: state space models)
+    refs:
+      - { material: 06-slides, anchor: "6-ssm", label: "Beyond Attention: State Space Models" }
+      - { material: 06-slides, anchor: "recurrent-models-the-interface", label: "Recurrent models: the interface" }
+  - id: 06-mamba-block-without-the-ssm
+    topic: |-
+      The Mamba block without its SSM
+    status: published
+    stem: |-
+      In a Mamba block, a causal convolution mixes each token with the 3 tokens before it, then a selective SSM carries information along the sequence. A linear gate acts on each token separately. You remove the SSM from all the blocks of a 10-block stack and keep the rest. Which past tokens can the output at a given position still depend on?
+    options:
+      A: |-
+        All the previous tokens, since the residual connections carry every token to the end of the sequence.
+      B: |-
+        Only the 3 previous tokens, since every block convolves the same 4 positions of the input.
+      C: |-
+        None of them, since without the SSM each block processes every token separately, like an MLP.
+      D: |-
+        At most the 30 previous tokens, since each block lets information move by 3 positions.
+    answer: D
+    explanation: |-
+      **D.** After removing the SSM, the convolution is the only operation that mixes tokens. One block moves information by at most 3 positions, and the next block reads positions that have already received information from 3 positions earlier, so 10 blocks reach $10 \times 3 = 30$ tokens back. The second block convolves the outputs of the first and not the input, so the reach is more than 3. Residual connections add a token to itself at the next layer and never move information to another position. This shows the two roles in the block: the convolution gives cheap local context, and the SSM carries information over long distances.
+    source: |-
+      Summary 06, section 6 (The Mamba block)
+    refs:
+      - { material: 06-slides, anchor: "the-mamba-block", label: "The Mamba block" }
+  - id: 06-deep-supervision-with-detached-states
+    topic: |-
+      Deep supervision with detached states
+    status: published
+    stem: |-
+      A small recursive model improves its answer to a puzzle over 16 steps. After each step, a loss compares the current answer with the solution and the weights are updated. The next step starts from the current answer, detached from the graph. How does this differ from a single loss after step 16, with backpropagation through all the steps?
+    options:
+      A: |-
+        It stores the activations of one step only, and each step learns to improve whatever answer it receives.
+      B: |-
+        It stores the activations of the 16 steps, like the single loss, but the first steps are trained more, since they receive 16 gradients.
+      C: |-
+        It stores the activations of one step only, but only the last step is trained, since the others are detached.
+      D: |-
+        It stores 16 times more activations than the single loss, since one graph per loss must be kept until the last step.
+    answer: A
+    explanation: |-
+      **A.** Detaching the answer cuts the graph between two steps, so backpropagation only needs the activations of the current step, and they can be freed after each update. Each step has its own loss, so all of them train the shared weights: detaching stops the gradient from flowing back to earlier steps, not the training of those steps. For the same reason, the loss of a late step sends nothing to the first one, so the first step does not receive 16 gradients. Since the starting answer is treated as a given input, the network learns to make any current answer a bit better, which is what allows it to be applied many times in a row.
+    source: |-
+      Summary 06, section 7 (Small data, hard puzzles: HRM and TRM)
+    refs:
+      - { material: 06-slides, anchor: "deep-supervision", label: "Deep supervision" }
+      - { material: 06-slides, anchor: "deep-supervision-pictured", label: "Deep supervision, pictured" }

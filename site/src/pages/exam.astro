@@ -3,10 +3,10 @@ import { getCollection } from 'astro:content';
 import { REPO_URL } from '../components/site';
 import ExamApp from '../islands/ExamApp';
 import BaseLayout from '../layouts/BaseLayout.astro';
-import type { SetId } from '../lib/content/types';
+import { compareSets, type SetId } from '../lib/content/types';
 import '../islands/quiz.css';
 
-const sets = (await getCollection('quizSets')).map((e) => e.data).sort((a, b) => a.id.localeCompare(b.id));
+const sets = (await getCollection('quizSets')).map((e) => e.data).sort((a, b) => compareSets(a.id, b.id));
 const sessionSlugs: Partial<Record<SetId, string>> = {};
 for (const { data } of await getCollection('sessions')) {
   if (data.quizSet && data.status === 'published') sessionSlugs[data.quizSet as SetId] = data.slug;

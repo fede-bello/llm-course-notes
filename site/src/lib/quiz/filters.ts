@@ -1,4 +1,4 @@
-import type { QuestionData, SetId } from '../content/types';
+import { compareSets, type QuestionData, type SetId } from '../content/types';
 import { mulberry32, parsePracticeSeed, shuffle } from './prng';
 import { parseSetParam } from './sets';
 import type { Progress, ProgressEntry } from './storage';
@@ -10,11 +10,13 @@ export interface PracticeFilters {
   sets: SetId[];
   query: string;
   only: OnlyFilter;
+  /** Only the practice questions written by the teachers. */
+  official: boolean;
   shuffle: boolean;
   seed: number;
 }
 
-export const DEFAULT_FILTERS: PracticeFilters = { sets: [], query: '', only: 'all', shuffle: false, seed: 1 };
+export const DEFAULT_FILTERS: PracticeFilters = { sets: [], query: '', only: 'all', official: false, shuffle: false, seed: 1 };
 
 export type QuestionStatus = 'correct' | 'wrong' | 'revealed' | 'unseen';
 
@@ -56,6 +58,7 @@ export function filterQuestions(
   return ordered.filter(
     (q) =>
       (sets.size === 0 || sets.has(q.set)) &&
+      (!filters.official || q.official === true) &&
       matchesOnly(progress[q.id], filters.only) &&
       matchesQuery(q, filters.query),
   );
@@ -81,7 +84,7 @@ export function progressStats(questions: readonly QuestionData[], progress: Prog
 }
 
 /**
- * Reads `?set=04,08&q=dpo&only=wrong&shuffle=1&seed=42`; returns null when no filter parameter is
+ * Reads `?set=04,08&q=dpo&only=wrong&official=1&shuffle=1&seed=42`; returns null when no filter parameter is
  * present. A valid `seed` turns shuffle on by itself.
  */
 export function parseFilterParams(params: URLSearchParams): Partial<PracticeFilters> | null {
@@ -91,7 +94,7 @@ export function parseFilterParams(params: URLSearchParams): Partial<PracticeFilt
   if (setValues.length > 0) {
     any = true;
     const sets = setValues.map(parseSetParam).filter((s): s is SetId => s !== null);
-    out.sets = [...new Set(sets)].sort();
+    out.sets = [...new Set(sets)].sort(compareSets);
   }
   const q = params.get('q');
   if (q !== null) {
@@ -102,6 +105,11 @@ export function parseFilterParams(params: URLSearchParams): Partial<PracticeFilt
   if (only !== null) {
     any = true;
     out.only = only === 'wrong' || only === 'unseen' ? only : 'all';
+  }
+  const official = params.get('official');
+  if (official !== null) {
+    any = true;
+    out.official = official === '1' || official === 'true';
   }
   const sh = params.get('shuffle');
   if (sh !== null) {
@@ -119,9 +127,10 @@ export function parseFilterParams(params: URLSearchParams): Partial<PracticeFilt
 
 export function serializeFilterParams(f: PracticeFilters): string {
   const params = new URLSearchParams();
-  if (f.sets.length > 0) params.set('set', [...f.sets].sort().join(','));
+  if (f.sets.length > 0) params.set('set', [...f.sets].sort(compareSets).join(','));
   if (f.query.trim()) params.set('q', f.query.trim());
   if (f.only !== 'all') params.set('only', f.only);
+  if (f.official) params.set('official', '1');
   if (f.shuffle) {
     params.set('shuffle', '1');
     params.set('seed', String(f.seed));

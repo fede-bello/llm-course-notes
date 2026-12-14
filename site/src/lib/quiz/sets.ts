@@ -4,14 +4,14 @@ export const HW2_SET: SetId = '08';
 
 export const isHw2 = (q: Pick<QuestionData, 'set'>): boolean => q.set === HW2_SET;
 
-/** Short label used on chips, cards and tables: "04", "HW2", "Cross". */
+/** Short label used on chips, cards and tables: "04", "HW2", "Cross". Set 10 reads "08", the session it covers. */
 export function setLabel(set: SetId): string {
   if (set === '08') return 'HW2';
   if (set === '09') return 'Cross';
-  return set;
+  return set === '10' ? '08' : set;
 }
 
-/** Accepts "04", "4", "hw2", "cross" (query strings are typed by hand). */
+/** Accepts "04", "4", "hw2", "cross" (query strings are typed by hand). "08" is the HW2 set, as in links shared before session 8. */
 export function parseSetParam(raw: string): SetId | null {
   const v = raw.trim().toLowerCase();
   if (v === 'hw2') return '08';
@@ -36,4 +36,4 @@ export function numberInSet(questions: readonly QuestionData[]): Map<string, num
 }
 
 /** Card label prefix: "Set 04", "HW2", "Cross". */
-export const setPrefix = (set: SetId): string => (set === '08' || set === '09' ? setLabel(set) : `Set ${set}`);
+export const setPrefix = (set: SetId): string => (set === '08' || set === '09' ? setLabel(set) : `Set ${setLabel(set)}`);

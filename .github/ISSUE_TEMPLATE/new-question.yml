@@ -21,8 +21,9 @@ body:
         - "05: Decoding and inference optimization"
         - "06: Advanced architectures"
         - "07: Agents"
-        - "08: HW2, the alien genome (setup and methods only)"
-        - "09: Cross-session (links several sessions)"
+        - "08: Mechanistic interpretability (session 8, file 10)"
+        - "HW2: the alien genome (setup and methods only)"
+        - "Cross: cross-session (links several sessions)"
     validations:
       required: true
   - type: input

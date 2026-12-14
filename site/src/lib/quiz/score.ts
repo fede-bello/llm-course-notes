@@ -1,4 +1,4 @@
-import type { Letter, QuestionData, SetId } from '../content/types';
+import { compareSets, type Letter, type QuestionData, type SetId } from '../content/types';
 import { isHw2 } from './sets';
 import type { PartResult, SetResult } from './storage';
 
@@ -10,7 +10,7 @@ export interface ExamScore {
   score: number;
   course: PartResult;
   hw2: PartResult;
-  /** Weakest first: lowest share correct, then most asked, then set id. */
+  /** Weakest first: lowest share correct, then most asked, then set order. */
   perSet: SetResult[];
 }
 
@@ -63,7 +63,7 @@ export function sortWeakestFirst(rows: SetResult[]): SetResult[] {
   return rows.slice().sort((a, b) => {
     const ra = a.asked === 0 ? 1 : a.correct / a.asked;
     const rb = b.asked === 0 ? 1 : b.correct / b.asked;
-    return ra - rb || b.asked - a.asked || a.set.localeCompare(b.set);
+    return ra - rb || b.asked - a.asked || compareSets(a.set, b.set);
   });
 }
 

@@ -3,24 +3,24 @@
 set: "01"
 title: Language models, intro and tokenizers
 questions:
-  - id: 01-next-token-prediction
+  - id: 01-scoring-sentences
     topic: |-
-      Next-token prediction
+      Scoring two sentences
     status: published
     stem: |-
-      Seen as a classical NLP task, what is predicting the next word $p(x_{L+1} \mid x_1 \dots x_L)$?
+      A language model compares "General relativity was discovered by Albert Einstein" with "General relativity was discovered by Alfred Einstein". After "by", it gives probability 0.2 to "Albert" and 0.01 to "Alfred". It then gives "Einstein" probability 0.9 after "Albert" and 0.3 after "Alfred". How many times more probable is the first sentence?
     options:
       A: |-
-        A regression task, since the model outputs the embedding of the next word
+        20 times
       B: |-
-        A ranking task, since it compares the ratio of two sentence probabilities
+        60 times
       C: |-
-        A tagging task, since it assigns a label to the last word of the context
+        23 times
       D: |-
-        A classification task over the vocabulary, with one class per possible word
-    answer: D
+        3 times
+    answer: B
     explanation: |-
-      **D.** The model outputs a probability for each word of a finite vocabulary, which is exactly what a classifier does, only with tens of thousands of classes instead of two. It is not a regression, because the target is one word out of a list and not a vector of real numbers. Comparing the ratio of two sentence probabilities is the other use of a language model, choosing the more plausible of two given sentences. Tagging labels words that are already in the input (noun, verb, name), while here the word to find is not there yet.
+      **B.** The probability of a sentence is the product of the probabilities of each word given the words before it. The first five words are the same in both sentences, so they cancel in the ratio, which leaves $(0.2 \times 0.9)/(0.01 \times 0.3) = 0.18/0.003 = 60$. Taking only the first name gives $0.2/0.01 = 20$ and forgets that "Einstein" is also less expected after "Alfred". Taking only the last word gives $0.9/0.3 = 3$. The two ratios must be multiplied, not added, which rules out 23.
     source: |-
       Summary 01, section 1.1 (The typical tasks)
     refs:
@@ -30,43 +30,89 @@ questions:
       TF-IDF
     status: published
     stem: |-
-      In TF-IDF, each count $C_v$ is multiplied by $\log(N/N_v)$, where $N$ is the number of documents and $N_v$ the number containing word $v$. Which statement is true?
+      A corpus has 1,000 reviews. The word "the" appears in all of them and "boring" in 10 of them. One review contains "the" 8 times and "boring" twice. With the weight count $\times \log_{10}(N/N_v)$, where $N$ is the number of reviews and $N_v$ the number of reviews containing word $v$, what are the weights of "the" and "boring" in this review?
     options:
       A: |-
-        A word that appears in every document gets a weight of exactly zero
+        8 for "the" and 4 for "boring"
       B: |-
-        TF-IDF makes the representation sensitive to the order of the words in the text
+        0 for "the" and 2 for "boring"
       C: |-
-        Two synonyms end up with similar TF-IDF vectors because they have similar idf values
+        24 for "the" and 2 for "boring"
       D: |-
-        A word present in many documents, like "the", gets a larger weight than a rare word
-    answer: A
+        0 for "the" and 4 for "boring"
+    answer: D
     explanation: |-
-      **A.** If $N_v = N$ then $\log(N/N_v) = \log 1 = 0$, so words present everywhere carry no weight. Frequent words get small weights, not large ones. TF-IDF is still a reweighted bag of words: each word has its own coordinate, so two synonyms share nothing even if their weights are similar, and the order of the words is still lost.
+      **D.** For "the", $\log_{10}(1000/1000) = 0$, so its weight is 0 however often it appears: a word present in every review does not help to tell them apart. For "boring", $\log_{10}(1000/10) = 2$, multiplied by its 2 occurrences, which gives 4. The pair 0 and 2 forgets to multiply by the count. The pair 8 and 4 gives "the" a factor of 1 instead of $\log 1 = 0$. The pair 24 and 2 uses $\log_{10} N_v$, which rewards common words instead of rare ones.
     source: |-
       Summary 01, section 1.3 (Bag of words and TF-IDF)
     refs:
-      - { material: 01-slides, pages: "15-16" }
+      - { material: 01-slides, pages: "15" }
+  - id: 01-synonyms-in-a-bag-of-words
+    topic: |-
+      Synonyms in a bag of words
+    status: published
+    stem: |-
+      The reviews "Excellent movie, awesome soundtrack" and "Superb film, wonderful score" are encoded as bag-of-words count vectors, over a vocabulary that contains all eight words. What is the cosine similarity of the two vectors, and what does it imply for a classifier trained on them?
+    options:
+      A: |-
+        0: the vectors share no coordinate, so what is learned about "excellent" does not carry over to "superb".
+      B: |-
+        Close to 1: the reviews have the same meaning, so the classifier treats them as the same example.
+      C: |-
+        0.5: the reviews have the same length and structure, so half of what is learned on one applies to the other.
+      D: |-
+        0: the vocabulary is too small, and a larger one would bring the vectors of synonyms closer together.
+    answer: A
+    explanation: |-
+      **A.** Each word has its own coordinate, and the two reviews have no word in common, so their dot product is 0. The classifier learns one separate weight per word, so it must see "superb" in labelled reviews to know that it is positive, even if it already knows "excellent". The counts contain nothing about meaning, length or structure that would make the cosine positive. A larger vocabulary only adds more independent coordinates. Dense embeddings solve this problem, because they can place "excellent" and "superb" close together.
+    source: |-
+      Summary 01, section 1.3 (Bag of words and TF-IDF)
+    refs:
+      - { material: 01-slides, pages: "16" }
+      - { material: 01-slides, pages: "17" }
+  - id: 01-averaging-and-word-order
+    topic: |-
+      Averaging and word order
+    status: published
+    stem: |-
+      A sentiment classifier averages the embeddings of the words of a review and feeds the average to a small neural network. It gives exactly the same score to "Not boring, great acting" and "Boring, not great acting". Which change can make it separate the two?
+    options:
+      A: |-
+        Replace the small network by a deeper one, which can model more complex interactions between words.
+      B: |-
+        Weight each embedding by the TF-IDF of its word before averaging, so that rare words count more.
+      C: |-
+        Replace the average by an RNN that reads the words in order and classifies from its last state.
+      D: |-
+        Use embeddings pre-trained on a large corpus, in which "boring" and "great" are far apart.
+    answer: C
+    explanation: |-
+      **C.** The two reviews contain the same words, and an average does not depend on the order, so both give exactly the same vector. Whatever comes after the average, however deep, receives the same input and returns the same score. TF-IDF weights depend on the word and its count, not on its position, so the weighted averages are equal too. Better embeddings change the average, but in the same way for both reviews. An RNN updates its state word by word, so "not" followed by "boring" and "not" followed by "great" lead to different final states.
+    source: |-
+      Summary 01, section 1.4 (Dense embeddings and how to aggregate them); Summary 01, section 1.6 (Transfer learning and its limits)
+    refs:
+      - { material: 01-slides, pages: "20" }
+      - { material: 01-slides, pages: "28-29" }
   - id: 01-word2vec-pre-training
     topic: |-
       Word2Vec pre-training
     status: published
     stem: |-
-      Word2Vec is pre-trained by predicting a masked word from its surrounding words. After pre-training, what is kept for downstream use?
+      Word2Vec trains an embedding matrix and a small network to predict a masked word from its neighbours. The network is then thrown away and only the embeddings are kept, for example for sentiment classification. Why are these embeddings useful for a task they were not trained on?
     options:
       A: |-
-        Only the embedding matrix, the prediction network is discarded
+        The vector of a word is recomputed for each sentence, so the classifier receives meanings already resolved by the context.
       B: |-
-        Neither, the masked-word predictions are used directly as text features
+        They reduce the input from the vocabulary size $V$ to a small dimension $D$, and any matrix of that size would help as much.
       C: |-
-        Both the embeddings and the network, fine-tuned together on the labeled task
+        The masked-word task labels each word as positive or negative for free, and the embeddings store these labels.
       D: |-
-        Only the prediction network, which becomes the classification head
-    answer: A
+        To predict the masked word, words used in similar contexts must get similar vectors, which helps other tasks too.
+    answer: D
     explanation: |-
-      **A.** Predicting the masked word is only a way to train the embeddings. To guess it well, the embedding matrix $W$ has to place words used in similar contexts close together, and that is useful for any other task, so $W$ is plugged into the downstream model. The network on top only knows how to output a missing word, so it is thrown away. Keeping the whole encoder only comes later with ULMFiT and BERT.
+      **D.** "Coffee" and "tea" fit in the same sentences, so the prediction works better when their vectors are close, and this similarity is useful for almost any task on text. The network on top only knows how to output a missing word, so it has no use afterwards. Word2Vec gives one fixed vector per word, the same in every sentence: vectors that depend on the context need a whole pre-trained encoder. A random matrix would also reduce the dimension, but without placing related words together. The masked-word task uses no sentiment label at all.
     source: |-
-      Summary 01, section 1.5 (Word2Vec)
+      Summary 01, section 1.5 (Word2Vec); Summary 01, section 1.6 (Transfer learning and its limits)
     refs:
       - { material: 01-slides, pages: "22" }
       - { material: 01-slides, pages: "27" }
@@ -92,72 +138,139 @@ questions:
       Summary 01, section 1.5 (Word2Vec)
     refs:
       - { material: 01-slides, pages: "26" }
-  - id: 01-ulmfit
+  - id: 01-rnn-gradient-flow
     topic: |-
-      ULMFiT
+      Gradients in an RNN
     status: published
     stem: |-
-      What does ULMFiT transfer from pre-training that Word2Vec did not?
+      A simple RNN reads a 30-word review and classifies it from its last state. During backpropagation, each step back in time multiplies the gradient by about 0.5. What is the consequence for training?
     options:
       A: |-
-        The whole LSTM encoder, pre-trained as a language model and then fine-tuned
+        The first words receive almost no gradient, so the RNN hardly learns to use what is said early in the review.
       B: |-
-        Only the word embeddings, but trained on a much larger general corpus
+        The first words receive the largest gradients, since theirs accumulate over the largest number of steps.
       C: |-
-        A pre-trained transformer encoder with a `<CLS>` token for classification
+        All the steps learn equally slowly, so a larger learning rate fully compensates for the small gradients.
       D: |-
-        The output head, so the classifier needs no task-specific training at all
+        Training is not affected, but at inference the last state can no longer depend on the first words.
     answer: A
     explanation: |-
-      **A.** Word2Vec only transfers the embedding matrix, so everything that combines the words into a representation of the text still has to be learned from the labeled task. ULMFiT pre-trains a whole LSTM as a language model on general text, fine-tunes it as a language model on the target text, then fine-tunes it as a classifier, so the layers that read words in context are transferred too. The output head is the one part that cannot be reused, since predicting the next word and predicting a label have different outputs, so a new one is trained. The `<CLS>` token belongs to BERT, which is a transformer and not an LSTM.
+      **A.** The gradient that reaches the first word has been multiplied by 0.5 about 29 times, which leaves around $2 \times 10^{-9}$ of it: this is the vanishing gradient problem. The error made at the end therefore says almost nothing about how to process the beginning. The effect grows with the distance, so the steps are not equally affected, and a learning rate large enough for the first words would be far too large for the last ones. Early words would get the largest gradients only if the factor were above 1 (exploding gradients). Training is precisely what is affected, and LSTM and GRU cells were designed to let the gradient flow better.
     source: |-
       Summary 01, section 1.6 (Transfer learning and its limits)
     refs:
+      - { material: 01-slides, pages: "29" }
+  - id: 01-ulmfit
+    topic: |-
+      Transferring a whole encoder
+    status: published
+    stem: |-
+      You have 200 labelled reviews and many unlabelled ones. Plan 1 averages pre-trained word embeddings and trains a classifier on top. Plan 2 pre-trains an LSTM as a language model on general text, continues this training on the unlabelled reviews, then replaces its output layer and fine-tunes it on the 200 labels. What does plan 2 transfer that plan 1 does not?
+    options:
+      A: |-
+        Vectors for words that never appear in the labelled reviews, which plan 1 would have to learn from scratch.
+      B: |-
+        The layers that combine the words in order into a representation of the text, not only the word vectors.
+      C: |-
+        The classification layer, since predicting the next word and predicting a label use the same output.
+      D: |-
+        The labels of the unlabelled reviews, which the language model infers during the second step.
+    answer: B
+    explanation: |-
+      **B.** In plan 1 only the embedding matrix comes from pre-training, and the average that combines the words ignores their order. In plan 2 the whole LSTM is already trained to read words in context, so 200 labels only have to adapt it. Pre-trained embeddings already cover words absent from the labelled reviews, so this is not a difference between the plans. The output layer is the one part that cannot be reused, because it predicts a word of the vocabulary and not a label. The second step is plain next-word prediction, which needs no labels and produces none.
+    source: |-
+      Summary 01, section 1.6 (Transfer learning and its limits)
+    refs:
+      - { material: 01-slides, pages: "27" }
       - { material: 01-slides, pages: "30-31" }
   - id: 01-birth-of-attention
     topic: |-
       Birth of attention
     status: published
     stem: |-
-      What problem did Bahdanau, Cho and Bengio's attention mechanism originally solve?
+      In a translation model, an RNN encoder compresses the source sentence into its last hidden state, and an RNN decoder writes the translation from this vector alone. Quality drops on long sentences. How does adding attention to this model address the problem?
     options:
       A: |-
-        The out-of-vocabulary problem for rare words in machine translation
+        The encoder no longer reads the words one after the other, so no state depends on a long chain of steps.
       B: |-
-        The fixed-length vector bottleneck between the encoder and the decoder in translation
+        The last hidden state gets one more dimension per source word, so its capacity grows with the sentence.
       C: |-
-        The lack of bidirectional context in language models used for classification
+        The decoder also looks at the words it will write next, so it can correct its early mistakes.
       D: |-
-        The sequential computation of RNNs, which prevented parallel training over positions
-    answer: B
+        At each step, the decoder reads a new weighted average of all the encoder states.
+    answer: D
     explanation: |-
-      **B.** RNN encoder-decoders for translation squeezed the whole source sentence into one fixed-length vector, whatever its length, so information was lost on the way. With attention the decoder looks back at all the encoder states $h_j$ at each step and weights them by $\alpha_{ij}$, how much $h_j$ matters for the word being produced, so nothing has to fit in a single vector. The model was still an RNN that reads words one after the other, so it did not solve parallel training: that came in 2017, when the transformer dropped the recurrence. Rare words are a matter of tokenization, and missing bidirectional context in language models is what BERT addressed later.
+      **D.** The problem is the bottleneck: one vector of fixed size has to hold the whole sentence, however long. With attention the decoder goes back to all the encoder states and weights them by their relevance for the word being written, so nothing has to fit in a single vector. The encoder here is still an RNN that reads word by word: removing the recurrence is what the Transformer did later. The size of the hidden states does not change. The decoder cannot look at its future words, since they have not been generated yet.
     source: |-
       Summary 01, section 1.7 (Attention, transformers, BERT and GPT)
     refs:
       - { material: 01-slides, pages: "33" }
   - id: 01-cls-versus-extract
     topic: |-
-      `<CLS>` versus `<extract>`
+      Where to put the summary token
     status: published
     stem: |-
-      BERT prepends a `<CLS>` token and GPT-1 appends an `<extract>` token, and the classifier reads that token's final state. Why at opposite ends?
+      To classify texts with BERT, a special token is added at the start of the text and the classifier reads its final state. Someone does the same with a GPT-style model, in which each token attends only to itself and to the tokens before it. What happens?
     options:
       A: |-
-        BERT is trained with next-token prediction, which requires the summary token to be first
+        The final state of the special token is the same for every text, so the classifier learns nothing.
       B: |-
-        BERT is a decoder-only model and GPT-1 an encoder-only model, which reverses the order
+        It works as in BERT, since fine-tuning teaches the special token to collect information from the whole text.
       C: |-
-        BERT's attention is bidirectional, GPT-1's is causal so only the last token sees all
+        It works if the model has enough layers, since information moves back by one position at each layer.
       D: |-
-        The position is arbitrary in both models, it was chosen for compatibility with their tokenizers
-    answer: C
+        The special token only sees the first words of the text, so the classifier works on short texts only.
+    answer: A
     explanation: |-
-      **C.** The classifier needs a token whose final state depends on the whole text. In BERT every position attends to every other one, so even a token placed first can collect information from all the words. In GPT-1 a token only attends to the ones before it, so a token placed first would see nothing of the text and only one placed last sees all of it. A and B swap the two models: BERT is the encoder, trained to fill in masked words, and GPT-1 is the causal model, trained to predict the next token.
+      **A.** With a causal mask, the first token attends only to itself in every layer, so its final state never depends on the words that follow. Fine-tuning changes the weights but not the mask, so it cannot make this information available. Depth does not help either: no layer moves information backwards, not even by one position. The token does not see even the first word, since all the words come after it. This is why GPT-1 puts its special token at the end, the only position that sees the whole text, while BERT, whose attention goes both ways, can put it at the start.
     source: |-
       Summary 01, section 1.7 (Attention, transformers, BERT and GPT)
     refs:
       - { material: 01-slides, pages: "37-38" }
+  - id: 01-few-shot-without-a-head
+    topic: |-
+      Classifying without a head
+    status: published
+    stem: |-
+      A base language model receives a prompt with three reviews, each followed by "Sentiment: positive" or "Sentiment: negative", then a new review followed by "Sentiment:". It answers correctly, although no weight was updated. What produces the label?
+    options:
+      A: |-
+        A classification head, trained on the three examples during the forward pass and discarded afterwards.
+      B: |-
+        A sentiment head, added next to the next-token head in pre-training and selected by the word "Sentiment".
+      C: |-
+        The next-token distribution, since the prompt makes "positive" or "negative" the likely continuation.
+      D: |-
+        A comparison of embeddings, which copies the label of the example closest to the new review.
+    answer: C
+    explanation: |-
+      **C.** The task is written in the prompt, so classifying the review becomes predicting the next word, which is what the model was pre-trained to do. After this pattern it puts most of its probability on "positive" and "negative", and the review decides which one is higher. A forward pass computes activations and trains nothing, so no head can be learned from the examples. The model has a single output layer, over the vocabulary, and no head per task. Nothing in it is built to look up the closest example, and it can often answer with no example at all.
+    source: |-
+      Summary 01, section 1.7 (Attention, transformers, BERT and GPT)
+    refs:
+      - { material: 01-slides, pages: "39-40" }
+  - id: 01-tool-calls
+    topic: |-
+      Tool calls
+    status: published
+    stem: |-
+      A program sends a question and the description of its own Python function `get_temperature` to a model through a chat completions API. The model replies with the tool call `get_temperature(city="Paris")`. What must happen next for the user to get an answer written by the model?
+    options:
+      A: |-
+        The API provider runs the function on its servers, and the model continues its answer with the result.
+      B: |-
+        The program runs the function and sends back only the result, since the model remembers the question.
+      C: |-
+        The model runs the function while generating, and the program reads the temperature in the same reply.
+      D: |-
+        The program runs the function and calls the model again with the conversation and the result.
+    answer: D
+    explanation: |-
+      **D.** A model only outputs tokens, so a tool call is a request and nothing has been executed yet. The function lives in the program, which runs it, adds the result to the list of messages and calls the model a second time to get a sentence. Neither the provider nor the model can run it: they only received its name, description and parameters. The model keeps no memory between two calls, so sending the result alone would leave it without the question that the result answers.
+    source: |-
+      Summary 01, section 2 (LLM conversations and API)
+    refs:
+      - { material: 01-slides, pages: "47" }
   - id: 01-cross-entropy-and-kl
     topic: |-
       Cross-entropy and KL
@@ -204,89 +317,44 @@ questions:
       - { material: 01-slides, pages: "50-51" }
   - id: 01-perplexity-and-cross-entropy
     topic: |-
-      Perplexity and cross-entropy
+      Perplexity by hand
     status: published
     stem: |-
-      A language model has a perplexity of 20 on a text. What is its average cross-entropy per token, in nats?
+      A language model gives probabilities 1/2, 1/4 and 1/8 to the three successive tokens of a text. What is its perplexity on this text, that is, the exponential of its average cross-entropy per token?
     options:
       A: |-
-        About 3.0, the natural logarithm of 20
+        64
       B: |-
-        About 20, since perplexity equals the cross-entropy
+        4
       C: |-
-        About 1.3, the base-10 logarithm of 20
+        14/3
       D: |-
-        About 0.05, the inverse of the perplexity
-    answer: A
+        1/4
+    answer: B
     explanation: |-
-      **A.** Perplexity is the exponential of the average cross-entropy per token, $\mathcal{P} = \exp(L_{CE})$, so $L_{CE} = \ln 20 \approx 3.0$ nats. A perplexity of 20 means the model is as uncertain as if it chose uniformly among 20 tokens. The inverse, $1/20 = 0.05$, is the geometric mean of the probabilities it gave to the true tokens, which is a probability and not a loss. The base-10 logarithm is the wrong one because nats are defined with the natural logarithm.
+      **B.** The cross-entropies of the three tokens are $\ln 2$, $\ln 4 = 2\ln 2$ and $\ln 8 = 3 \ln 2$. Their average is $2 \ln 2 = \ln 4$, so the perplexity is 4: on average the model hesitates as if it chose uniformly among 4 tokens. 64 is the exponential of the total cross-entropy, without dividing by the number of tokens. 14/3 is the ordinary average of 2, 4 and 8, while perplexity is their geometric mean. 1/4 is the geometric mean of the probabilities, whose inverse is the perplexity.
     source: |-
       Summary 01, section 3.2 (Evaluation: perplexity)
     refs:
       - { material: 01-slides, pages: "52" }
-  - id: 01-perplexity-of-a-uniform-model
-    topic: |-
-      Perplexity of a uniform model
-    status: published
-    stem: |-
-      A model always predicts the uniform distribution over a vocabulary of $V = 49\,152$ tokens. What is its perplexity on any text?
-    options:
-      A: |-
-        $V = 49\,152$
-      B: |-
-        $\ln V \approx 10.8$
-      C: |-
-        $1/V$, the probability of each token
-      D: |-
-        $1$, since all tokens are treated equally
-    answer: A
-    explanation: |-
-      **A.** Perplexity is the geometric mean of $1/q$ over the true tokens, where $q$ is the probability the model gave to each one. Here $q = 1/V$ for every token of every text, so the mean is exactly $V$. This is why a perplexity of $k$ is read as "as uncertain as a uniform choice among $k$ tokens". $\ln V$ is the cross-entropy of this model, whose exponential gives back $V$, and a perplexity of 1 would need a model that always gives probability 1 to the right token.
-    source: |-
-      Summary 01, section 3.2 (Evaluation: perplexity)
-    refs:
-      - { material: 01-slides, pages: "52" }
-  - id: 01-comparing-perplexities
-    topic: |-
-      Comparing perplexities
-    status: published
-    stem: |-
-      A word-level model has perplexity 150 and a subword-level model has perplexity 30 on the same test text. What can you conclude?
-    options:
-      A: |-
-        Nothing directly, since the total log-probability is divided by different counts
-      B: |-
-        The subword model is better, since a lower perplexity always means a better model
-      C: |-
-        They are equivalent, since perplexity is normalised and does not depend on the units
-      D: |-
-        The word model is better, since it needs fewer predictions to cover the text
-    answer: A
-    explanation: |-
-      **A.** Perplexity is $\exp$ of the total negative log-probability of the text divided by the number of tokens, and the two models do not cut the text into the same number of tokens. If the text has 1.5 subwords per word, a perplexity of 30 per subword is $30^{1.5} \approx 164$ per word, slightly worse than 150. With 1.4 subwords per word it would be about 117, which is better, so the two numbers alone do not decide. To compare the models, divide both total log-probabilities by the same unit, for example the number of words or characters.
-    source: |-
-      Summary 01, section 3.2 (Evaluation: perplexity); Summary 02, section 1 (Perplexity)
-    refs:
-      - { material: 01-slides, pages: "52" }
-      - { material: 02-notes, anchor: "interview-comparing-perplexities", label: "Interview: comparing perplexities" }
   - id: 01-shuffled-sentences
     topic: |-
       Shuffled sentences
     status: published
     stem: |-
-      You compute the perplexity of a good pre-trained LM on a set of sentences and on the same sentences with their words shuffled. What do you expect?
+      A good pre-trained language model has a perplexity of 25 on a set of sentences. You shuffle the words inside each sentence and measure the perplexity again. What do you expect?
     options:
       A: |-
-        Lower perplexity on the shuffled sentences, since frequent words come first
+        Much more than 25, since each word becomes hard to predict from the words before it.
       B: |-
-        Much higher perplexity on the shuffled sentences
+        About 25, since the sentences contain the same words with the same frequencies.
       C: |-
-        The same perplexity, since the sentences contain the same words
+        Infinite, since the shuffled sentences never appear in the training data.
       D: |-
-        Infinite perplexity on the shuffled sentences, since they are out of distribution
-    answer: B
+        Less than 25, since shuffling removes the long dependencies that are hard to model.
+    answer: A
     explanation: |-
-      **B.** A language model predicts each token from the ones before it, so it relies on grammar and meaning, which shuffling destroys. The words that come next are then surprising, they get low probabilities, and the perplexity goes up a lot. "Same words, same score" would hold for a bag-of-words model, which ignores order. The perplexity stays finite because a softmax never gives probability exactly zero to a token, even in a very unlikely sentence.
+      **A.** The model predicts each token from the ones before it, using grammar and meaning, and shuffling destroys both. The true next words get low probabilities, so the perplexity goes up a lot. It would stay the same only for a model that ignores the context and uses word frequencies alone. It stays finite, because a softmax gives a positive probability to every token, even in a sentence never seen before. Dependencies on the context are what makes words predictable, so removing them makes the task harder, not easier.
     source: |-
       Summary 01, section 3.2 (Evaluation: perplexity)
     refs:
@@ -296,45 +364,23 @@ questions:
       Backprop with shared nodes
     status: published
     stem: |-
-      In a computational graph, $h = \tanh s$ feeds both $m = h \times k$ and $n = h + k$. How is $\partial L/\partial h$ obtained during backpropagation?
+      In a computational graph, two nodes $h = 2$ and $k = 4$ feed both $m = h \times k$ and $n = h + k$, and the loss is $L = m + n$. What is $\partial L / \partial h$?
     options:
       A: |-
-        As the sum of the gradients coming back through $m$ and through $n$
+        4
       B: |-
-        As the average of the gradients coming back through $m$ and through $n$
+        3
       C: |-
-        From the first child in topological order only, the other path being redundant
+        5
       D: |-
-        As the product of the gradients coming back through $m$ and through $n$
-    answer: A
+        2.5
+    answer: C
     explanation: |-
-      **A.** A small change in $h$ changes the loss in two ways at once, through $m$ and through $n$, and to first order the two effects add up. This is the multivariate chain rule, $\frac{\partial L}{\partial h} = \frac{\partial L}{\partial m}\frac{\partial m}{\partial h} + \frac{\partial L}{\partial n}\frac{\partial n}{\partial h}$. Products appear along one path, where the derivatives of successive operations are multiplied, but not between different paths. Averaging, or keeping only one path, would give the wrong value for the effect of $h$ on $L$.
+      **C.** A change in $h$ reaches the loss through two paths, and their effects add up: $\frac{\partial L}{\partial h} = \frac{\partial L}{\partial m}\frac{\partial m}{\partial h} + \frac{\partial L}{\partial n}\frac{\partial n}{\partial h} = 1 \times k + 1 \times 1 = 4 + 1 = 5$. 4 keeps only the path through $m$, or multiplies the two paths instead of adding them. 2.5 takes their average. 3 is $h + 1$, the derivative with respect to $k$.
     source: |-
       Summary 01, section 3.3 (Backpropagation)
     refs:
       - { material: 01-slides, pages: "53-54" }
-  - id: 01-adamw-versus-adam-with-l2
-    topic: |-
-      AdamW versus Adam with L2
-    status: published
-    stem: |-
-      Why is adding $\lambda\|w\|^2$ to the loss not the same as AdamW's weight decay?
-    options:
-      A: |-
-        Because L2 regularisation and weight decay differ by a factor of 2 even with plain SGD
-      B: |-
-        Because the L2 penalty is ignored by the momentum term, while AdamW includes it in $m_t$
-      C: |-
-        Because AdamW applies weight decay only to the embedding and output layers
-      D: |-
-        Because Adam divides the penalty gradient by $\sqrt{\hat v_t}$, so it decays weights unevenly
-    answer: D
-    explanation: |-
-      **D.** With the penalty in the loss, its gradient $2\lambda w$ is added to $g_t$, and Adam then divides the result by $\sqrt{\hat v_t}$, which is large for weights that have had large gradients. Those weights are decayed less than the others, for no good reason. AdamW subtracts $\eta\lambda w_t$ directly in the update, outside this division, so every weight shrinks by the same proportion. With plain SGD there is no such division and the two methods coincide once $\lambda$ is rescaled, so a constant factor (A) is not the issue. B has it backwards: the L2 gradient does enter $m_t$, and it is AdamW that keeps the decay out of it.
-    source: |-
-      Summary 01, section 3.4 (Optimizers); Summary 01, section 3.5 (Regularization and stability)
-    refs:
-      - { material: 01-slides, pages: "56-57" }
   - id: 01-momentum-in-a-ravine
     topic: |-
       Momentum in a ravine
@@ -357,50 +403,79 @@ questions:
       Summary 01, section 3.4 (Optimizers)
     refs:
       - { material: 01-slides, pages: "56" }
+  - id: 01-sgd-and-adam-step-sizes
+    topic: |-
+      Step sizes of SGD and Adam
+    status: published
+    stem: |-
+      Two weights receive constant gradients, 10 for the first and 0.1 for the second. SGD moves each weight by $-\eta g$, and Adam by $-\eta\, m/\sqrt{v}$, where $m$ and $v$ are the running averages of $g$ and $g^2$. After many steps, how many times larger is the step of the first weight, with SGD and with Adam?
+    options:
+      A: |-
+        100 times with SGD, 100 times with Adam
+      B: |-
+        1 time with SGD, 100 times with Adam
+      C: |-
+        100 times with SGD, 10 times with Adam
+      D: |-
+        100 times with SGD, 1 time with Adam
+    answer: D
+    explanation: |-
+      **D.** With SGD the step is proportional to the gradient, so the ratio is $10/0.1 = 100$. With Adam and a constant gradient, $m = g$ and $v = g^2$, so $m/\sqrt{v} = g/|g| = 1$ for both weights, and both move by $\eta$. This is why Adam makes progress along the flat direction of a narrow valley, where SGD is limited by the steep one. A ratio of 100 for Adam ignores the division by $\sqrt{v}$, and a ratio of 10 divides by the square root of the gradient instead of by its size.
+    source: |-
+      Summary 01, section 3.4 (Optimizers)
+    refs:
+      - { material: 01-slides, pages: "56" }
   - id: 01-one-epoch
     topic: |-
       One epoch
     status: published
     stem: |-
-      LLM pre-training is often done for about one epoch. What is the main consequence for training?
+      A language model is pre-trained on a huge corpus, without duplicates, for a single epoch. Both the training loss on each new batch and the loss on held-out text from the same source decrease, and they stay very close during the whole run. What is the best explanation?
     options:
       A: |-
-        Weight decay becomes unnecessary, so AdamW reduces to Adam
+        Weight decay keeps the weights small, which removes the gap whatever the number of epochs.
       B: |-
-        Overfitting becomes the main risk, since the model cannot revisit the data
+        Each batch is text the model has never seen, so the training loss is also measured on new data.
       C: |-
-        The learning rate no longer matters, since each gradient is used once
+        One epoch is too short for the model to learn anything that lowers its loss on the training text.
       D: |-
-        Each token is seen once, so classical overfitting is less of a concern
-    answer: D
+        Both losses are averaged over many tokens, so they converge to the same value for any model.
+    answer: B
     explanation: |-
-      **D.** Overfitting in the classical sense comes from going over the same examples many times, until the model fits their details instead of the general pattern. With so much text that each token is seen about once, almost every batch is new data for the model, so there is little chance to memorise by repetition. Not revisiting the data therefore lowers the risk of overfitting, the opposite of B. The learning rate still sets how much is learned from that single pass, and weight decay is still used because it also affects how the optimization behaves.
+      **B.** A gap between the two losses appears when the model goes over the same examples again and starts to memorise them. In a single epoch the loss of a batch is computed before the model has been updated on it, so it plays the same role as held-out text. This is why classical overfitting is less of a concern in LLM pre-training. Weight decay alone does not prevent memorisation when the data is repeated many times. The model does learn, since both losses go down together. Averaging over many tokens removes noise, but it would not hide the gap of an overfitted model.
     source: |-
       Summary 01, section 3.5 (Regularization and stability)
     refs:
       - { material: 01-slides, pages: "57" }
-  - id: 01-tool-calls
+  - id: 01-reading-the-logits
     topic: |-
-      Tool calls
+      Reading the logits
     status: published
     stem: |-
-      A user asks for the temperature in Paris, and a `get_temperature` tool is described to the model with a JSON Schema. What happens?
+      A prompt of 11 tokens is given to a causal language model with a vocabulary of 49,152 tokens:
+
+      ```python
+      logits = model(**inputs).logits              # (1, 11, 49152)
+      probs = torch.softmax(logits[0, -1], dim=-1)
+      ```
+
+      What does `probs` contain?
     options:
       A: |-
-        The client parses the user's question, calls the tool first, and adds the result to the system prompt
+        The probability that the model gives to each of the 11 tokens of the prompt, given the tokens before it.
       B: |-
-        The model executes the Python function on the provider's servers and returns the temperature as text
+        The distribution of the 11th token given the first 10, to compare with the last token of the prompt.
       C: |-
-        The model writes the function's code in its answer, and the client copies it into a new script
+        The distribution of the 12th token given the 11 tokens of the prompt, over the whole vocabulary.
       D: |-
-        The model returns a structured tool call with arguments, the client runs it and sends the result back
-    answer: D
+        The average of the next-token distributions of the 11 positions, with one value per token of the vocabulary.
+    answer: C
     explanation: |-
-      **D.** A language model can only output tokens, so it cannot run anything itself. It writes a structured request, here `get_temperature` with `{"city": "Paris", "unit": "celsius"}`, and the client program parses it, runs the function and appends the result to the conversation as a message with role `tool`. A second call to the model then turns that result into a sentence for the user. The client does not guess the tool from the question (A), because choosing the tool and its arguments is the model's job, and no code is written (C), since the function already exists on the client's side.
+      **C.** `logits[0, -1]` selects the first sequence of the batch and its last position, which leaves a vector of 49,152 scores, and the softmax turns it into a distribution over the vocabulary. The output at position $t$ predicts token $t+1$, so the last position predicts the token that follows the prompt. The distribution of the 11th token is one position earlier, in `logits[0, -2]`. The probabilities of the prompt tokens would require reading one entry at each position. Indexing selects a single position and averages nothing.
     source: |-
-      Summary 01, section 2 (LLM conversations and API)
+      Summary 01, section 4 (The Hugging Face ecosystem)
     refs:
-      - { material: 01-slides, pages: "47" }
+      - { material: 01-slides, pages: "64" }
   - id: 01-vocabulary-size-trade-off
     topic: |-
       Vocabulary size trade-off
@@ -429,67 +504,68 @@ questions:
       Byte-level BPE
     status: published
     stem: |-
-      According to the GPT-2 paper, why run BPE on bytes rather than on Unicode code points?
+      BPE can start from the Unicode characters, more than 130,000 symbols, or from the 256 possible bytes. Why do tokenizers such as that of GPT-2 start from the bytes?
     options:
       A: |-
-        Bytes give shorter sequences than code points, especially for non-Latin scripts
+        Bytes give shorter sequences before any merge, since a character takes less than one byte on average.
       B: |-
-        A code point base vocabulary cannot represent emoji or Chinese characters
+        The base vocabulary stays tiny, which leaves room for merges, and any text can still be encoded.
       C: |-
-        Bytes need only 256 base symbols and can still encode any Unicode string
+        A vocabulary of Unicode characters cannot represent emoji or Chinese, which need several symbols each.
       D: |-
-        Bytes guarantee that every generated sequence is valid Unicode text
-    answer: C
+        Any sequence of bytes is valid text, so the model can never generate a string that fails to decode.
+    answer: B
     explanation: |-
-      **C.** BPE starts from a base vocabulary that must contain every basic symbol before any merge is learned. With Unicode code points that means more than 130,000 symbols, already more than the 32,000 to 64,000 tokens of a typical full vocabulary, while any text can be written with the 256 possible bytes. Code points can represent emoji and Chinese (B), the problem is only how many there are. Bytes make sequences longer, not shorter, since one non-Latin character takes 2 to 4 of them, and an arbitrary sequence of bytes is not always valid text.
+      **B.** The base vocabulary must contain every basic symbol before the first merge. With Unicode characters it would already exceed the 32,000 to 64,000 tokens of a typical full vocabulary, and most of these symbols are almost never used. With bytes it has 256 entries, and any string is a sequence of bytes, so nothing is ever unknown. Before merging, byte sequences are longer, not shorter, since a character takes 1 to 4 bytes. Unicode does include emoji and Chinese, the problem is only the number of symbols. Many byte sequences are not valid UTF-8, so this is a drawback of bytes and not an advantage.
     source: |-
       Summary 01, section 5.2 (Tokenization is compression)
     refs:
-      - { material: 01-slides, pages: "69" }
+      - { material: 01-slides, pages: "68-69" }
   - id: 01-utf-8-validity
     topic: |-
-      UTF-8 validity
+      Decoding token by token
     status: published
     stem: |-
-      You generate random byte strings and check how many are valid UTF-8. Why are many of them invalid?
+      A model uses a byte-level BPE tokenizer. A chat application decodes each generated token separately and prints it at once. Emoji and some Chinese characters appear as the replacement symbol �, but decoding the whole answer in one go gives the right text. Why?
     options:
       A: |-
-        A continuation byte must follow a matching leading byte
+        One character can be split over several tokens, and a part of its bytes is not valid UTF-8 on its own.
       B: |-
-        UTF-8 only uses byte values below 128, so any higher byte is illegal
+        These characters are missing from the vocabulary, so the model generates an unknown token in their place.
       C: |-
-        UTF-8 requires a byte-order mark at the beginning of every string
+        The model generated invalid bytes, which it corrects later in the answer with the following tokens.
       D: |-
-        Every UTF-8 character takes exactly 2 bytes, so odd-length strings are invalid
+        The tokenizer was trained mostly on English, so its tokens for other scripts decode to the wrong bytes.
     answer: A
     explanation: |-
-      **A.** In UTF-8 the first byte of a character says how many bytes it takes: `0...` for 1 byte, `110...` for 2, `1110...` for 3 and `11110...` for 4, and every following byte must start with `10`. Random bytes rarely respect this, for example a byte starting with `10` appears with no leading byte before it, or a 3-byte character is cut short. Bytes of 128 and above are legal, they are the ones used for all non-ASCII characters. Characters take 1 to 4 bytes, so an odd length is fine, and no byte-order mark is required.
+      **A.** In UTF-8 a Chinese character usually takes 3 bytes and an emoji 4 or more, and a rare one is often cut into several tokens. A first byte without its continuation bytes, or the reverse, is not a valid string, so decoding each piece alone fails, while the bytes put together are correct. An application should wait until the character is complete. An unknown token or wrong bytes would also spoil the full decoding, which is right here. Tokens are never corrected afterwards, and training on English gives longer sequences for other scripts, not wrong ones.
     source: |-
       Summary 01, section 5.1 (Words, characters, bytes)
     refs:
       - { material: 01-slides, pages: "68" }
   - id: 01-utf-8-lengths
     topic: |-
-      UTF-8 lengths
+      Raw bytes and languages
     status: published
     stem: |-
-      How many bytes do "a", "γ" (Greek), "你" (Chinese) and "🌍" (emoji) take in UTF-8, in that order?
+      To treat all languages equally, a model reads raw UTF-8 bytes, with a vocabulary of 256 values and no merges. A Hindi text and its English translation have about the same number of characters. How do the lengths of the two input sequences compare?
     options:
       A: |-
-        1, 2, 2, 4
+        They are about equal, since every character of any script is stored as one of the 256 values.
       B: |-
-        1, 2, 3, 4
+        They are about equal, since without merges no language can be favoured by its frequency in a corpus.
       C: |-
-        1, 1, 2, 2
+        They cannot be compared, since Hindi characters are not among the 256 values and become unknown tokens.
       D: |-
-        1, 1, 3, 4
-    answer: B
+        The Hindi one is much longer, since UTF-8 uses several bytes per Hindi letter and one per English one.
+    answer: D
     explanation: |-
-      **B.** UTF-8 uses more bytes for higher code points. ASCII (up to U+007F) takes 1 byte, U+0080 to U+07FF, which includes Greek and Cyrillic, takes 2, U+0800 to U+FFFF, which includes most Chinese, Japanese and Korean characters, takes 3, and everything above, like most emoji, takes 4. Only ASCII fits in 1 byte, which rules out C and D, and 2 bytes leave just 11 free bits, or 2,048 values, far too few for Chinese characters (A).
+      **D.** UTF-8 has a variable length: ASCII characters, which include the English letters, take 1 byte, and the others take 2 to 4. Hindi letters take 3 bytes each, so the Hindi sequence is almost three times longer. Removing the merges does remove the bias of the tokenizer's training corpus, but UTF-8 itself favours English. With only 256 values, one byte cannot cover the characters of all scripts. No character is unknown, since any Unicode text can be written as a sequence of bytes.
     source: |-
-      Summary 01, section 5.1 (Words, characters, bytes)
+      Summary 01, section 5.1 (Words, characters, bytes); Summary 01, section 5.5 (Language imbalance and other effects)
     refs:
       - { material: 01-slides, pages: "68" }
+      - { material: 01-slides, pages: "73" }
   - id: 01-running-bpe
     topic: |-
       Running BPE
@@ -517,19 +593,19 @@ questions:
       Applying a trained BPE
     status: published
     stem: |-
-      Once BPE has been trained, how is a new text tokenized?
+      A BPE tokenizer starts from the characters `a`, `b` and `c`. In training it learned two merges, in this order: first `b` + `c` gives `bc`, then `a` + `b` gives `ab`. How does it tokenize the new text `abcab`?
     options:
       A: |-
-        By sampling one segmentation among all those the vocabulary allows
+        `a`, `bc`, `ab`
       B: |-
-        By recounting pairs in the new text and merging its most frequent ones
+        `ab`, `c`, `ab`
       C: |-
-        By applying the learned merges in the order they were learned
+        `a`, `bc`, `a`, `b`
       D: |-
-        By always matching the longest vocabulary entry from the left
-    answer: C
+        `abc`, `ab`
+    answer: A
     explanation: |-
-      **C.** Training produces an ordered list of merges, and later merges are built on earlier ones: if X = ab was learned first and Y = Xc second, Y can only be formed once the "ab" pairs have become X. Replaying the list in order gives the same segmentation rules for every text, with tokens the model knows. Recounting pairs in the new text would create different tokens each time, with no matching embedding in the model. Longest match from the left is how WordPiece cuts a word, and sampling a segmentation is something Unigram tokenizers allow, not BPE as described here.
+      **A.** A new text is tokenized by applying the learned merges in the order they were learned. The first merge turns `a b c a b` into `a bc a b`, and the second turns the remaining `a b` into `ab`, which gives `a`, `bc`, `ab`. The sequence `ab`, `c`, `ab` comes from merging the most frequent pair of the new text first, or from taking the longest token from the left, and BPE does neither. The sequence `a`, `bc`, `a`, `b` stops after the first merge. The token `abc` was never learned, so it is not in the vocabulary.
     source: |-
       Summary 01, section 5.3 (Byte pair encoding)
     refs:
@@ -578,6 +654,28 @@ questions:
       Summary 01, section 5.5 (Language imbalance and other effects)
     refs:
       - { material: 01-slides, pages: "73-74" }
+  - id: 01-numbers-and-arithmetic
+    topic: |-
+      Numbers and arithmetic
+    status: published
+    stem: |-
+      A tokenizer cuts numbers into groups of up to three digits from the left: `12345` becomes `123`, `45`, and `678` stays `678`. Compared with one token per digit, why can this make the addition 12345 + 678 harder for a model?
+    options:
+      A: |-
+        The sequence is longer, so the model has to attend to more tokens to read the two numbers.
+      B: |-
+        Numbers that are absent from the training text become unknown tokens, so their value is lost.
+      C: |-
+        The groups do not line up: 45 holds tens and units, while 678 holds hundreds, tens and units.
+      D: |-
+        The model adds the token ids, and the ids of `123`, `45` and `678` do not follow the numerical order.
+    answer: C
+    explanation: |-
+      **C.** An addition works column by column, units with units and tens with tens. Here the units are at the end of a two-digit token in one number and of a three-digit token in the other, and the grouping changes with the length of the number, so the model has to learn many special cases. With one token per digit, each column is a separate token. Grouping makes the sequence shorter, not longer. Any number can be cut into known groups, so nothing is unknown. The ids are only indices into the embedding matrix, and the model never computes with them.
+    source: |-
+      Summary 01, section 5.5 (Language imbalance and other effects)
+    refs:
+      - { material: 01-slides, pages: "74" }
   - id: 01-spelling
     topic: |-
       Spelling
@@ -637,7 +735,7 @@ questions:
       B: |-
         Only the last user message is tokenized, the rest is kept in a server-side memory
       C: |-
-        They are serialized into one token sequence with special tokens
+        They are joined into one token sequence, in which special tokens mark the role and the end of each message
       D: |-
         The system message is turned into a fine-tuning step applied before generation
     answer: C
@@ -650,23 +748,47 @@ questions:
       - { material: 01-slides, pages: "76" }
   - id: 01-special-tokens
     topic: |-
-      Special tokens
+      Padding a batch
     status: published
     stem: |-
-      Which statement about special tokens is correct?
+      Two texts of 5 and 3 tokens are put in the same batch to train a causal language model, and the shorter one is completed with `<pad>` up to length 5. No other special token is added. How many next-token predictions should count in the loss?
     options:
       A: |-
-        `<|im_start|>` is spelled out in characters, so it costs several tokens per message
+        10
       B: |-
-        `<eos>` is a merge learned by BPE from the punctuation that ends sentences
+        8
       C: |-
-        `<bos>` marks every word boundary, which is why the space is glued to the next word
+        2
       D: |-
-        `<pad>` fills shorter sequences so that sequences of different lengths share a batch
+        6
     answer: D
     explanation: |-
-      **D.** A batch is a rectangular array of token ids, so shorter sequences are filled with `<pad>` until they all have the same length. Special tokens are added to the vocabulary by hand and are not learned from text, so `<eos>`, which marks the end of the string, is not a BPE merge. `<bos>` appears once, at the beginning of the string and not at each word. `<|im_start|>` looks long when printed, but it is a single id (200264 for GPT-4o), so it costs one token.
+      **D.** In a text of $n$ tokens, each token except the first is predicted from the ones before it, which gives $n - 1$ predictions: 4 for the first text and 2 for the second, so 6. `<pad>` only makes the batch rectangular, so predicting it teaches nothing about language and these positions are left out of the loss. 10 counts every position of the $2 \times 5$ batch. 8 counts one prediction per real token and forgets that the first token of each text has no context, and it is also what you get by keeping the predictions of `<pad>`. 2 counts only the last token of each text, while a causal model learns from all the positions.
     source: |-
-      Summary 01, section 5.6 (Special tokens)
+      Summary 01, section 5.6 (Special tokens); Summary 01, section 3.1 (Pre-training loss for a causal LM)
     refs:
+      - { material: 01-slides, pages: "50" }
       - { material: 01-slides, pages: "76" }
+  - id: 01-lowest-reachable-loss
+    topic: |-
+      Lowest reachable loss
+    status: published
+    stem: |-
+      In a corpus, the next token after a given context is always one of the same 4 tokens, drawn at random with equal probabilities, and nothing in the context helps to guess which one. The vocabulary has 10,000 tokens. What is the lowest average loss (natural log) that a language model can reach on new text after this context?
+    options:
+      A: |-
+        $\ln 4$, since the best prediction is the true distribution, which gives 1/4 to the token that comes
+      B: |-
+        $0$, since a large enough model ends up giving probability 1 to the token that comes
+      C: |-
+        $\ln 10{,}000$, since a token that cannot be predicted costs as much as a uniform guess over the vocabulary
+      D: |-
+        $\frac{1}{4}\ln 4$, since each of the 4 tokens comes only a quarter of the time
+    answer: A
+    explanation: |-
+      **A.** The expected loss is the entropy of the true distribution plus $D_{KL}(p\,\|\,q_\theta)$. Training can bring the KL term to 0, but the entropy does not depend on the model. Here the best model gives 1/4 to each of the 4 tokens, so every token costs $-\ln\frac14 = \ln 4 \approx 1.39$, whichever comes. A loss of 0 would require knowing the token in advance, and even a very large model cannot predict a random draw on new text. $\ln 10{,}000$ is the loss of a model that has learned nothing, while the context rules out all but 4 tokens. The last option counts one token only: the four terms $\frac14\ln 4$ add up to $\ln 4$.
+    source: |-
+      Summary 01, section 3.1 (Pre-training loss for a causal LM)
+    refs:
+      - { material: 01-slides, pages: "51" }
+      - { material: 02-slides, anchor: "cross-entropy-and-kl-divergence", label: "Cross-entropy and KL divergence" }
